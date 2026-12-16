@@ -25,4 +25,10 @@ fi
 # This project's Maven wrapper builds it, so both builds use one Maven, already downloaded by this project.
 "$root/mvnw" -f "$work/pom.xml" -B -ntp -q install -DskipTests -DskipITs -DskipUnitTests=true \
     -Dmaven.test.skip.exec=true -pl sgc-gateway,sgc-jdbc,sgc-test-support -am
+# Each module's POM names its generated parent, which is no module of the build: install them, with their version.
+for generated in "$work"/sgc-*/sgc_generated_parent.pom; do
+    sed "s:\${revision}:$built:g" "$generated" > "$generated.installed"
+    "$root/mvnw" -B -ntp -q install:install-file -Dfile="$generated.installed" -DpomFile="$generated.installed" \
+        -Dpackaging=pom
+done
 echo "Installed SQL Gateway Composer $built at $commit."
