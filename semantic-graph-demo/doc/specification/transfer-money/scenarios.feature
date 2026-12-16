@@ -6,6 +6,8 @@ Feature: transfer-money
   @pending
   @id:scn~transfer-money.books-a-transfer~1
   # Covers: req~transfer-money~1
+  # Criterion: transfer-money/1
+  # Uses: Transfer.amount, Transfer.source, Transfer.target, Account.balance
   Scenario: Book a transfer
     Given the account "MT-01" holds 1000 and "MT-02" holds 0
     When 300 are transferred from "MT-01" to "MT-02"
@@ -16,6 +18,8 @@ Feature: transfer-money
   @pending
   @id:scn~transfer-money.takes-a-resent-transfer-once~1
   # Covers: req~transfer-money~1
+  # Criterion: transfer-money/2
+  # Uses: Transfer, Account.balance
   Scenario: Take a resent transfer once
     Given the transfer of 300 from "MT-01" to "MT-02" was sent and its answer was lost
     When the client sends it again

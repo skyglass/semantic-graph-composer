@@ -475,10 +475,17 @@ A bounded context is a feature (`doc/design/domain/<context>/feature.md`); its r
 `requirements/<requirement>/requirement.md`, and their scenarios in `requirements/<requirement>/<use-case>/scenarios.feature`.
 `doc/system_requirements.md` indexes every requirement.
 
-Status: proposed
+Evidence (GH-9): `SpecificationLayout` in `semantic-graph-test` refuses a requirement folder that
+`system_requirements.md` or its `feature.md` does not index with each use case, an indexed link to nothing, and a
+feature file that does not parse (`E-SGR-SPEC-1`, `-8`, `-9`); `SpecificationLayoutTest` runs it on the library's
+`doc/`.
+
+Status: draft
 
 Covers:
 - `constr~spec-driven-development~1`
+
+Needs: impl, utest
 
 #### ADR-13: Gherkin scenarios proven by Cucumber in the module that implements them
 `dsn~scenarios-proven-by-cucumber~1`
@@ -487,10 +494,16 @@ Each module that implements a use case runs its scenarios from `doc/` with a Cuc
 (`*CucumberTest`, `@SelectDirectories`, `@ExcludeTags("pending")`) and one glue class per context. The trace tag
 `[at -> scn~...]` sits above the `@When` step that runs the behaviour.
 
-Status: proposed
+Evidence (GH-9): `SpecificationLayout` refuses a scenario that is not `@pending` and does not need `at`
+(`E-SGR-SPEC-10`), so OpenFastTrace asks for its test; `SpecificationLayoutTest` checks that every Cucumber suite of
+the library and the demo excludes `@pending`.
+
+Status: draft
 
 Covers:
 - `constr~spec-driven-development~1`
+
+Needs: impl, utest
 
 #### ADR-14: One OpenFastTrace trace over the documents and every module
 `dsn~one-openfasttrace-trace~1`

@@ -14,6 +14,26 @@
     <description>The test kit of the library and of its client applications: a stand-in of SQL Gateway Composer, the gateway contract that keeps it honest against the real gateway, golden files, and random semantic models (ADR-32)</description>
     <dependencies>
         <dependency>
+            <!-- SpecificationCheck parses the feature files. -->
+            <groupId>io.cucumber</groupId>
+            <artifactId>gherkin</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.cucumber</groupId>
+            <artifactId>cucumber-java</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.cucumber</groupId>
+            <artifactId>cucumber-junit-platform-engine</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-suite</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <!-- The contract is a JUnit test class that runs against the stand-in and against the real gateway. -->
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-api</artifactId>

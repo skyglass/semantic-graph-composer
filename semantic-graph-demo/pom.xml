@@ -32,6 +32,12 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <!-- The specification check of the library's test kit. -->
+            <groupId>net.skycomposer.semanticgraph</groupId>
+            <artifactId>semantic-graph-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <scope>test</scope>
@@ -118,31 +124,6 @@
                 <demo.gateway.tests>none</demo.gateway.tests>
             </properties>
             <dependencies>
-                <dependency>
-                    <groupId>net.skycomposer.sgc</groupId>
-                    <artifactId>sgc-jdbc</artifactId>
-                    <scope>test</scope>
-                </dependency>
-                <dependency>
-                    <groupId>net.skycomposer.sgc</groupId>
-                    <artifactId>sgc-test-support</artifactId>
-                    <scope>test</scope>
-                </dependency>
-                <dependency>
-                    <groupId>org.testcontainers</groupId>
-                    <artifactId>testcontainers-postgresql</artifactId>
-                    <scope>test</scope>
-                </dependency>
-                <dependency>
-                    <groupId>org.postgresql</groupId>
-                    <artifactId>postgresql</artifactId>
-                    <scope>test</scope>
-                </dependency>
-                <dependency>
-                    <groupId>org.awaitility</groupId>
-                    <artifactId>awaitility</artifactId>
-                    <scope>test</scope>
-                </dependency>
                 <dependency>
                     <groupId>net.skycomposer.semanticgraph</groupId>
                     <artifactId>semantic-graph-test-gateway</artifactId>

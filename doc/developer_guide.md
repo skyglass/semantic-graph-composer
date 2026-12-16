@@ -122,10 +122,9 @@ class OrdersIT {
 
 1. Add `net.skycomposer.semanticgraph:semantic-graph-test-gateway` with scope `test`, and the gateway's
    `net.skycomposer.sgc:sgc-gateway` jar of the pinned version, which `scripts/build-pinned-gateway.sh` installs in
-   the local Maven repository until the gateway is published. Until the library is published, the test kit's own
-   dependencies are declared in its profile and do not reach the client: add `sgc-jdbc`, `sgc-test-support`,
-   `testcontainers-postgresql`, `postgresql`, and `awaitility` with scope `test` as well, as
-   `semantic-graph-demo/pom.xml` does.
+   the local Maven repository until the gateway is published. The test kit brings its own
+   dependencies (`sgc-jdbc`, `sgc-test-support`, Testcontainers, PostgreSQL's driver, Awaitility): its installed POM
+   lists those of the profile it was built with.
 2. Name the jar in the system property or JUnit configuration parameter `sgc.gateway.jar`, for example in failsafe's
    `systemPropertyVariables`, copied by the dependency plugin as `semantic-graph-gateway-it/pom.xml` does. Without it,
    every test class is refused with `E-SGR-TEST-1`.
@@ -137,6 +136,20 @@ Only one build at a time may use a reused database container: each run purges wh
 A Cucumber run takes the same kit through its lease: `GatewayEnvironment.acquire(...)` in an `@BeforeAll` hook,
 `isolated(prefix)` for each scenario's schema, and `GatewayEnvironment.release()` in an `@AfterAll` hook
 (`semantic-graph-demo/src/it/java/net/skycomposer/moneytrail/gateway/FollowTheMoneySteps.java`).
+
+## Checking a specification
+
+A client application checks that its scenarios are derived from its backlog in the words of its model with one test
+of `semantic-graph-test` (`semantic-graph-demo/src/test/java/net/skycomposer/moneytrail/MoneyTrailSpecificationTest.java`):
+
+```java
+SpecificationCheck.of(Path.of("doc/backlog"), Path.of("doc/specification"), Path.of("doc/model.md")).verify();
+```
+
+Each scenario names its links in comments above `Scenario:`: `# Criterion: follow-the-money/1`,
+`# Question: follow-the-money/1`, and `# Uses: Customer.owns, Account.paidTo`
+(`doc/design/domain/specification/model.md`, "Links of a scenario"). The library checks its own layout with
+`SpecificationLayout` (ADR-12, ADR-13).
 
 ## The driving example: Money Trail
 
@@ -168,6 +181,7 @@ Highest number in use:
 | `E-SGR-HIB` | `semantic-graph-hibernate` | 2 |
 | `E-SGR-SPR` | `semantic-graph-spring` | 0 |
 | `E-SGR-TEST` | `semantic-graph-test-gateway` | 1 |
+| `E-SGR-SPEC` | `semantic-graph-test` (specification checks) | 10 |
 
 ## The reference project
 
