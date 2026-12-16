@@ -1,0 +1,187 @@
+# Deploy Safely
+
+How to deploy a client application and the SQL Gateway Composer instances behind it to AWS, so that no secret ever
+reaches git, GitHub, a command line, or an AI agent. The backlog issues that build it are
+`deploy-the-demo-and-its-gateways-through-a-safe-pipeline` and
+`deploy-from-github-actions-without-stored-cloud-credentials`; the decision is ADR-25.
+
+The pipeline keeps the shape of the movie-stream workshop's deployment (Terraform for one EC2 host, Docker Compose,
+versioned images, `start.sh infra|images|app|all`, `publish-and-redeploy.sh`, `destroy.sh` that keeps the data
+volumes), and changes where the secrets live.
+
+## 1. The rules
+
+A secret is a password, token, private key, or anything that grants access. There are three places it can leak:
+
+| Where | How it leaks | What prevents it |
+|---|---|---|
+| git and GitHub | a committed file, a workflow log, an Actions secret that is read by a compromised workflow | secrets are never in a file of the working tree; gitleaks before each commit and in CI; GitHub push protection; OIDC instead of stored credentials |
+| the command line | shell history, `ps`, CI logs that echo commands | values are read hidden from the terminal or generated and piped; scripts never run with `set -x` |
+| the AI agent | a file it reads, a command whose output it sees, something pasted into the chat | secrets never exist on the developer's machine; the agent's AWS profile cannot decrypt them; Claude Code deny rules as a second line |
+
+So: **secrets live only in AWS SSM Parameter Store** (`SecureString`, encrypted with KMS) **and in the memory of the
+processes that use them.** People enter them; code, CI, and agents handle their **names** only.
+
+## 2. What runs where
+
+One EC2 host (Amazon Linux 2023) runs Docker Compose with the reference project's deployment view:
+
+* Traefik on 80 and 443, with Let's Encrypt certificates;
+* Keycloak and its PostgreSQL;
+* Vault, auto-unsealed by AWS KMS, holding the gateway's database credentials;
+* two SQL Gateway Composer instances;
+* `pg-config`, `pg-reference`, `pg-replica` (PostgreSQL 18) on encrypted EBS volumes that Terraform attaches but never
+  creates or deletes;
+* the transaction log in an S3 bucket;
+* two instances of the client application, which log in to the gateway with their users' OpenID tokens, so the client
+  holds no database password at all.
+
+## 3. One-time setup (a person, not the agent)
+
+### 3.1 AWS identities
+
+Use IAM Identity Center (single sign-on) and `aws sso login`; create **no access keys**. Make three permission sets:
+
+| Profile | Who | Can | Cannot |
+|---|---|---|---|
+| `semantic-graph-admin` | the maintainer | Terraform, write parameters | — |
+| `semantic-graph-agent` | the AI agent and `start.sh images|app` | push to ECR, `ssm:SendCommand` with the deployment document on the tagged host, `ssm:GetCommandInvocation`, `ec2:Describe*` | explicit **Deny** of `ssm:GetParameter*` on `arn:aws:ssm:*:*:parameter/semantic-graph/*` and of `kms:Decrypt` |
+| host instance role | the EC2 host | `ssm:GetParameters` on `/semantic-graph/<environment>/*`, `kms:Decrypt` with that key, the transaction-log bucket, ECR pull, `AmazonSSMManagedInstanceCore` | anything else |
+
+Start the agent with `AWS_PROFILE=semantic-graph-agent`. Then even a mistaken command of the agent cannot show a
+secret: AWS refuses it.
+
+### 3.2 Terraform state
+
+Create once an S3 bucket for the state (versioning on, encryption on, public access blocked) and use it as the backend
+(`backend "s3" { bucket = "...", key = "semantic-graph/prod.tfstate", encrypt = true, use_lockfile = true }`). Pass no
+secret as a Terraform variable, and mark outputs that are not public `sensitive = true`. The state then holds no
+secret, and it is not on anyone's disk.
+
+### 3.3 Infrastructure
+
+```bash
+AWS_PROFILE=semantic-graph-admin ./deployment/start.sh infra
+```
+
+It creates the VPC, the host with its instance role, a security group that opens **only 80 and 443** (no 22: the host
+is reached by SSM, so there is no SSH key at all), the ECR repositories with immutable tags, the transaction-log
+bucket, the KMS key, and attaches the data volumes you created beforehand, as in the workshop.
+
+### 3.4 Secrets
+
+Run this **in your own terminal, not through the agent and not with Claude Code's `!` prefix** (both put the terminal
+into the conversation):
+
+```bash
+AWS_PROFILE=semantic-graph-admin ./deployment/set-secret.sh --generate pg-reference/password
+AWS_PROFILE=semantic-graph-admin ./deployment/set-secret.sh keycloak/admin-password   # asks, input hidden
+```
+
+`set-secret.sh` reads the value with `read -rs` (or generates it with `openssl rand -base64 32`), pipes it to
+`aws ssm put-parameter --type SecureString --overwrite --value file:///dev/stdin`, discards the command's output, and
+prints only "stored /semantic-graph/prod/<name>". The value is never an argument, never in the shell history, never
+on the screen. Prefer `--generate` for everything a person never types: database passwords, Keycloak's database
+password, client secrets.
+
+### 3.5 Vault
+
+Open a shell on the host with `aws ssm start-session --target <instance-id>` and run `vault operator init` once. With
+KMS auto-unseal there are no unseal keys, only recovery keys: put them into your password manager, never into a
+file or the chat. Enable the AWS auth method for the host role, so the gateways log in to Vault with the instance
+role and no Vault token is stored; write the gateway's database credentials; revoke the root token.
+
+### 3.6 Repository guard rails
+
+* `.gitignore`: `deployment/secrets/`, `.ssh/`, `**/.terraform/`, `**/*.tfstate*`, `**/*.tfvars` (only
+  `*.tfvars.example` is tracked), `*.pem`, `*.key`, `.env*` with `!*.example`.
+* gitleaks as a pre-commit hook (`.githooks/pre-commit`, `git config core.hooksPath .githooks`) and as a CI job.
+* On GitHub: secret scanning and push protection on, the `main` branch protected.
+
+### 3.7 AI-agent guard rails
+
+The maintainer adds deny rules to `.claude/settings.json` (the agent proposes them; Claude Code asks before it changes
+that file):
+
+```json
+{
+  "permissions": {
+    "deny": [
+      "Read(./deployment/secrets/**)", "Read(./.ssh/**)", "Read(./**/*.tfstate*)", "Read(./**/*.tfvars)",
+      "Read(./**/*.pem)", "Read(./**/*.key)", "Read(./**/.env*)",
+      "Bash(aws ssm get-parameter:*)", "Bash(aws ssm get-parameters:*)",
+      "Bash(aws secretsmanager get-secret-value:*)", "Bash(vault read:*)", "Bash(vault kv get:*)",
+      "Bash(printenv:*)", "Bash(env)", "Bash(docker compose config:*)", "Bash(terraform output -json:*)",
+      "Bash(terraform show:*)", "Bash(./deployment/set-secret.sh:*)"
+    ]
+  }
+}
+```
+
+Deny rules match command prefixes and a determined command can go around them, so they are the **second** line. The
+first is that the developer's machine holds no secret and the agent's AWS profile cannot decrypt one. Never paste a
+secret into the chat; if it happens, rotate it (section 7).
+
+## 4. Deploying a version
+
+```bash
+AWS_PROFILE=semantic-graph-agent ./deployment/publish-and-redeploy.sh 1.4.0
+```
+
+1. **images:** `./mvnw verify`, then the images are built and pushed to ECR with the tag `1.4.0` (immutable).
+2. **app:** an SSM Run Command runs `deploy-on-host.sh 1.4.0` on the host. It prints only progress lines, because
+   Run Command output can be read back by whoever sent it:
+   1. fetches the parameters with the instance role, with `umask 077`, into `/run/semantic-graph/secrets/`, a root-only
+      `tmpfs` that disappears on reboot;
+   2. Docker Compose mounts each file as a secret; PostgreSQL reads `POSTGRES_PASSWORD_FILE`, the Spring Boot
+      applications read `spring.config.import=configtree:/run/secrets/`, Keycloak gets its variables from a small
+      entrypoint that reads the file;
+   3. follows `roll-out-a-new-version-through-the-gateway`: both gateways ready
+      (`/actuator/health/readiness`); one client instance starts and its Spring Boot Flyway migrates the schema
+      through the gateway; the schema version is checked on `pg-reference` and `pg-replica` through each gateway
+      instance; the other client instance rolls; the smoke scenarios run; the deployed model is recorded.
+3. A gateway upgrade restarts one gateway instance at a time and lets its readiness drain finish first.
+
+**Rollback** is `publish-and-redeploy.sh <previous version>`. It is safe for one version back: a version only removes
+what the previous one no longer uses, the client accepts a database one version ahead, and Flyway ignores the newer
+migration it does not know (its default `ignoreMigrationPatterns` is `*:future`).
+
+**Admin consoles** (Keycloak's admin console, Vault's UI) are never routed publicly. Reach them with
+`aws ssm start-session --target <instance-id> --document-name AWS-StartPortForwardingSession --parameters portNumber=<port>,localPortNumber=<port>`.
+
+**Destroy** with `./deployment/destroy.sh`: it stops Compose, detaches and keeps the data volumes, and removes the
+rest. The parameters stay until you delete them yourself.
+
+## 5. From GitHub Actions
+
+* `ci.yml` on every pull request: `./mvnw verify` and gitleaks.
+* `release.yml` on a tag `v<version>`: `aws-actions/configure-aws-credentials` with an OIDC role whose trust policy
+  accepts only `repo:<owner>/<repository>:environment:production`; the job pushes the images and sends the Run Command.
+* The `production` environment requires the maintainer's approval. The agent may start the workflow, never approve
+  it.
+* The workflow has `permissions: { id-token: write, contents: read }`, pins every action by commit SHA, and stores
+  **no secret**: the role ARN is a repository variable.
+
+## 6. Checking that nothing leaked
+
+Deploy once with recognizable generated values (canaries), then search for them: `gitleaks git` over the whole
+history, the scripts' and Run Command output, the workflow logs, and the agent's transcript
+(`~/.claude/projects/<project>/*.jsonl`). None may contain one.
+
+## 7. Rotation and leaks
+
+Rotate by running `set-secret.sh` again and `start.sh app` (the reference project plans rotation without a restart).
+If a secret leaked anywhere: **rotate it first**, then clean up: rewrite the history with `git filter-repo` and ask
+GitHub support to purge cached views, delete the affected agent transcript, and check CloudTrail for use of the old
+value.
+
+## 8. What changed against the workshop
+
+| Workshop | Here | Why |
+|---|---|---|
+| secrets in `deployment/.env.prod` on the developer's machine, rendered into `.env` on the host | SSM Parameter Store, fetched on the host into a `tmpfs` | no secret file anywhere an agent or a backup can read |
+| a GitHub token on the host to pull from GHCR | ECR through the instance role | no registry token exists |
+| SSH with a key without a passphrase, port 22 open to one address | SSM Session Manager and Run Command | no key, no open port, every session audited |
+| local Terraform state | encrypted S3 backend | the state is not on a laptop |
+| pgAdmin and the Keycloak admin console public | SSM port forwarding | no public admin login |
+| local scripts only | the same scripts, also from GitHub Actions with OIDC and an approval | no stored cloud credential |

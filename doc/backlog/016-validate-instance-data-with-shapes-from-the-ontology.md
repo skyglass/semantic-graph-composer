@@ -1,0 +1,56 @@
+# Validate Instance Data with Shapes from the Ontology
+
+**Milestone:** SG-3
+
+## Goal
+
+Publish SHACL shapes derived from the ontology and refuse instance data that violates them before a statement reaches the gateway; the ontology keeps its open-world meaning, the shapes carry the closed-world checks (book, chapter 8: from the conceptual to the design model).
+
+## Design (proposed, to be confirmed with the maintainer)
+
+* The build writes `shapes.ttl` next to the ontology: an attribute's datatype becomes `sh:datatype`, a functional attribute or relationship `sh:maxCount 1`, a required one `sh:minCount 1`, a `@Rule` with a check an `sh:sparql` constraint.
+* The persistence adapters validate an aggregate against its shapes before its statements are sent; a violation is refused with an error code that names the instance, the concept, and the shape.
+* The analytical database is validated in bulk, and its instances move between the quality levels raw, validated, and published (ADR-21).
+* Axioms outside OWL 2 RL become shapes, not OWL (ADR-22).
+* **Security:** none beyond the data source's own login.
+
+## Dependencies
+
+* `query-current-state-and-history-in-the-analytical-database`
+
+## Demo Slice (the driving example)
+
+Invalid demo instance data is refused by a shape derived from its ontology. The example is chosen in `specify-the-driving-example-from-the-book`; until then this slice is written in neutral terms.
+
+## Acceptance Criteria
+
+* The scenarios of `shape-validator` pass against the gateway.
+* A violation names the instance, the concept, and the shape, and no statement reaches the gateway.
+
+## Tasks
+
+- [ ] Write the shapes writer and the validation.
+- [ ] Run `./mvnw verify`; record the acceptance evidence.
+
+## Trace Targets
+
+* req~validate-instance-data-with-shapes-from-the-ontology~1
+* dsn~ontology-published-as-owl-turtle~1
+* dsn~generated-ontology-within-owl-2-rl~1
+
+## Planning Audit
+
+Overall: PENDING
+
+Sources read: none yet; the first workflow step of this issue completes the audit.
+
+| Gate | Kind | Status | Why | Fix target |
+|---|---|---|---|---|
+| acceptance-criteria-traced | REQUIRED | PENDING | | |
+| trace-targets-exist | REQUIRED | PENDING | | |
+| dependencies-done | REQUIRED | PENDING | | |
+| open-questions-resolved | REQUIRED | PENDING | | |
+| scope-stays-in-bounds | FLAG | PENDING | | |
+| failure-paths-tested | FLAG | PENDING | | |
+| one-semantic-model-for-every-store | FLAG | PENDING | | |
+| through-the-gateway | FLAG | PENDING | | |

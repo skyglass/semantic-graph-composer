@@ -1,0 +1,92 @@
+# Developer Guide
+
+## Development workflow
+
+1. Read `PLAN.md`; the next issue is the lowest-numbered file in `doc/backlog/`.
+2. Complete the issue's `## Planning Audit` (`Overall: PASS`) before any code; update the requirements and the design
+   before changing behavior.
+3. Follow `implement-issue`: scenarios, domain model, Cucumber glue (red), code (green).
+4. Place implementation and test trace tags on the narrow methods and tests that give the evidence.
+5. Run `./mvnw verify`.
+6. Record the `## Acceptance Evidence` of every acceptance criterion; every row must be `Verified`.
+7. Move the issue to `doc/changesets/<version>/` and add its line to `doc/changes/changes_<version>.md`.
+
+## Source layout
+
+* `pom.xml`: the root aggregator, with the module list and the OpenFastTrace trace over `doc/` and every module.
+* `parent/pom.xml`: `semantic-graph-parent`, with the version (`revision`), every library and plugin version (the
+  Spring Boot and Cucumber BOMs), and the test configuration.
+* `semantic-graph-annotations/`, `semantic-graph-model/`, `semantic-graph-processor/`, `semantic-graph-translator/`,
+  `semantic-graph-hibernate/`, `semantic-graph-spring/`: see the [building block view](design/building_block_view.md).
+* `doc/design/domain/`: the domain model of each bounded context, with its requirements and executable scenarios.
+* `doc/backlog/`, `doc/changesets/`, `doc/changes/`: planned, completed, and released work.
+* `doc/reference-material/`: the log of the book's chapters and what each changed.
+
+## Build
+
+* JDK 25 and the Maven Wrapper: `./mvnw verify` compiles for Java 21, runs every unit and Cucumber test, and the trace.
+* `./mvnw -q verify -DskipTests -pl .` runs only the trace, for a documentation change.
+* The trace report is `target/tracing-report.html`.
+
+## Staging Proposed Trace Items
+
+Requirements, constraints, decisions, and scenarios are specified before they are implemented. They stay in the trace
+with fewer needs:
+
+* New items use `Status: proposed`. A proposed `dsn` declares only `Covers`, no `Needs`.
+* A proposed scenario declares `# Covers:` but no `# Needs:`, and its feature file is tagged `@pending`.
+* Requirements declare `Needs: scn` from the start; constraints `Needs: dsn`.
+
+The issue that implements an item, in the same change:
+
+1. changes a `dsn` to `Status: draft` and adds `Needs: impl, utest` (or `itest`);
+2. adds `# Needs: at` to each scenario and removes `@pending` from its feature file;
+3. adds the `[impl -> ...]`, `[utest -> ...]`, and `[at -> scn~...]` tags; the `at` tag goes above the `@When` step
+   method of the scenario's glue, never into the feature file.
+
+## Acceptance tests (Cucumber)
+
+A module that implements a use case runs its scenarios from `doc/` with a suite `<Context>CucumberTest`
+(`@SelectDirectories("../doc/design/domain/<context>/...")`, `@ExcludeTags("pending")`) and one glue class per
+context in its `bdd` test package (ADR-13). Cucumber expressions read `{string}` in double or single quotes; use
+single quotes for a step value that holds double quotes, such as a SQL statement.
+
+## Error codes
+
+Every refusal is built with `ErrorMessage.of(code, message, mitigation)` (ADR-15). Highest number in use:
+
+| Prefix | Module | Highest |
+|---|---|---|
+| `E-SGR-MOD` | `semantic-graph-model` | 10 |
+| `E-SGR-PROC` | `semantic-graph-processor` | 10 |
+| `E-SGR-TRN` | `semantic-graph-translator` | 5 |
+| `E-SGR-HIB` | `semantic-graph-hibernate` | 0 |
+| `E-SGR-SPR` | `semantic-graph-spring` | 0 |
+
+## The reference project
+
+SQL Gateway Composer (`../domain-driven-composer`, modules `sgc-*`; GitHub `skyglass/sql-gateway-composer`) is the
+reference project. Build its driver for the integration tests with `./mvnw -pl sgc-jdbc -am install -DskipTests` in
+its checkout; it installs `net.skycomposer.sgc:sgc-jdbc` in the version of `sql-gateway-composer.version` of
+`parent/pom.xml`.
+
+## Skills adopted from the reference project
+
+The skills in `.claude/skills/` are the reference project's skills, adapted (2026-12-15): its milestones OS-1..3 read
+SG-1..3, its driving example reads "the driving example", and its FLAG gates `events-stay-the-source-of-truth` and
+`built-as-the-gateways-own-client` read `one-semantic-model-for-every-store` and `through-the-gateway`. Each adopted
+skill starts with a note: an ADR number, a script under `scripts/`, an architecture test, a module, or a document it
+cites that this project does not have is the reference project's, and its rule applies here only after the maintainer
+confirms an equivalent. The six skills this project already had (`read-this-chapter`, `review-reference-material`,
+`create-backlog-issue`, `manage-issues`, `implement-issue`, `naming`) keep this project's rules in a section "In this
+project", which wins where they differ. `follow-the-reference-project`, `derive-scenarios-from-acceptance-criteria`,
+`derive-the-semantic-model-from-scenarios`, and `annotate-the-semantic-model` are this project's own.
+
+## The delivery pipeline
+
+Seven skills carry a request from the maintainer's text to the new version behind every gateway instance:
+`deliver-a-request` runs `turn-a-request-into-backlog-changes`, `specify-the-backlog-changes`,
+`implement-the-specified-changes`, `generate-the-schema-migration`, and `roll-out-a-new-version-through-the-gateway`;
+`set-up-the-delivery-pipeline` writes the delivery profile (`doc/delivery_profile.md`) they read. They name no path or
+command of their own, so another project uses them by copying the seven folders of `.claude/skills/` and running
+`set-up-the-delivery-pipeline` there.

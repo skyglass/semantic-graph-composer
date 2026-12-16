@@ -1,0 +1,523 @@
+# Architecture Decisions
+
+This chapter records the technical decisions that a client application does not see, with their rationale. Behavior a
+client application sees is a requirement with scenarios, never an ADR.
+
+Each decision is an OpenFastTrace `dsn` item that covers the [constraint](constraints.md) it answers. A decision
+starts `Status: proposed` with only `Covers`; the changeset that enforces it changes it to `draft` and adds
+`Needs` with its evidence: `[impl -> ...]` tags and tests (developer guide, "Staging Proposed Trace Items"). The
+numbers never change; skills and backlog issues refer to them.
+
+## Build and Distribution
+
+#### ADR-1: A multi-module Maven library with one module per concern
+`dsn~multi-module-maven-library~1`
+
+One root aggregator and `parent/pom.xml` build the modules `semantic-graph-annotations`, `semantic-graph-model`,
+`semantic-graph-processor`, `semantic-graph-translator`, `semantic-graph-hibernate`, and `semantic-graph-spring`.
+A client application takes only what it uses: the annotations and the processor at build time, the translator at run
+time, and the adapter of its ORM and framework. The library compiles for Java 21 (`java.release`), so applications
+that are not yet on Java 25 can use it; the build itself needs JDK 25, as the reference project does. The artifacts
+use the group `net.skycomposer.semanticgraph` and the prefix `semantic-graph-`, because SQL Gateway Composer
+already uses `sgc-`. Error codes are `E-SGR-*` for the same reason.
+
+Status: proposed
+
+Covers:
+- `constr~java-library-for-client-applications~1`
+
+#### ADR-2: Annotations that depend on nothing but the jMolecules markers
+`dsn~annotations-without-runtime-dependencies~1`
+
+`semantic-graph-annotations` holds only annotations and their enums. They are meta-annotated with the jMolecules
+markers of domain-driven design (`@AggregateRoot`, `@Entity`, `@ValueObject`, `@Identity`), so architecture
+tools that know jMolecules recognize the building blocks. A domain model depends on nothing else of the library.
+
+Status: proposed
+
+Covers:
+- `constr~java-library-for-client-applications~1`
+
+#### ADR-15: Errors with codes and mitigations
+`dsn~errors-with-codes-and-mitigations~1`
+
+Every refusal of the library, at build time or at run time, is one message of the form
+`E-SGR-<module>-<n>: <what happened, naming the class, member, or statement>. Mitigation: <what to change>`
+(`ErrorMessage`). The modules are `MOD` (model), `PROC` (processor), `TRN` (translator), `HIB` (Hibernate), and
+`SPR` (Spring); numbers are never reused. The developer guide lists the highest number in use per module.
+
+Status: proposed
+
+Covers:
+- `constr~java-library-for-client-applications~1`
+
+#### ADR-11: Spring Boot auto-configuration that gives way to the application
+`dsn~spring-boot-auto-configuration~1`
+
+`semantic-graph-spring` auto-configures the semantic model from the class path, the PostgreSQL dialect, the
+translator, and, with a single data source, the `SemanticGraphTemplate`. With Hibernate on the class path it adds a
+`HibernatePropertiesCustomizer` that applies ADR-9 and ADR-10. Every bean is `@ConditionalOnMissingBean`, so an
+application replaces any of them, and the Hibernate side is optional.
+
+Status: draft
+
+Needs: impl, utest
+
+Covers:
+- `constr~java-library-for-client-applications~1`
+
+
+## The Semantic Model
+
+#### ADR-3: The semantic model is compiled from the annotations at build time
+`dsn~semantic-model-compiled-at-build-time~1`
+
+The annotation processor `SemanticModelProcessor` collects the annotated classes of every round. In the last round
+it builds the semantic model and validates it (`SemanticModelValidator`: unique names, an identity per stored concept,
+known targets, an acyclic taxonomy, inverses declared once). It writes the model as
+`META-INF/semantic-graph/semantic-model.json` into the application's jar. A model that cannot be stored or
+translated fails the build, with errors that name the class and member. At run time the library reads only the
+compiled model (`SemanticModels.load`), never the classes by reflection, so every check happens before deployment.
+Fields of superclasses count, so a generated base class (ADR-20) carries the annotations.
+
+Status: draft
+
+Needs: impl, utest
+
+Covers:
+- `constr~one-semantic-model-for-every-store~1`
+- `constr~orm-neutral-core~1`
+
+#### ADR-4: The ontology is published as OWL 2 in Turtle
+`dsn~ontology-published-as-owl-turtle~1`
+
+Beside the JSON model, the build writes `META-INF/semantic-graph/semantic-model.ttl` (`TurtleWriter`):
+* a concept is an `owl:Class` with `rdfs:label`, `skos:definition`, and `rdfs:subClassOf` for its broader concepts;
+* an attribute is an `owl:DatatypeProperty` named `<Concept>.<attribute>` with an XML Schema range;
+* a relationship is an `owl:ObjectProperty` named `<Concept>.<relationship>`. At most one target makes it
+  `owl:FunctionalProperty`. Its inverse, transitivity, and symmetry are `owl:inverseOf`,
+  `owl:TransitiveProperty`, and `owl:SymmetricProperty`.
+* the kind in domain-driven design, the rules, and the domain events use the vocabulary
+  `urn:semantic-graph-composer:vocabulary#` (`sg:`).
+
+Properties are scoped by their concept, because two concepts may name different relationships alike. Turtle was chosen
+over RDF/XML because domain experts read it in a review, and every ontology tool imports it.
+
+Status: draft
+
+Needs: impl, utest
+
+Covers:
+- `constr~one-semantic-model-for-every-store~1`
+
+#### ADR-20: The annotated model is generated with a generation gap
+`dsn~generated-model-with-generation-gap~1`
+
+When the model is generated from the specification (`generate-the-semantic-model-from-the-specification`), the
+generator writes an annotated `<Concept>Base` per concept and never the developer's `<Concept> extends
+<Concept>Base`, which holds the behaviour. A generated file is never edited; the specification is changed and the
+build generates again.
+
+Status: proposed
+
+Covers:
+- `constr~spec-driven-development~1`
+
+
+#### ADR-22: The generated ontology stays within the OWL 2 RL profile
+`dsn~generated-ontology-within-owl-2-rl~1`
+
+The ontology the build publishes uses only constructs of the OWL 2 RL profile: classes, subclasses, domains and
+ranges, inverse, functional, transitive and symmetric properties, and `skos` annotations. Every inference it licenses
+is then a rule that the stores can execute: a recursive SQL query or a Cypher path of any length. Axioms that need a
+tableau reasoner, such as an existential restriction on the superclass side ("a consulting firm has some client"),
+are written as business rules (`@Rule`) and SHACL shapes, not as OWL axioms. OWL Full is never generated. The book
+(chapters 9 and 12) recommends staying within a profile and keeping closed-world checks in SHACL.
+
+Status: proposed
+
+Covers:
+- `constr~one-semantic-model-for-every-store~1`
+
+## Translation
+
+#### ADR-5: Concepts map to tables, reference columns, link tables, and JSON columns
+`dsn~concepts-mapped-to-tables-and-link-tables~1`
+
+`RelationalSchemaTranslator` maps an aggregate or entity to a table named in snake case and keyed by its identity, and
+an attribute to a column of its datatype in the dialect (`SqlDialect`, `PostgresqlDialect` first). It maps:
+* a relationship to at most one aggregate or entity to a reference column `<relationship>_id` with an index;
+* a relationship to many to a link table `<source>_<relationship>` (`source_id`, `target_id`), keyed by both;
+* a relationship to a value object to a JSON column of the owner.
+
+Link tables, rather than foreign-key columns on the target, keep one shape for every relationship to many, which the
+graph's edges mirror one to one. Every statement uses `IF NOT EXISTS`, so it can be applied again.
+
+Status: draft
+
+Needs: impl, utest
+
+Covers:
+- `constr~one-semantic-model-for-every-store~1`
+
+#### ADR-6: Aggregates refer to each other by identity only
+`dsn~references-between-aggregates-by-identity-only~1`
+
+No generated table has a foreign-key constraint. Aggregates are consistency boundaries: an aggregate refers to another
+by its identity and never locks or cascades into it. Asynchronous writes (ADR-9) and replication by SQL Gateway Composer
+apply the writes of different aggregates in batches and on other databases, where a foreign key would turn a valid
+order of writes into a failure.
+
+Status: draft
+
+Needs: impl, utest
+
+Covers:
+- `constr~one-semantic-model-for-every-store~1`
+- `constr~sql-gateway-composer-as-the-database~1`
+
+#### ADR-7: The property graph lives in PostgreSQL through Apache AGE
+`dsn~property-graph-on-postgresql-with-apache-age~1`
+
+The graph is created and queried with Apache AGE, inside the same PostgreSQL that SQL Gateway Composer serves. Every
+graph statement is SQL: `ag_catalog.create_graph`, `create_vlabel`, `create_elabel`, and
+`ag_catalog.cypher('<graph>', $$ <openCypher> $$, ?)` with the parameters as one JSON map. So the graph reaches the
+database through the gateway, its logins, and its routing like any table, without a second database protocol. A vertex
+label is a concept's name, an edge label a relationship's name in upper snake case, and a value object a property map
+of its owner. Graph statements are guarded by `WHERE NOT EXISTS` over `ag_catalog`, so they can be applied again.
+A native graph database (Neo4j, or an ISO GQL store) would need a database provider of SQL Gateway Composer first. It
+is a later option, with `GraphQuery`, the openCypher form, as the bridge.
+
+Status: draft
+
+Needs: impl, utest
+
+Covers:
+- `constr~one-semantic-model-for-every-store~1`
+- `constr~sql-gateway-composer-as-the-database~1`
+
+#### ADR-8: One semantic query, two translations
+`dsn~one-semantic-query-two-translations~1`
+
+A `SemanticQuery` (start at a concept, filter by attributes, follow relationships, select attributes) is resolved
+once against the model (`QueryPath`). `SqlQueryTranslator` and `CypherQueryTranslator` then read the same path, so
+both answer the same question, with the same parameters and result column names. SQL is the default for current
+state; the graph answers what SQL answers poorly, such as transitive relationships. Their SQL translation is refused
+(`E-SGR-TRN-5`) until `follow-transitive-relationships-with-recursive-sql` adds recursive SQL.
+
+Status: draft
+
+Needs: impl, utest
+
+Covers:
+- `constr~one-semantic-model-for-every-store~1`
+
+#### ADR-18: The property graph is a projection of the relational state
+`dsn~property-graph-is-a-projection-of-the-relational-state~1`
+
+The relational tables are the state; the property graph is derived from them and can be rebuilt from them at any time
+(`keep-the-graph-in-step-with-committed-aggregates`). So SQL Gateway Composer's transaction log carries only
+relational writes, which it can buffer, replicate, and replay. Each database, reference or subscriber, projects its own
+graph, and AGE's `cypher()` writes never pass through the log. To be confirmed against the gateway's statement support
+catalog (open issue OI-2).
+
+Status: proposed
+
+Covers:
+- `constr~one-semantic-model-for-every-store~1`
+- `constr~sql-gateway-composer-as-the-database~1`
+
+
+#### ADR-21: Schema, quality levels, and provenance in named graphs of their own
+`dsn~one-named-graph-per-layer~1`
+
+In Apache AGE a named graph is a graph of its own (`ag_catalog.create_graph`). The library projects the semantic
+model into `<ontology>_schema` (concepts and relationships as vertices and edges), the instances into
+`<ontology>_raw`, `<ontology>_validated`, and `<ontology>_published` by the quality level their shapes give them, and
+the provenance of every write into `<ontology>_provenance`. A consumer reads the published graph; a data steward reads
+the others. Like the instance graph, every named graph is a projection of the relational state (ADR-18), so it can be
+rebuilt at any time and never passes through the gateway's transaction log on its own.
+
+Status: proposed
+
+Covers:
+- `constr~one-semantic-model-for-every-store~1`
+
+#### ADR-23: Migrations generated from the difference of two semantic models, removals only after deprecation
+`dsn~migrations-from-the-difference-of-two-semantic-models~1`
+
+The library only writes the scripts; the client application's Spring Boot Flyway runs them at startup through its
+data source, which names the gateway (maintainer, 2026-12-16), and `semantic-graph-spring` adds the scripts' location to
+`spring.flyway.locations`. The build keeps the deployed semantic model
+(`META-INF/semanticgraph/model-<version>.json`, the last one the database has) and compares the compiled model with
+it. Only the difference becomes the next migration, in a location of its own, with a version scheme that never
+collides with the application's own migrations (chosen in the planning audit of
+`generate-the-migration-from-the-change-of-the-semantic-model`).
+
+A model changes safely in steps, like a deprecation in a programming language (maintainer, 2026-12-16):
+
+1. **Compatible:** an added concept, attribute, relationship, or nullable column.
+2. **Deprecating:** an element to be removed or replaced is marked with Java's own `@Deprecated(since = "<version>",
+   forRemoval = true)`. Its column stays; the ontology marks it `owl:deprecated true`; every client that still uses it
+   compiles with javac's deprecation warning. A rename or a type change is an addition plus the deprecation of the old
+   element, with the migration copying the data.
+3. **Breaking:** a later version removes only elements that an earlier deployed version deprecated.
+
+A removal, rename, or type change of an element the deployed model has not deprecated fails the build, with an error
+code whose mitigation is to deprecate it first. Fixing the deprecations before the next version is the client's
+responsibility (maintainer, 2026-12-16): the build records in the deployed model which deprecated elements the client
+still uses, and fails a version that removes one of them, naming the client code to fix first. A model version that removes something is a new major version, any
+other a new minor version (maintainer, 2026-12-16), so the version tells a client whether it can keep running.
+
+Status: proposed
+
+Covers:
+- `constr~one-semantic-model-for-every-store~1`
+
+## SQL Gateway Composer
+
+#### ADR-16: Every statement goes through SQL Gateway Composer
+`dsn~every-statement-through-sql-gateway-composer~1`
+
+The library opens no connection of its own: it uses the application's data source, whose URL names the gateway
+(`jdbc:sgc://<gateway>/<database>` with `sgc-jdbc`, or `jdbc:postgresql://<gateway>:5432/<database>` with
+PostgreSQL's driver). It adds only what the gateway reads: its leading `sgc:` markers (ADR-9) and, later, idempotency
+keys. Integration tests run against a real gateway built from the reference project
+(`prove-the-generated-statements-through-a-real-gateway`).
+
+Status: proposed
+
+Covers:
+- `constr~sql-gateway-composer-as-the-database~1`
+
+#### ADR-9: Asynchronous writes by the gateway's leading marker
+`dsn~asynchronous-writes-by-the-gateways-leading-marker~1`
+
+An aggregate annotated `@AsynchronousWrites` has every `INSERT`, `UPDATE`, `DELETE`, and `MERGE` of its table and
+link tables prefixed with SQL Gateway Composer's leading comment `/* sgc: async */`. The Hibernate
+`StatementInspector` `SemanticGraphStatementInspector` does this, and it puts the marker ahead of Hibernate's own SQL
+comments, because the gateway reads only a leading `sgc:` comment. A statement that already leads with an `sgc:`
+comment keeps it. The gateway answers once the write is durable in its write log and applies the buffered writes in
+batches. The marker chooses the write mode of the statement's transaction, so a transaction that writes an
+asynchronous and a synchronous aggregate is an open question (OI-3).
+
+Status: draft
+
+Needs: impl, utest
+
+Covers:
+- `constr~sql-gateway-composer-as-the-database~1`
+
+#### ADR-10: The PostgreSQL dialect for sgc-jdbc URLs
+`dsn~postgresql-dialect-for-sgc-jdbc-urls~1`
+
+Hibernate cannot always tell the database behind `sgc-jdbc` from its metadata, so for a URL `jdbc:sgc:` whose
+`provider` option is `postgresql` or absent, `SemanticGraphHibernateProperties` sets
+`org.hibernate.dialect.PostgreSQLDialect`, unless the application set a dialect itself. Other providers get their
+dialect when SQL Gateway Composer supports them.
+
+Status: draft
+
+Needs: impl, utest
+
+Covers:
+- `constr~sql-gateway-composer-as-the-database~1`
+
+#### ADR-19: Event-sourcing checkpoints on the gateway's transaction log
+`dsn~event-sourcing-checkpoints-on-the-gateways-transaction-log~1`
+
+The analytical database is not written by the library directly. It is a database that SQL Gateway Composer replicates
+from its transaction log in S3-compatible storage, ordered by Raft. Domain events are recorded in the same transaction
+as the change. A checkpoint is the current state at a log position. Replay starts from the latest checkpoint and
+applies the events after it. The library contributes the event tables and checkpoint layout of the semantic model; the
+gateway contributes the log, the order, and the replay.
+
+Status: proposed
+
+Covers:
+- `constr~sql-gateway-composer-as-the-database~1`
+
+
+#### ADR-24: Every model version switches without a pause
+`dsn~every-model-version-switches-without-a-pause~1`
+
+Every version of the semantic model, breaking ones included, switches the same way (maintainer, 2026-12-16): the new
+client starts, its Spring Boot Flyway applies the generated scripts through the client's data source, that is through
+the gateway, so the DDL is in the transaction log, and clients of the previous version keep writing until they are
+replaced. Nothing pauses and nothing is drained. It is safe because a version removes only elements that the previous
+deployed version no longer uses (ADR-23): fixing a deprecation before the next version is the client's responsibility,
+and the build fails a removal the deployed version still depends on. So every write of the previous version, buffered
+asynchronous ones included, is valid under the new schema. Idempotency keys (ADR-9,
+`write-aggregates-asynchronously-with-idempotency-keys`) make a write retried during the rollout take effect once. A
+client starts against a database of its own version or the next one (an old instance during a rollout), and refuses a
+database two or more versions ahead (maintainer, 2026-12-16).
+
+Status: proposed
+
+Covers:
+- `constr~sql-gateway-composer-as-the-database~1`
+
+#### ADR-25: Secrets in AWS SSM Parameter Store, fetched on the host, never seen by git, CI, or the agent
+`dsn~secrets-fetched-on-the-host-from-a-secret-store~1`
+
+The deployment pipeline (`deploy-the-demo-and-its-gateways-through-a-safe-pipeline`, guide
+[Deploy Safely](../user-guide/deploy-safely.md)) keeps every secret as a `SecureString` in AWS SSM Parameter Store
+under `/semantic-graph/<environment>/`, written by a person with a script that reads it hidden from the terminal or
+generates it, never from a command line. The EC2 host reads them with its instance role at deployment into files on
+a root-only `tmpfs`, which Docker Compose mounts as secrets. Images come from ECR through the instance role, so no
+registry token exists; the host is reached by SSM Run Command, so there is no SSH key and no open port 22; GitHub
+Actions assumes an AWS role by OIDC, so GitHub stores no cloud credential. The agent's AWS profile may send commands
+and push images but has no `ssm:GetParameter` on the secrets, and the project's Claude Code settings deny it the
+files and commands that could show one. Adapted from the movie-stream workshop's pipeline, which keeps the same
+modes (`infra`, `images`, `app`, `all`, `destroy`) but holds its secrets in a local `.env.prod` and copies them to the
+host.
+
+Status: proposed
+
+Covers:
+- `constr~no-secrets-in-the-repository-ci-or-agent-context~1`
+
+## Spec-Driven Development
+
+#### ADR-12: Specifications filed by feature, requirement, and use case
+`dsn~specifications-filed-by-feature-requirement-use-case~1`
+
+A bounded context is a feature (`doc/design/domain/<context>/feature.md`); its requirements live in
+`requirements/<requirement>/requirement.md`, and their scenarios in `requirements/<requirement>/<use-case>/scenarios.feature`.
+`doc/system_requirements.md` indexes every requirement.
+
+Status: proposed
+
+Covers:
+- `constr~spec-driven-development~1`
+
+#### ADR-13: Gherkin scenarios proven by Cucumber in the module that implements them
+`dsn~scenarios-proven-by-cucumber~1`
+
+Each module that implements a use case runs its scenarios from `doc/` with a Cucumber suite
+(`*CucumberTest`, `@SelectDirectories`, `@ExcludeTags("pending")`) and one glue class per context. The trace tag
+`[at -> scn~...]` sits above the `@When` step that runs the behaviour.
+
+Status: proposed
+
+Covers:
+- `constr~spec-driven-development~1`
+
+#### ADR-14: One OpenFastTrace trace over the documents and every module
+`dsn~one-openfasttrace-trace~1`
+
+The root build runs OpenFastTrace over `doc/` and every module in `verify` and fails on any defect. Requirements need
+scenarios; implemented scenarios need `at`; draft decisions need `impl` and `utest`; constraints need decisions.
+
+Status: proposed
+
+Covers:
+- `constr~spec-driven-development~1`
+
+#### ADR-17: ORM adapters in modules of their own
+`dsn~orm-adapters-in-modules-of-their-own~1`
+
+Hibernate is the first ORM, in `semantic-graph-hibernate`. Another ORM (EclipseLink, jOOQ, MyBatis) gets a module of
+its own on the same model and translator. Nothing in `annotations`, `model`, `processor`, or `translator` imports
+an ORM or a framework; `define-an-orm-neutral-persistence-port-and-a-second-orm-adapter` adds the ArchUnit test.
+
+Status: proposed
+
+Covers:
+- `constr~orm-neutral-core~1`
+
+## Workspace Studio
+
+The decisions of the [workspace studio blueprint](saas_blueprint.md), confirmed by the maintainer on 2026-12-16; each
+stays `proposed` until the issue that enforces it promotes it with its evidence.
+
+#### ADR-26: One Kubernetes namespace per workspace
+`dsn~one-kubernetes-namespace-per-workspace~1`
+
+Every workspace's application runs in a namespace of its own, `ws-<slug>`, with a resource quota and limit range, a
+default-deny NetworkPolicy that lets it reach only the gateway service and DNS, a service account without API rights,
+and an ingress `https://<slug>.apps.<studio-domain>` that admits only the account's Keycloak group. The gateway
+cluster, Keycloak, the studio, and the builds run in namespaces of their own. Kubernetes is chosen over Docker Compose
+(no quotas or network isolation between tenants), Nomad, and ECS (no namespace-scoped policies and ingress
+authentication in one place). It starts as k3s on one EC2 host, deployed by the pipeline of
+`deploy-the-demo-and-its-gateways-through-a-safe-pipeline`, and moves to a managed cluster without changing the
+manifests.
+
+Status: proposed
+
+Covers:
+- `constr~every-workspace-isolated-to-its-account~1`
+
+#### ADR-27: One schema per workspace behind SQL Gateway Composer
+`dsn~one-schema-per-workspace-behind-the-gateway~1`
+
+Every workspace gets the schema `ws_<slug>` in the databases behind SQL Gateway Composer, a gateway schema
+configuration that routes its statements, and a database role that owns that schema and nothing else. The application
+logs in to the gateway with an OpenID token of its workspace's Keycloak client, as SQL Gateway Composer's clients do,
+so the application holds no database password. Its Spring Boot Flyway migrates `ws_<slug>` at startup through the
+gateway, so the schema change is in the transaction log and reaches every replica (ADR-24). Registering a schema
+configuration and its login at run time is a proposal for the reference project (OI-10).
+
+Status: proposed
+
+Covers:
+- `constr~sql-gateway-composer-as-the-database~1`
+- `constr~every-workspace-isolated-to-its-account~1`
+
+#### ADR-28: A GitHub App with short-lived installation tokens
+`dsn~github-app-with-short-lived-installation-tokens~1`
+
+The studio connects to GitHub as a GitHub App that the user installs on one repository. It asks for contents (read
+and write, for edits and agent branches), pull requests (write), checks (write), and metadata (read), and receives
+`push`, `pull_request`, and `installation` webhooks, each verified by its HMAC signature. It works with installation
+tokens that live one hour and reach only that repository. No user token or personal access token is stored; the
+App's private key and webhook secret live in the secret store (ADR-25) and only the studio backend reads them.
+
+Status: proposed
+
+Covers:
+- `constr~no-secrets-in-the-repository-ci-or-agent-context~1`
+- `constr~every-workspace-isolated-to-its-account~1`
+
+#### ADR-29: Untrusted builds in ephemeral, isolated pods
+`dsn~untrusted-builds-in-ephemeral-isolated-pods~1`
+
+Every pushed version is built in a new pod of the `build` namespace: a sandboxed runtime class (gVisor), no service
+account token, no secret but a push credential for the workspace's own registry path, egress only to GitHub, Maven
+Central, and the registry, a CPU, memory, and time limit, and a cache of its own workspace. It runs the standard checks
+(blueprint, section 6), builds the image rootless, signs it, and stores the reports and the specification snapshot.
+Only signed images of the workspace's own registry path are admitted into its namespace.
+
+Status: proposed
+
+Covers:
+- `constr~every-workspace-isolated-to-its-account~1`
+
+#### ADR-30: The canonical specification format
+`dsn~canonical-specification-format~1`
+
+A repository the studio deploys follows one format, the one this project specifies itself with: `doc/system_requirements.md`
+as the index, one folder per bounded context with `feature.md`, `model.md` (the Concepts, Domain events, Processes,
+and Code Mapping tables), `glossary.md`, and `requirements/<requirement>/<use-case>/scenarios.feature`; OpenFastTrace
+IDs; decisions in `doc/design/architecture_decisions.md`; processes as BPMN 2.0 or Mermaid; backlog issues in
+`doc/backlog/`; the delivery profile; the annotated model compiled into the semantic model and its ontology. A
+template repository starts every workspace with it, and the standard checks refuse a version that breaks it.
+
+Status: proposed
+
+Covers:
+- `constr~spec-driven-development~1`
+
+#### ADR-31: The AI agent proposes pull requests and never deploys
+`dsn~ai-agent-proposes-pull-requests-only~1`
+
+A member's request runs the delivery skills (`deliver-a-request`) in a sandbox pod like a build (ADR-29), with an
+installation token of the workspace's repository only and a model API reached through the studio's proxy, which holds
+the API key and meters the use. The run ends with a pull request; a member merges it, and the merge's push is what
+deploys. The agent has no cluster, registry, gateway, or secret store access.
+
+Status: proposed
+
+Covers:
+- `constr~no-secrets-in-the-repository-ci-or-agent-context~1`
+- `constr~every-workspace-isolated-to-its-account~1`

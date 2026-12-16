@@ -1,0 +1,10 @@
+# Semantic Graph Composer 0.1.0, released ????-??-??
+
+## Summary
+
+The spec-driven skeleton and the first slice: annotations compiled into a semantic model and an OWL ontology,
+translated into SQL and into Apache AGE's property graph, with Hibernate and Spring Boot on SQL Gateway Composer.
+
+## Features
+
+* 001: Bootstrap the Semantic Graph Composer

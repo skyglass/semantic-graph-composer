@@ -1,0 +1,133 @@
+# User Guide
+
+## Add the library
+
+```xml
+<dependency>
+    <groupId>net.skycomposer.semanticgraph</groupId>
+    <artifactId>semantic-graph-annotations</artifactId>
+    <version>${semantic-graph.version}</version>
+</dependency>
+<dependency>
+    <!-- Spring Boot; brings the model, the translator, and the Hibernate settings -->
+    <groupId>net.skycomposer.semanticgraph</groupId>
+    <artifactId>semantic-graph-spring</artifactId>
+    <version>${semantic-graph.version}</version>
+</dependency>
+```
+
+Run the processor in the build. Since JDK 23, javac runs no processor it is not told about:
+
+```xml
+<plugin>
+    <groupId>org.apache.maven.plugins</groupId>
+    <artifactId>maven-compiler-plugin</artifactId>
+    <configuration>
+        <annotationProcessorPaths>
+            <path>
+                <groupId>net.skycomposer.semanticgraph</groupId>
+                <artifactId>semantic-graph-processor</artifactId>
+                <version>${semantic-graph.version}</version>
+            </path>
+        </annotationProcessorPaths>
+    </configuration>
+</plugin>
+```
+
+## Describe the subject area
+
+```java
+@Ontology(namespace = "https://shop.example/ontology#", prefix = "shop")
+package com.example.shop;
+```
+
+```java
+@Aggregate
+@Concept(definition = "A person or company that buys from the shop")
+public class Customer {
+    @Identity String customerId;
+    @Attribute(required = true) String fullName;
+    @Relation(inverse = "placedBy") List<Order> placed;
+    @Relation Address livesAt;                    // a @ValueObject: a JSON column
+}
+
+@Concept(definition = "A customer with a yearly contract", broader = Customer.class)
+public class PremiumCustomer { }                  // taxonomy only, no table
+
+@Aggregate
+@AsynchronousWrites                               // written with /* sgc: async */
+public class Order {
+    @Identity String orderId;
+    @Attribute BigDecimal total;
+    @Relation List<Product> contains;
+}
+```
+
+The build writes `META-INF/semantic-graph/semantic-model.json` and the ontology
+`META-INF/semantic-graph/semantic-model.ttl`, which Protégé or any triple store opens. A model that cannot be stored
+fails the build with an error such as:
+
+```text
+E-SGR-MOD-2: The aggregate 'Customer' (com.example.shop.Customer) has no identity. Mitigation: Annotate exactly one field with @Identity.
+```
+
+Without `@Ontology`, the namespace is `urn:semantic-graph:<package>#`, or the processor options
+`-Asemanticgraph.namespace=<iri>` and `-Asemanticgraph.prefix=<prefix>`.
+
+## Use the sgc-jdbc driver
+
+`sgc-jdbc` is the JDBC driver of SQL Gateway Composer. It is not published yet; build it from the reference
+project:
+
+```shell
+git clone https://github.com/skyglass/sql-gateway-composer.git
+cd sql-gateway-composer && ./mvnw -pl sgc-jdbc -am install -DskipTests
+```
+
+```xml
+<dependency>
+    <groupId>net.skycomposer.sgc</groupId>
+    <artifactId>sgc-jdbc</artifactId>
+    <version>0.1.2</version>
+    <scope>runtime</scope>
+</dependency>
+```
+
+```properties
+spring.datasource.url=jdbc:sgc://gateway.example:8765/shop
+spring.datasource.username=shop-app
+spring.datasource.password=${SHOP_APP_SECRET}
+spring.datasource.driver-class-name=net.skycomposer.sgc.jdbc.SgcDriver
+semantic-graph.graph=shop_graph
+```
+
+With an `sgc-jdbc` URL, Hibernate gets the PostgreSQL dialect, and every write of an `@AsynchronousWrites`
+aggregate is sent with the gateway's `/* sgc: async */` marker. A dialect or statement inspector that you set
+yourself wins. Without Spring Boot, set
+`hibernate.session_factory.statement_inspector=net.skycomposer.semanticgraph.hibernate.SemanticGraphStatementInspector`.
+
+## Ask semantic queries
+
+```java
+@Autowired SemanticGraphTemplate semanticGraph;
+
+SemanticQuery query = SemanticQuery.from("Customer").where("fullName", "Ada")
+        .follow("placed").follow("contains").select("title");
+List<Map<String, Object>> fromTables = semanticGraph.query(query);       // SQL joins
+List<Map<String, Object>> fromGraph = semanticGraph.queryGraph(query);   // openCypher on Apache AGE
+```
+
+A transitive relationship (`@Relation(transitive = true)`) is answered by the graph; its SQL translation is refused
+with `E-SGR-TRN-5` until recursive SQL is supported.
+
+## Create the schemas
+
+`semanticGraph.createRelationalSchema()` and `semanticGraph.createGraphSchema()` apply the generated statements; each
+can run again without effect. The graph needs Apache AGE loaded in the database (`shared_preload_libraries = 'age'`).
+
+## Deployment
+
+* [Deploy Safely](deploy-safely.md): the deployment pipeline to AWS, with no secret in git, GitHub, a command line, or
+  the AI agent's context.
+* [Workspace Studio](workspace-studio.md): run the studio, and register, connect a repository, and watch changes go live in
+  the specification studio and the deployed application.

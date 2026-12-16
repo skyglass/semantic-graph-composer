@@ -1,0 +1,27 @@
+# Reference Material
+
+The backlog and the ideas of this product are drawn from a book on semantic knowledge graphs and ontologies, which the
+maintainer sends chapter by chapter. Each chapter is reviewed with the `read-this-chapter` skill: what is already
+covered, the real gaps with a concrete scenario each, and the proposed changes to the requirements, the domain model,
+and the backlog, which wait for the maintainer's confirmation.
+
+| Chapter | Reviewed | Outcome (issues, requirements, ADRs changed) |
+|---|---|---|
+| 1. Setting the Stage | 2026-12-15 | Confirmed and applied with chapters 1–15 (2026-12-16): new issues 005.1, 005.2, 008.1–008.3, 013.1, 016.1; 004, 010, 013, 016 changed; ADR-21, ADR-22; OI-5; embedding notes deferred |
+| 2. What Is the Semantic Web | 2026-12-15 | Confirmed and applied with chapters 1–15 (2026-12-16): new issues 005.1, 005.2, 008.1–008.3, 013.1, 016.1; 004, 010, 013, 016 changed; ADR-21, ADR-22; OI-5; embedding notes deferred |
+| 3. Core Technologies | 2026-12-15 | Confirmed and applied with chapters 1–15 (2026-12-16): new issues 005.1, 005.2, 008.1–008.3, 013.1, 016.1; 004, 010, 013, 016 changed; ADR-21, ADR-22; OI-5; embedding notes deferred |
+| 4. The Data Life Cycle | 2026-12-15 | Confirmed and applied with chapters 1–15 (2026-12-16): new issues 005.1, 005.2, 008.1–008.3, 013.1, 016.1; 004, 010, 013, 016 changed; ADR-21, ADR-22; OI-5; embedding notes deferred |
+| 5. Infrastructure and Standards | 2026-12-15 | Confirmed and applied with chapters 1–15 (2026-12-16): new issues 005.1, 005.2, 008.1–008.3, 013.1, 016.1; 004, 010, 013, 016 changed; ADR-21, ADR-22; OI-5; embedding notes deferred |
+| 6. Requirements Acquisition | 2026-12-15 | Confirmed and applied with chapters 1–15 (2026-12-16): new issues 005.1, 005.2, 008.1–008.3, 013.1, 016.1; 004, 010, 013, 016 changed; ADR-21, ADR-22; OI-5; embedding notes deferred |
+| 7. Conceptual Modeling | 2026-12-15 | Confirmed and applied with chapters 1–15 (2026-12-16): new issues 005.1, 005.2, 008.1–008.3, 013.1, 016.1; 004, 010, 013, 016 changed; ADR-21, ADR-22; OI-5; embedding notes deferred |
+| 8. Design Modeling: From Meaning to Robustness | 2026-12-15 | Confirmed and applied with chapters 1–15 (2026-12-16): new issues 005.1, 005.2, 008.1–008.3, 013.1, 016.1; 004, 010, 013, 016 changed; ADR-21, ADR-22; OI-5; embedding notes deferred |
+| 9. Implementation | 2026-12-15 | Confirmed and applied with chapters 1–15 (2026-12-16): new issues 005.1, 005.2, 008.1–008.3, 013.1, 016.1; 004, 010, 013, 016 changed; ADR-21, ADR-22; OI-5; embedding notes deferred |
+| 10. Governance, Security, and Enrichment | 2026-12-15 | Confirmed and applied with chapters 1–15 (2026-12-16): new issues 005.1, 005.2, 008.1–008.3, 013.1, 016.1; 004, 010, 013, 016 changed; ADR-21, ADR-22; OI-5; embedding notes deferred |
+| 11. Enterprise Data Products: Microservices for Data | 2026-12-15 | Confirmed and applied with chapters 1–15 (2026-12-16): new issues 005.1, 005.2, 008.1–008.3, 013.1, 016.1; 004, 010, 013, 016 changed; ADR-21, ADR-22; OI-5; embedding notes deferred |
+| 12. Semiformal Modeling | 2026-12-15 | Confirmed and applied with chapters 1–15 (2026-12-16): new issues 005.1, 005.2, 008.1–008.3, 013.1, 016.1; 004, 010, 013, 016 changed; ADR-21, ADR-22; OI-5; embedding notes deferred |
+| 13. Data Products and Domain-Driven Design: A Graph RAG Data Catalog | 2026-12-15 | Confirmed and applied with chapters 1–15 (2026-12-16): new issues 005.1, 005.2, 008.1–008.3, 013.1, 016.1; 004, 010, 013, 016 changed; ADR-21, ADR-22; OI-5; embedding notes deferred |
+| 14. Semantic Technologies: Industry Applications | 2026-12-15 | Confirmed and applied with chapters 1–15 (2026-12-16): new issues 005.1, 005.2, 008.1–008.3, 013.1, 016.1; 004, 010, 013, 016 changed; ADR-21, ADR-22; OI-5; embedding notes deferred |
+| 15. Conclusion from Models to Systems | 2026-12-15 | Confirmed and applied with chapters 1–15 (2026-12-16): new issues 005.1, 005.2, 008.1–008.3, 013.1, 016.1; 004, 010, 013, 016 changed; ADR-21, ADR-22; OI-5; embedding notes deferred |
+
+The starting idea, before the first chapter: *a Semantic Knowledge Graph (SKG) is a knowledge graph built on logical
+models known as ontologies.*

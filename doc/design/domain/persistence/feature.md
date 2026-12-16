@@ -1,0 +1,25 @@
+# Persistence
+
+`feat~persistence~1`
+
+Persistence runs the client application's object-relational mapping through SQL Gateway Composer: Hibernate (and later other ORMs) with the gateway's JDBC driver and the dialect of the database behind it, asynchronous writes for the aggregates that ask for them, Spring Boot auto-configuration and Spring Data JPA repositories, and a property graph that stays in step with the committed aggregates.
+
+Status: proposed
+
+Covers:
+- `feat~semantic-graph-composer~1`
+
+Needs: req
+
+## Requirements
+
+| Requirement | Scenarios (use case) |
+|-------------|----------------------|
+| [`req~persist-aggregates-through-the-gateway-with-hibernate~1`](requirements/persist-aggregates-through-the-gateway-with-hibernate/requirement.md) Persist Aggregates through the Gateway with Hibernate | [gateway-persistence-configurer](requirements/persist-aggregates-through-the-gateway-with-hibernate/gateway-persistence-configurer/scenarios.feature) |
+| [`req~configure-the-semantic-graph-in-a-spring-boot-application~1`](requirements/configure-the-semantic-graph-in-a-spring-boot-application/requirement.md) Configure the Semantic Graph in a Spring Boot Application | [spring-boot-configurer](requirements/configure-the-semantic-graph-in-a-spring-boot-application/spring-boot-configurer/scenarios.feature) |
+| [`req~query-the-semantic-graph-from-spring-data-repositories~1`](requirements/query-the-semantic-graph-from-spring-data-repositories/requirement.md) Query the Semantic Graph from Spring Data Repositories | [semantic-repository-query-runner](requirements/query-the-semantic-graph-from-spring-data-repositories/semantic-repository-query-runner/scenarios.feature) |
+| [`req~keep-the-graph-in-step-with-committed-aggregates~1`](requirements/keep-the-graph-in-step-with-committed-aggregates/requirement.md) Keep the Graph in Step with Committed Aggregates | [graph-projector](requirements/keep-the-graph-in-step-with-committed-aggregates/graph-projector/scenarios.feature) |
+| [`req~write-aggregates-asynchronously-with-idempotency-keys~1`](requirements/write-aggregates-asynchronously-with-idempotency-keys/requirement.md) Write Aggregates Asynchronously with Idempotency Keys | [idempotent-asynchronous-writer](requirements/write-aggregates-asynchronously-with-idempotency-keys/idempotent-asynchronous-writer/scenarios.feature) |
+| [`req~switch-a-client-application-to-a-new-model-version-through-the-gateway~1`](requirements/switch-a-client-application-to-a-new-model-version-through-the-gateway/requirement.md) Switch a Client Application to a New Model Version through the Gateway | [model-version-switcher](requirements/switch-a-client-application-to-a-new-model-version-through-the-gateway/model-version-switcher/scenarios.feature) |
+
+Model: [model](model.md).
