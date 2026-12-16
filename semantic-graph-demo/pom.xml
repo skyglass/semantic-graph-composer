@@ -32,6 +32,12 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <!-- The specification check of the library's test kit. -->
+            <groupId>net.skycomposer.semanticgraph</groupId>
+            <artifactId>semantic-graph-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <scope>test</scope>

@@ -14,6 +14,10 @@ Publish SHACL shapes derived from the ontology and refuse instance data that vio
 * Axioms outside OWL 2 RL become shapes, not OWL (ADR-22).
 * **Security:** none beyond the data source's own login.
 
+* **Test data apart from real data** (from `derive-scenarios-from-backlog-acceptance-criteria`, G4, maintainer,
+  2026-12-16): the instances that competency questions run on are tagged with the class `Test_Data` in the ontology
+  (book, chapters 6 and 8), so shapes and queries never mix them with real data.
+
 ## Dependencies
 
 * `query-current-state-and-history-in-the-analytical-database`

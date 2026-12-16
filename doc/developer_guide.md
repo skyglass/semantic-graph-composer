@@ -137,6 +137,20 @@ A Cucumber run takes the same kit through its lease: `GatewayEnvironment.acquire
 `isolated(prefix)` for each scenario's schema, and `GatewayEnvironment.release()` in an `@AfterAll` hook
 (`semantic-graph-demo/src/it/java/net/skycomposer/moneytrail/gateway/FollowTheMoneySteps.java`).
 
+## Checking a specification
+
+A client application checks that its scenarios are derived from its backlog in the words of its model with one test
+of `semantic-graph-test` (`semantic-graph-demo/src/test/java/net/skycomposer/moneytrail/MoneyTrailSpecificationTest.java`):
+
+```java
+SpecificationCheck.of(Path.of("doc/backlog"), Path.of("doc/specification"), Path.of("doc/model.md")).verify();
+```
+
+Each scenario names its links in comments above `Scenario:`: `# Criterion: follow-the-money/1`,
+`# Question: follow-the-money/1`, and `# Uses: Customer.owns, Account.paidTo`
+(`doc/design/domain/specification/model.md`, "Links of a scenario"). The library checks its own layout with
+`SpecificationLayout` (ADR-12, ADR-13).
+
 ## The driving example: Money Trail
 
 `semantic-graph-demo` is a client application of the library, built on its own after the library is installed, with
@@ -167,6 +181,7 @@ Highest number in use:
 | `E-SGR-HIB` | `semantic-graph-hibernate` | 2 |
 | `E-SGR-SPR` | `semantic-graph-spring` | 0 |
 | `E-SGR-TEST` | `semantic-graph-test-gateway` | 1 |
+| `E-SGR-SPEC` | `semantic-graph-test` (specification checks) | 10 |
 
 ## The reference project
 
