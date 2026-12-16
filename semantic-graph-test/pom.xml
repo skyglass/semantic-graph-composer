@@ -33,6 +33,12 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <!-- ArchUnit logs through SLF4J: to java.util.logging, as configured by parent/test-logging.properties. -->
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-jdk14</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <!-- The core modules whose architecture the tests check (ADR-17). -->
             <groupId>net.skycomposer.semanticgraph</groupId>
             <artifactId>semantic-graph-annotations</artifactId>
