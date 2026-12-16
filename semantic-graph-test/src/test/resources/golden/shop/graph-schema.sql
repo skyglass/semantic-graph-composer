@@ -1,0 +1,8 @@
+SELECT ag_catalog.create_graph('shop_graph') WHERE NOT EXISTS (SELECT 1 FROM ag_catalog.ag_graph WHERE name = 'shop_graph');
+SELECT ag_catalog.create_vlabel('shop_graph', 'Customer') WHERE NOT EXISTS (SELECT 1 FROM ag_catalog.ag_label l JOIN ag_catalog.ag_graph g ON l.graph = g.graphid WHERE g.name = 'shop_graph' AND l.name = 'Customer');
+SELECT ag_catalog.create_vlabel('shop_graph', 'Order') WHERE NOT EXISTS (SELECT 1 FROM ag_catalog.ag_label l JOIN ag_catalog.ag_graph g ON l.graph = g.graphid WHERE g.name = 'shop_graph' AND l.name = 'Order');
+SELECT ag_catalog.create_vlabel('shop_graph', 'Product') WHERE NOT EXISTS (SELECT 1 FROM ag_catalog.ag_label l JOIN ag_catalog.ag_graph g ON l.graph = g.graphid WHERE g.name = 'shop_graph' AND l.name = 'Product');
+SELECT ag_catalog.create_vlabel('shop_graph', 'Category') WHERE NOT EXISTS (SELECT 1 FROM ag_catalog.ag_label l JOIN ag_catalog.ag_graph g ON l.graph = g.graphid WHERE g.name = 'shop_graph' AND l.name = 'Category');
+SELECT ag_catalog.create_elabel('shop_graph', 'PLACED') WHERE NOT EXISTS (SELECT 1 FROM ag_catalog.ag_label l JOIN ag_catalog.ag_graph g ON l.graph = g.graphid WHERE g.name = 'shop_graph' AND l.name = 'PLACED');
+SELECT ag_catalog.create_elabel('shop_graph', 'CONTAINS') WHERE NOT EXISTS (SELECT 1 FROM ag_catalog.ag_label l JOIN ag_catalog.ag_graph g ON l.graph = g.graphid WHERE g.name = 'shop_graph' AND l.name = 'CONTAINS');
+SELECT ag_catalog.create_elabel('shop_graph', 'PART_OF') WHERE NOT EXISTS (SELECT 1 FROM ag_catalog.ag_label l JOIN ag_catalog.ag_graph g ON l.graph = g.graphid WHERE g.name = 'shop_graph' AND l.name = 'PART_OF');

@@ -12,12 +12,14 @@ on:
       - sql-gateway-composer.commit
       - scripts/build-pinned-gateway.sh
       - semantic-graph-gateway-it/**
+      - semantic-graph-test-gateway/**
       - .github/workflows/gateway-it.yml
   pull_request:
     paths:
       - sql-gateway-composer.commit
       - scripts/build-pinned-gateway.sh
       - semantic-graph-gateway-it/**
+      - semantic-graph-test-gateway/**
       - .github/workflows/gateway-it.yml
 
 permissions:
@@ -69,6 +71,6 @@ jobs:
         with:
           name: gateway-it-reports
           path: |
-            semantic-graph-gateway-it/target/gateway-it/gateway.log
+            semantic-graph-gateway-it/target/semantic-graph-gateway/gateway.log
             semantic-graph-gateway-it/target/failsafe-reports/
           retention-days: 7

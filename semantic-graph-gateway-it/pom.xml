@@ -78,6 +78,12 @@
             <artifactId>junit-platform-suite</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <!-- Runs test classes of a client application in the scenarios of test-gateway-provider. -->
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-testkit</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
     <build>
         <plugins>
@@ -100,6 +106,12 @@
                 <maven.test.skip>false</maven.test.skip>
             </properties>
             <dependencies>
+                <dependency>
+                    <!-- The integration tests run through @SemanticGraphTest, as a client application's do. -->
+                    <groupId>net.skycomposer.semanticgraph</groupId>
+                    <artifactId>semantic-graph-test-gateway</artifactId>
+                    <scope>test</scope>
+                </dependency>
                 <dependency>
                     <groupId>net.skycomposer.sgc</groupId>
                     <artifactId>sgc-jdbc</artifactId>

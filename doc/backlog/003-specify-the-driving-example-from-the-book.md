@@ -30,6 +30,8 @@ Choose, with the maintainer, the driving example of the product from the first c
 - [ ] Propose two or three examples from the chapters read so far.
 - [ ] Write the demo's domain model and scenarios.
 - [ ] Add `semantic-graph-demo` and the `## Demo Slice` of every backlog issue.
+- [ ] Test the demo through `@SemanticGraphTest` (from `give-client-applications-the-test-kit-of-the-library`, G4,
+  maintainer, 2026-12-16).
 - [ ] Run `./mvnw verify`; record the acceptance evidence.
 
 ## Trace Targets

@@ -23,6 +23,7 @@
         <module>semantic-graph-hibernate</module>
         <module>semantic-graph-spring</module>
         <module>semantic-graph-test</module>
+        <module>semantic-graph-test-gateway</module>
         <module>semantic-graph-gateway-it</module>
     </modules>
     <build>

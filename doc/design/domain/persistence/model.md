@@ -13,3 +13,4 @@ The terms are defined in the [glossary](../glossary.md); the requirements are li
 | Spring Boot configuration | `SemanticGraphAutoConfiguration`, `SemanticGraphTemplate` | semantic-graph-spring | IMPLEMENTED |
 | Semantic repository method | none yet | semantic-graph-spring | PLANNED |
 | Graph projector | none yet | semantic-graph-hibernate | PLANNED |
+| Test gateway provider | `@SemanticGraphTest`, `GatewayEnvironment` | semantic-graph-test-gateway | PLANNED |

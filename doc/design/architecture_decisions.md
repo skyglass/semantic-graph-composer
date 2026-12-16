@@ -313,8 +313,9 @@ deployments it produces. Ten levels, each with its place and cadence:
 10. **Quality:** mutation testing of the translators and the migration generator, a coverage ratchet, vulnerability
     and secret scans, the trace.
 
-The harness ships to client applications as `semantic-graph-test`: a `@SemanticGraphTest` extension with a gateway
-and its database, the recording stand-in, migration assertions, and the contract kit.
+The harness ships to client applications as `semantic-graph-test` (the recording stand-in, the contract kit, golden
+files, random semantic models, and later the migration assertions) and `semantic-graph-test-gateway` (a
+`@SemanticGraphTest` extension with a gateway and its database).
 
 Evidence (GH-3): `semantic-graph-test` holds `GatewayStandIn` and `GatewayContract`; the contract passes against the
 stand-in (`GatewayStandInContractTest`) and against the real gateway (`RealGatewayContractIT`); the scenarios tagged
@@ -322,9 +323,18 @@ stand-in (`GatewayStandInContractTest`) and against the real gateway (`RealGatew
 `CoreArchitectureTest` fails a core class that depends on Hibernate or Spring; `.github/workflows/ci.yml` and
 `gateway-it.yml` run them.
 
+Evidence (GH-5): `@SemanticGraphTest` of `semantic-graph-test-gateway` starts the gateway and gives each test class
+its schema (`SemanticGraphExtension`, scenarios of `test-gateway-provider` in `ClientTestsThroughTheGatewayCucumberIT`)
+and refuses a missing jar with `E-SGR-TEST-1` (`GatewayEnvironment.gatewayJar`); the integration tests of
+`semantic-graph-gateway-it` run through it; golden files of the DDL, Cypher, and OWL (`GoldenFile`,
+`GeneratedStatementsGoldenTest`); jqwik properties over a thousand random models (`RandomModels`,
+`GeneratedStatementsPropertyTest`) and fifty random schemas applied twice through the gateway
+(`RandomSchemasThroughTheGatewayIT`); PIT of the translators weekly (`mutation.yml`). The migration assertions and the
+golden files of the Flyway scripts follow in `generate-the-migration-from-the-change-of-the-semantic-model`.
+
 Status: draft
 
-Needs: utest, itest
+Needs: impl, utest, itest
 
 Covers:
 - `constr~spec-driven-development~1`

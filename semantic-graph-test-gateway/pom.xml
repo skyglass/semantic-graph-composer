@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>net.skycomposer.semanticgraph</groupId>
+        <artifactId>semantic-graph-parent</artifactId>
+        <version>${revision}</version>
+        <relativePath>../parent/pom.xml</relativePath>
+    </parent>
+    <artifactId>semantic-graph-test-gateway</artifactId>
+    <name>Semantic graph test kit with a real gateway</name>
+    <description>@SemanticGraphTest for client applications: a real SQL Gateway Composer in front of PostgreSQL with Apache AGE, shared per test JVM, and a schema and role per test class (ADR-32)</description>
+    <properties>
+        <!-- It needs the gateway's driver and test support, which exist only after scripts/build-pinned-gateway.sh: its
+             code compiles only with -Psql-gateway-composer. The module stays in every build, so the trace sees its tags. -->
+        <maven.main.skip>true</maven.main.skip>
+        <maven.test.skip>true</maven.test.skip>
+        <maven.install.skip>true</maven.install.skip>
+        <maven.deploy.skip>true</maven.deploy.skip>
+    </properties>
+    <dependencies>
+        <dependency>
+            <groupId>net.skycomposer.semanticgraph</groupId>
+            <artifactId>semantic-graph-model</artifactId>
+        </dependency>
+        <dependency>
+            <!-- The extension is a JUnit extension. -->
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-api</artifactId>
+        </dependency>
+    </dependencies>
+    <build>
+        <plugins>
+            <plugin>
+                <!-- No classes without the profile: no empty jar. -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <skipIfEmpty>true</skipIfEmpty>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+    <profiles>
+        <profile>
+            <!-- With the pinned gateway built by scripts/build-pinned-gateway.sh (ADR-32). -->
+            <id>sql-gateway-composer</id>
+            <properties>
+                <maven.main.skip>false</maven.main.skip>
+                <maven.test.skip>false</maven.test.skip>
+                <maven.install.skip>false</maven.install.skip>
+                <maven.deploy.skip>false</maven.deploy.skip>
+            </properties>
+            <dependencies>
+                <dependency>
+                    <groupId>net.skycomposer.sgc</groupId>
+                    <artifactId>sgc-jdbc</artifactId>
+                </dependency>
+                <dependency>
+                    <groupId>net.skycomposer.sgc</groupId>
+                    <artifactId>sgc-test-support</artifactId>
+                </dependency>
+                <dependency>
+                    <groupId>org.testcontainers</groupId>
+                    <artifactId>testcontainers-postgresql</artifactId>
+                </dependency>
+                <dependency>
+                    <groupId>org.postgresql</groupId>
+                    <artifactId>postgresql</artifactId>
+                </dependency>
+                <dependency>
+                    <groupId>org.awaitility</groupId>
+                    <artifactId>awaitility</artifactId>
+                </dependency>
+            </dependencies>
+        </profile>
+    </profiles>
+</project>

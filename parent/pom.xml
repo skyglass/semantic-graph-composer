@@ -22,6 +22,9 @@
         <!-- The building-block markers of domain-driven design that the annotations carry (ADR-2). -->
         <jmolecules.version>2.0.1</jmolecules.version>
         <archunit.version>1.5.1</archunit.version>
+        <jqwik.version>1.10.2</jqwik.version>
+        <pitest.version>1.31.0</pitest.version>
+        <pitest-junit5-plugin.version>1.2.3</pitest-junit5-plugin.version>
         <!-- The JDBC driver of SQL Gateway Composer, the reference project; built from its sources until it is
              published (doc/user-guide/README.md, "Use the sgc-jdbc driver"). -->
         <sql-gateway-composer.version>0.1.2</sql-gateway-composer.version>
@@ -64,6 +67,17 @@
                 <groupId>net.skycomposer.semanticgraph</groupId>
                 <artifactId>semantic-graph-test</artifactId>
                 <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>net.skycomposer.semanticgraph</groupId>
+                <artifactId>semantic-graph-test-gateway</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <!-- Property-based tests (ADR-32). -->
+                <groupId>net.jqwik</groupId>
+                <artifactId>jqwik</artifactId>
+                <version>${jqwik.version}</version>
             </dependency>
             <dependency>
                 <!-- The architecture rules of the core modules (ADR-17, ADR-32). -->
@@ -131,6 +145,13 @@
                     <version>3.6.1</version>
                     <configuration>
                         <excludedGroups>${test.excludeTags}</excludedGroups>
+                        <!-- jqwik reports only failed properties, and keeps its database of failed samples in target. -->
+                        <properties>
+                            <configurationParameters>
+                                jqwik.reporting.onlyfailures = true
+                                jqwik.database = target/jqwik-database
+                            </configurationParameters>
+                        </properties>
                         <systemPropertyVariables>
                             <!-- Expected warnings of the library are asserted, not printed. -->
                             <java.util.logging.config.file>${maven.multiModuleProjectDirectory}/parent/test-logging.properties</java.util.logging.config.file>
@@ -143,6 +164,13 @@
                     <version>3.6.1</version>
                     <configuration>
                         <excludedGroups>${test.excludeTags}</excludedGroups>
+                        <!-- jqwik reports only failed properties, and keeps its database of failed samples in target. -->
+                        <properties>
+                            <configurationParameters>
+                                jqwik.reporting.onlyfailures = true
+                                jqwik.database = target/jqwik-database
+                            </configurationParameters>
+                        </properties>
                     </configuration>
                 </plugin>
                 <plugin>

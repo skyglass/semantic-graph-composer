@@ -59,11 +59,18 @@ The test framework follows ADR-32. Two levels run the same rules:
   Cucumber scenarios against `GatewayStandIn` of `semantic-graph-test`, the gateway contract against the stand-in
   (`GatewayStandInContractTest`), the architecture rules (`CoreArchitectureTest`, `GatewayCodesArchitectureTest`), and
   the trace.
+  Also on every build: the golden files of the generated DDL, Cypher, and OWL (`GeneratedStatementsGoldenTest`), and
+  the jqwik properties over a thousand random semantic models each (`GeneratedStatementsPropertyTest`).
 * **Through a real gateway** (module `semantic-graph-gateway-it`, profile `sql-gateway-composer`, and
   `gateway-it.yml` daily, on demand, and on every change of the pin): the same contract against the real gateway
-  (`RealGatewayContractIT`), the generated statements (`GeneratedStatementsThroughTheGatewayIT`), and the scenarios
-  tagged `@gateway` (`PersistenceThroughTheGatewayCucumberIT`). Without the profile, the module's tests neither compile
-  nor run; it stays in the build so the trace sees its tags.
+  (`RealGatewayContractIT`), the generated statements (`GeneratedStatementsThroughTheGatewayIT`), fifty random schemas
+  each applied twice (`RandomSchemasThroughTheGatewayIT`), the scenarios tagged `@gateway`
+  (`PersistenceThroughTheGatewayCucumberIT`), and the scenarios of `@SemanticGraphTest`
+  (`ClientTestsThroughTheGatewayCucumberIT`). Without the profile, the tests of `semantic-graph-gateway-it` and the
+  code of `semantic-graph-test-gateway` neither compile nor run; both modules stay in the build so the trace sees
+  their tags.
+* **Weekly** (`mutation.yml`, or `./mvnw verify -Pmutation -pl semantic-graph-translator -am`): mutation testing of
+  the translators with PIT; the report is `semantic-graph-translator/target/pit-reports/index.html`.
 
 ```bash
 # once, and whenever sql-gateway-composer.commit changes: build the pinned gateway, its driver, and its test support
@@ -77,13 +84,52 @@ a commit whose version differs from `sql-gateway-composer.version`. Move the pin
 `gateway-it.yml` proves it at once. A rule the library learns from the gateway goes into `GatewayContract`, and so to
 the stand-in and the real gateway alike.
 
-`GatewayEnvironment` starts PostgreSQL 18 with Apache AGE and the gateway's own jar once per test JVM, and gives each test
-class a schema and a role of its own (`isolated("shop")`). Every password a test or the gateway logs in with is
+`GatewayEnvironment` of `semantic-graph-test-gateway` starts PostgreSQL 18 with Apache AGE and the gateway's own jar
+once per test JVM, while a test class or scenario holds a lease (`acquire`, `release`), and gives each test class a
+schema and a role of its own (`isolated("shop")`); `@SemanticGraphTest` does both for a JUnit test class. Every password a test or the gateway logs in with is
 generated for the run and handed over as an owner-only file; only the container's superuser keeps Testcontainers'
 default, as in the reference project. With `testcontainers.reuse.enable=true` in `~/.testcontainers.properties` the
 database container is reused between runs and purged at the start of each; remove it with the `manage-test-docker`
-skill. The gateway's log is `semantic-graph-gateway-it/target/gateway-it/gateway.log`. Asynchronous writes go through
+skill. The gateway's log is `target/semantic-graph-gateway/gateway.log` of the module whose tests run it. Asynchronous writes go through
 the gateway's PostgreSQL port with PostgreSQL's driver (RI-10); schemas and queries through `sgc-jdbc`.
+
+### Golden files
+
+A golden file holds the reviewed output of a generator. After an intended change of the generated DDL, Cypher, or OWL,
+write the golden files again and review their difference in the change:
+
+```bash
+./mvnw test -pl semantic-graph-test -Dtest=GeneratedStatementsGoldenTest -Dgolden.update=true
+git diff semantic-graph-test/src/test/resources/golden
+```
+
+## Testing a client application through the gateway
+
+A client application tests its aggregates against a real gateway with `@SemanticGraphTest` of
+`semantic-graph-test-gateway` (ADR-32):
+
+```java
+@SemanticGraphTest(schema = "shop")
+class OrdersIT {
+    @Test
+    void storesAnOrder(TestSchema shop) {
+        DataSource dataSource = shop.dataSource();       // sgc-jdbc, through the gateway's WebSocket protocol
+        DataSource marked = shop.postgresqlDataSource(); // PostgreSQL's driver, where the gateway reads the sgc: markers
+        // ...
+    }
+}
+```
+
+1. Add `net.skycomposer.semanticgraph:semantic-graph-test-gateway` with scope `test`, and the gateway's
+   `net.skycomposer.sgc:sgc-gateway` jar of the pinned version, which `scripts/build-pinned-gateway.sh` installs in
+   the local Maven repository until the gateway is published.
+2. Name the jar in the system property or JUnit configuration parameter `sgc.gateway.jar`, for example in failsafe's
+   `systemPropertyVariables`, copied by the dependency plugin as `semantic-graph-gateway-it/pom.xml` does. Without it,
+   every test class is refused with `E-SGR-TEST-1`.
+3. Run with Docker or podman (`source scripts/testcontainers-env.sh`). The gateway starts once per test JVM and stops
+   after the last test class; each test class gets its own schema and role, with a password generated for the run.
+
+Only one build at a time may use a reused database container: each run purges what the previous one left.
 
 ## Error codes
 
@@ -98,6 +144,7 @@ Highest number in use:
 | `E-SGR-TRN` | `semantic-graph-translator` | 5 |
 | `E-SGR-HIB` | `semantic-graph-hibernate` | 2 |
 | `E-SGR-SPR` | `semantic-graph-spring` | 0 |
+| `E-SGR-TEST` | `semantic-graph-test-gateway` | 1 |
 
 ## The reference project
 

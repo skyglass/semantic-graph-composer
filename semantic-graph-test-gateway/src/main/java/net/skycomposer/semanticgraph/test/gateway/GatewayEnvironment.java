@@ -1,4 +1,4 @@
-package net.skycomposer.semanticgraph.gateway;
+package net.skycomposer.semanticgraph.test.gateway;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -27,14 +27,13 @@ import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 
 import org.awaitility.Awaitility;
-import org.junit.jupiter.api.extension.BeforeAllCallback;
-import org.junit.jupiter.api.extension.ExtensionContext;
-import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.TestcontainersConfiguration;
 
+import net.skycomposer.semanticgraph.model.ErrorMessage;
+import net.skycomposer.semanticgraph.model.SemanticGraphException;
 import net.skycomposer.sgc.jdbc.SgcDriver;
 import net.skycomposer.sgc.testsupport.BuildLock;
 import net.skycomposer.sgc.testsupport.TestCertificateAuthority;
@@ -52,9 +51,10 @@ import net.skycomposer.sgc.testsupport.TestCertificateAuthority;
  * creates the gateway's apply and catalog logins and its configuration database, and each test's role and schema. Every
  * password a test or the gateway logs in with is generated for this run and passed to the gateway as a file only its
  * owner reads; only the container's own superuser keeps Testcontainers' default, which a reused container needs, as in
- * the reference project.
+ * the reference project. Test classes lease the environment ({@link #acquire(Path)}, {@link #release()}), usually
+ * through {@link SemanticGraphTest}; the last lease stops the gateway.
  */
-public final class GatewayEnvironment implements AutoCloseable {
+public final class GatewayEnvironment {
     /** The reference database the tests log in to. */
     static final String DATABASE = "semantic_graph";
 
@@ -64,7 +64,7 @@ public final class GatewayEnvironment implements AutoCloseable {
     private static final String CONFIGURATION_LOGIN = "sgc_config";
     private static final String CONFIGURATION_DATABASE = "sgc_configuration";
     private static final Duration START_TIMEOUT = Duration.ofMinutes(3);
-    private static final Path BUILD = Path.of("target", "gateway-it").toAbsolutePath();
+    private static final Path BUILD = Path.of("target", "semantic-graph-gateway").toAbsolutePath();
 
     /** TLS only: plain-text connections over the network are refused; the image's own scripts use the socket. */
     private static final String PG_HBA = """
@@ -95,31 +95,49 @@ public final class GatewayEnvironment implements AutoCloseable {
         this.authority = authority;
     }
 
-    /**
-     * Starts the environment of this test run on first use, and keeps it in JUnit's root store, which closes it at the
-     * end of the run, before the JVM's shutdown hooks stop the containers: the gateway first, then its database.
-     */
-    public static final class Extension implements BeforeAllCallback {
-        @Override
-        public void beforeAll(final ExtensionContext context) {
-            context.getRoot().getStore(ExtensionContext.Namespace.GLOBAL).computeIfAbsent(GatewayEnvironment.class,
-                    key -> shared(), GatewayEnvironment.class);
-        }
-    }
+    private static GatewayEnvironment current;
+    private static int leases;
 
     /**
-     * @return the environment of this test run, started on first use, and started again after JUnit's tests closed it,
-     *         for the Cucumber scenarios that run after them
+     * Leases the environment of this test JVM, and starts it on the first lease.
+     *
+     * @param gatewayJar the gateway's jar, checked by {@link #gatewayJar(String)}
+     * @return the environment
      */
-    public static synchronized GatewayEnvironment shared() {
-        if (current == null || current.closed) {
-            current = start();
+    public static synchronized GatewayEnvironment acquire(final Path gatewayJar) {
+        if (current == null) {
+            current = start(gatewayJar);
         }
+        leases++;
         return current;
     }
 
-    private static GatewayEnvironment current;
-    private volatile boolean closed;
+    /** Ends a lease; the last one stops the gateway, but never the database container, which a later run may reuse. */
+    public static synchronized void release() {
+        if (leases > 0 && --leases == 0 && current != null) {
+            current.stop();
+            current = null;
+        }
+    }
+
+    /**
+     * @param name the path of the gateway's jar, from {@code sgc.gateway.jar}; {@code null} when it is not set
+     * @return the jar
+     * @throws SemanticGraphException E-SGR-TEST-1 when no jar is named, or the named file does not exist
+     */
+    // [impl -> dsn~tests-of-a-library-on-a-deployed-gateway~1]
+    public static Path gatewayJar(final String name) {
+        if (name == null || name.isBlank() || !Files.isRegularFile(Path.of(name))) {
+            throw new SemanticGraphException(ErrorMessage.of("E-SGR-TEST-1", "No jar of SQL Gateway Composer for "
+                    + "@SemanticGraphTest: " + (name == null || name.isBlank() ? "sgc.gateway.jar is not set."
+                            : "sgc.gateway.jar names '" + name + "', which is no file."),
+                    "Build the pinned gateway with scripts/build-pinned-gateway.sh, and name its jar (sgc-gateway of "
+                            + "the local Maven repository) in the system property or JUnit configuration parameter "
+                            + "sgc.gateway.jar, as the profile sql-gateway-composer does."));
+        }
+        return Path.of(name);
+    }
+
 
     /**
      * Creates a schema and a role of their own for a test class, by the DBA, as an application's DBA does: the role owns
@@ -162,7 +180,7 @@ public final class GatewayEnvironment implements AutoCloseable {
     public record TestSchema(GatewayEnvironment environment, String schema, String password) {
         /** @return the role's data source: `sgc-jdbc` to the gateway's WebSocket protocol */
         public DataSource dataSource() {
-            return new SimpleDriverDataSource(new SgcDriver(), this.environment.jdbcUrl(), this.schema, this.password);
+            return new DriverDataSource(new SgcDriver(), this.environment.jdbcUrl(), this.schema, this.password);
         }
 
         /**
@@ -170,8 +188,8 @@ public final class GatewayEnvironment implements AutoCloseable {
          *         protocol on which the gateway reads the `sgc:` markers and buffers asynchronous writes
          */
         public DataSource postgresqlDataSource() {
-            return new SimpleDriverDataSource(new org.postgresql.Driver(), this.environment.postgresqlUrl(),
-                    this.schema, this.password);
+            return new DriverDataSource(new org.postgresql.Driver(), this.environment.postgresqlUrl(), this.schema,
+                    this.password);
         }
 
         /** @return the name of the schema's property graph */
@@ -206,12 +224,12 @@ public final class GatewayEnvironment implements AutoCloseable {
                 + this.authority + "&channelBinding=disable";
     }
 
-    /** @return the file of the gateway's own log */
-    static Path gatewayLog() {
+    /** @return the file of the gateway's own log, in the build directory of the test run */
+    public static Path gatewayLog() {
         return BUILD.resolve("gateway.log");
     }
 
-    private static GatewayEnvironment start() {
+    private static GatewayEnvironment start(final Path gatewayJar) {
         try {
             Files.createDirectories(BUILD);
             final TestCertificateAuthority authority = TestCertificateAuthority.shared();
@@ -230,10 +248,10 @@ public final class GatewayEnvironment implements AutoCloseable {
                     .withCommand("postgres", "-c", "fsync=off", "-c", "ssl=on", "-c",
                             "ssl_cert_file=/certs/server.pem", "-c", "ssl_key_file=/var/lib/postgresql/server.key",
                             "-c", "hba_file=/certs/pg_hba.conf", "-c", "shared_preload_libraries=age")
-                    .withLabel("net.skycomposer.semanticgraph.gateway-it", "true")
+                    .withLabel("net.skycomposer.semanticgraph.test-gateway", "true")
                     // Asked only where reuse is enabled, so a run without it is not warned.
                     .withReuse(TestcontainersConfiguration.getInstance().environmentSupportsReuse());
-            BuildLock.whileHolding(Path.of(System.getProperty("java.io.tmpdir"), "semantic-graph-gateway-it.lock"),
+            BuildLock.whileHolding(Path.of(System.getProperty("java.io.tmpdir"), "semantic-graph-test-gateway.lock"),
                     database::start);
             final int port = database.getMappedPort(PostgreSQLContainer.POSTGRESQL_PORT);
             final String dbaUrl = verifiedUrl(port, DATABASE, authority);
@@ -242,8 +260,8 @@ public final class GatewayEnvironment implements AutoCloseable {
                     configurationPassword);
             final int webSocketPort = freePort();
             final int protocolPort = freePort();
-            final Process gateway = startGateway(port, webSocketPort, protocolPort, authority, applyPassword,
-                    catalogPassword, configurationPassword);
+            final Process gateway = startGateway(gatewayJar, port, webSocketPort, protocolPort, authority,
+                    applyPassword, catalogPassword, configurationPassword);
             final GatewayEnvironment environment = new GatewayEnvironment(database, gateway, webSocketPort,
                     protocolPort, dbaUrl, TestCertificateAuthority.gateways().caCertificate());
             return environment;
@@ -308,7 +326,7 @@ public final class GatewayEnvironment implements AutoCloseable {
         }
     }
 
-    private static Process startGateway(final int databasePort, final int webSocketPort, final int protocolPort,
+    private static Process startGateway(final Path gatewayJar, final int databasePort, final int webSocketPort, final int protocolPort,
             final TestCertificateAuthority authority, final String applyPassword, final String catalogPassword,
             final String configurationPassword) throws IOException {
         final int serverPort = freePort();
@@ -343,7 +361,7 @@ public final class GatewayEnvironment implements AutoCloseable {
         properties.put("sgc.gateway.object-storage.directory", ownerOnlyDirectory("objects").toString());
         final List<String> command = new ArrayList<>(List.of(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                "--sun-misc-unsafe-memory-access=allow", "-Xmx768m", "-jar", gatewayJar().toString()));
+                "--sun-misc-unsafe-memory-access=allow", "-Xmx768m", "-jar", gatewayJar.toString()));
         properties.forEach((name, value) -> command.add("--" + name + "=" + value));
         final Process process = new ProcessBuilder(command).redirectErrorStream(true)
                 .redirectOutput(gatewayLog().toFile()).start();
@@ -365,9 +383,7 @@ public final class GatewayEnvironment implements AutoCloseable {
                 });
     }
 
-    @Override
-    public void close() {
-        this.closed = true;
+    private void stop() {
         this.gateway.destroy();
         try {
             if (!this.gateway.waitFor(30, TimeUnit.SECONDS)) {
@@ -379,16 +395,6 @@ public final class GatewayEnvironment implements AutoCloseable {
         }
         // The database container is never stopped here: a reused one serves the next run, and Testcontainers removes
         // any other at the end of the JVM.
-    }
-
-    private static Path gatewayJar() {
-        final String jar = System.getProperty("sgc.gateway.jar");
-        if (jar == null || !Files.isRegularFile(Path.of(jar))) {
-            throw new IllegalStateException("The gateway's jar is missing: build the pinned gateway with "
-                    + "scripts/build-pinned-gateway.sh, then run ./mvnw verify -Psql-gateway-composer, which copies it "
-                    + "from the local Maven repository.");
-        }
-        return Path.of(jar);
     }
 
     private static String verifiedUrl(final int port, final String database, final TestCertificateAuthority authority) {
