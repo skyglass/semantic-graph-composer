@@ -43,10 +43,19 @@ jobs:
         id: maven-repository
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: ~/.m2/repository
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
           key: m2-gateway-${{ hashFiles('sql-gateway-composer.commit', '**/pom.xml') }}
       - name: Download Maven by this project's wrapper
-        run: ./mvnw -B -ntp --version
+        # The download from Maven Central fails now and then on GitHub's runners: three tries, a minute apart.
+        run: |
+          for attempt in 1 2 3; do
+            ./mvnw -B -ntp --version && exit 0
+            echo "Attempt $attempt to download Maven failed." >&2
+            sleep 60
+          done
+          exit 1
       - name: Build the pinned gateway
         if: steps.maven-repository.outputs.cache-hit != 'true'
         run: scripts/build-pinned-gateway.sh
