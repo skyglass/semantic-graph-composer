@@ -190,7 +190,7 @@ is a later option, with `GraphQuery`, the openCypher form, as the bridge.
 
 Status: draft
 
-Needs: impl, utest
+Needs: impl, utest, itest
 
 Covers:
 - `constr~one-semantic-model-for-every-store~1`
@@ -285,7 +285,15 @@ PostgreSQL's driver). It adds only what the gateway reads: its leading `sgc:` ma
 keys. Integration tests run against a real gateway built from the reference project
 (`prove-the-generated-statements-through-a-real-gateway`).
 
-Status: proposed
+Evidence (GH-1): `GeneratedStatementsThroughTheGatewayIT` runs against a real gateway in front of PostgreSQL 18 with
+Apache AGE 1.8.0: the relational schema and the property graph apply twice through `sgc-jdbc`, a semantic query
+answers the same rows from SQL and from the graph, and Hibernate's asynchronous writes reach the gateway's write log
+and are applied. The gateway reads the `sgc:` markers only on its PostgreSQL protocol (OI-12), so asynchronous writes
+use PostgreSQL's driver through the gateway until `sgc-jdbc` carries them.
+
+Status: draft
+
+Needs: impl, itest
 
 Covers:
 - `constr~sql-gateway-composer-as-the-database~1`
@@ -303,7 +311,7 @@ asynchronous and a synchronous aggregate is an open question (OI-3).
 
 Status: draft
 
-Needs: impl, utest
+Needs: impl, utest, itest
 
 Covers:
 - `constr~sql-gateway-composer-as-the-database~1`

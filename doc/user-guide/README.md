@@ -102,7 +102,14 @@ semantic-graph.graph=shop_graph
 ```
 
 With an `sgc-jdbc` URL, Hibernate gets the PostgreSQL dialect, and every write of an `@AsynchronousWrites`
-aggregate is sent with the gateway's `/* sgc: async */` marker. A dialect or statement inspector that you set
+aggregate is sent with the gateway's `/* sgc: async */` marker. The gateway reads the marker only on its PostgreSQL
+port for now (OI-12): an application with `@AsynchronousWrites` aggregates connects with PostgreSQL's driver,
+`jdbc:postgresql://gateway.example:5432/shop?sslmode=verify-full&channelBinding=disable`. Hibernate accepts the
+gateway's answer to an asynchronous write, which has no row count, and refuses at startup an `@AsynchronousWrites`
+aggregate with a `@Version` attribute (`E-SGR-HIB-1`); a transaction that writes an `@AsynchronousWrites` aggregate
+and another aggregate is refused before the second write is sent (`E-SGR-HIB-2`): write them in separate transactions.
+With Apache AGE, the DBA puts `ag_catalog` on the application role's search path, which AGE needs to create the graph
+(`ALTER ROLE shop_app SET search_path = shop, ag_catalog, public`). A dialect or statement inspector that you set
 yourself wins. Without Spring Boot, set
 `hibernate.session_factory.statement_inspector=net.skycomposer.semanticgraph.hibernate.SemanticGraphStatementInspector`.
 

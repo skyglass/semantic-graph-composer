@@ -65,6 +65,19 @@
                 <version>${sql-gateway-composer.version}</version>
             </dependency>
             <dependency>
+                <!-- The reference project's test support: its test certificate authority (doc/developer_guide.md,
+                     "Integration tests through a real gateway"). -->
+                <groupId>net.skycomposer.sgc</groupId>
+                <artifactId>sgc-test-support</artifactId>
+                <version>${sql-gateway-composer.version}</version>
+            </dependency>
+            <dependency>
+                <!-- The gateway itself, a Spring Boot jar that the integration tests start as a process of its own. -->
+                <groupId>net.skycomposer.sgc</groupId>
+                <artifactId>sgc-gateway</artifactId>
+                <version>${sql-gateway-composer.version}</version>
+            </dependency>
+            <dependency>
                 <groupId>org.jmolecules</groupId>
                 <artifactId>jmolecules-ddd</artifactId>
                 <version>${jmolecules.version}</version>
@@ -107,6 +120,19 @@
                     <configuration>
                         <excludedGroups>${test.excludeTags}</excludedGroups>
                     </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-failsafe-plugin</artifactId>
+                    <version>3.6.1</version>
+                    <configuration>
+                        <excludedGroups>${test.excludeTags}</excludedGroups>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-dependency-plugin</artifactId>
+                    <version>3.11.0</version>
                 </plugin>
                 <plugin>
                     <groupId>org.itsallcode</groupId>
