@@ -31,6 +31,8 @@ A demo aggregate is written asynchronously and a retry with the same idempotency
 ## Tasks
 
 - [ ] Extend the statement inspector and its tests.
+- [ ] Rewrite ADR-9: the database's SQL module adds the marker to the writes it generates; the Hibernate statement inspector does the same for the optional adapter (P4, maintainer, 2026-12-16).
+- [ ] Add `req~persist-aggregates-through-the-gateway~1` for the library's own aggregate repository, keep the Hibernate requirement for the adapter, and update `doc/system_requirements.md` (P5, maintainer, 2026-12-16).
 - [ ] Run `./mvnw verify`; record the acceptance evidence.
 
 ## Trace Targets

@@ -17,7 +17,7 @@ Record the domain events of every change of an aggregate in the same transaction
 
 ## Dependencies
 
-* `keep-the-graph-in-step-with-committed-aggregates`
+* `write-aggregates-asynchronously-with-idempotency-keys` (not the graph: domain events do not need it, P1, maintainer, 2026-12-16)
 
 ## Demo Slice (the driving example)
 
