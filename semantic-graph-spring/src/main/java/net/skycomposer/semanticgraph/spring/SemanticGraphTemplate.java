@@ -6,7 +6,6 @@ import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
-import net.skycomposer.semanticgraph.translator.graph.AgeQuery;
 import net.skycomposer.semanticgraph.translator.query.SemanticQuery;
 import net.skycomposer.semanticgraph.translator.query.SqlQuery;
 
@@ -22,6 +21,7 @@ public class SemanticGraphTemplate {
      * @param jdbc       the JDBC template of the application's data source
      * @param translator the translator of the semantic model
      */
+    // [impl -> dsn~every-statement-through-sql-gateway-composer~1]
     public SemanticGraphTemplate(final JdbcTemplate jdbc, final SemanticGraphTranslator translator) {
         this.jdbc = jdbc;
         this.translator = translator;
@@ -38,12 +38,12 @@ public class SemanticGraphTemplate {
 
     /**
      * @param query a semantic query
-     * @return its rows from the property graph, each keyed by attribute name, with Apache AGE's {@code agtype} values
+     * @return its rows from the property graph, each keyed by attribute name, with Apache AGE's {@code agtype} values;
+     *         the query's values are Cypher literals (RI-6)
      */
+    // [impl -> dsn~property-graph-on-postgresql-with-apache-age~1]
     public List<Map<String, Object>> queryGraph(final SemanticQuery query) {
-        final AgeQuery age = this.translator.toAgeSql(query);
-        return age.parameters().isPresent() ? this.jdbc.queryForList(age.sql(), age.parameters().get())
-                : this.jdbc.queryForList(age.sql());
+        return this.jdbc.queryForList(this.translator.toAgeSql(query).sql());
     }
 
     /** Creates the relational schema of the semantic model; statements that already took effect change nothing. */

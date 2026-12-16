@@ -53,10 +53,23 @@ class SemanticGraphTranslatorTest {
         assertThat(age.sql()).isEqualTo("""
                 SELECT * FROM ag_catalog.cypher('shop_graph', $$
                 MATCH (n0:Customer)-[:PLACED]->(n1:Order)
-                WHERE n0.fullName = $p0
+                WHERE n0.fullName = 'O\\'Hara'
                 RETURN DISTINCT n1.orderId AS orderId, n1.total AS total
-                $$, ?) AS ("orderId" ag_catalog.agtype, "total" ag_catalog.agtype)""");
-        assertThat(age.parameters()).hasValue("{\"p0\":\"O'Hara\"}");
+                $$) AS ("orderId" ag_catalog.agtype, "total" ag_catalog.agtype)""");
+    }
+
+    @Test
+    // [utest -> dsn~property-graph-on-postgresql-with-apache-age~1]
+    void writesAValueThatEndsTheQuotedQueryAsALiteralInsideIt() {
+        final AgeQuery age = this.shop.toAgeSql(SemanticQuery.from("Customer").where("fullName", "a\\b$$) AS (x int); --")
+                .select("customerId"));
+
+        assertThat(age.sql()).isEqualTo("""
+                SELECT * FROM ag_catalog.cypher('shop_graph', $sgc$
+                MATCH (n0:Customer)
+                WHERE n0.fullName = 'a\\\\b$$) AS (x int); --'
+                RETURN DISTINCT n0.customerId AS customerId
+                $sgc$) AS ("customerId" ag_catalog.agtype)""");
     }
 
     @Test
