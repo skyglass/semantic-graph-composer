@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>net.skycomposer.semanticgraph</groupId>
+        <artifactId>semantic-graph-parent</artifactId>
+        <version>${revision}</version>
+        <relativePath>../parent/pom.xml</relativePath>
+    </parent>
+    <artifactId>semantic-graph-annotations</artifactId>
+    <name>Semantic graph annotations</name>
+    <description>The annotations a client application marks its domain-driven design classes with: ontology, aggregate, entity, value object, concept, identity, attribute, relationship, domain event, rule, and asynchronous writes (ADR-2)</description>
+    <dependencies>
+            <dependency>
+                <groupId>org.jmolecules</groupId>
+                <artifactId>jmolecules-ddd</artifactId>
+            </dependency>
+    </dependencies>
+</project>

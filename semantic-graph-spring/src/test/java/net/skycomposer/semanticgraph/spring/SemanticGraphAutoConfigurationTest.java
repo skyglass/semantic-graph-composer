@@ -1,0 +1,58 @@
+package net.skycomposer.semanticgraph.spring;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import javax.sql.DataSource;
+
+import org.hibernate.cfg.AvailableSettings;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCustomizer;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.jdbc.datasource.SimpleDriverDataSource;
+
+import net.skycomposer.semanticgraph.model.SemanticModel;
+import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
+
+// [utest -> dsn~spring-boot-auto-configuration~1]
+class SemanticGraphAutoConfigurationTest {
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(SemanticGraphAutoConfiguration.class))
+            .withClassLoader(CompiledModel.of("Customer", "customerId", false));
+
+    @Test
+    void loadsTheModelAndOffersTheTranslatorWithoutADataSource() {
+        this.runner.run(context -> {
+            assertThat(context.getBean(SemanticModel.class).concept("Customer")).isPresent();
+            assertThat(context).hasSingleBean(SemanticGraphTranslator.class).doesNotHaveBean(SemanticGraphTemplate.class);
+        });
+    }
+
+    @Test
+    void offersTheTemplateOnTheDataSourceAndTheGraphNameFromTheSettings() {
+        this.runner.withBean(DataSource.class, SimpleDriverDataSource::new)
+                .withPropertyValues("semantic-graph.graph=shop_graph").run(context -> {
+                    assertThat(context).hasSingleBean(SemanticGraphTemplate.class);
+                    assertThat(context.getBean(SemanticGraphTranslator.class).graphSchema().getFirst())
+                            .contains("'shop_graph'");
+                });
+    }
+
+    @Test
+    void givesWayToTheApplicationsOwnModel() {
+        this.runner.withBean(SemanticModel.class, SemanticModel::empty)
+                .run(context -> assertThat(context.getBean(SemanticModel.class).concepts()).isEmpty());
+    }
+
+    @Test
+    void addsNoInspectorWithoutAsynchronousWritesAndNoDialectForAnotherDriver() {
+        this.runner.withPropertyValues("spring.datasource.url=jdbc:postgresql://db/shop").run(context -> {
+            final Map<String, Object> properties = new HashMap<>();
+            context.getBean(HibernatePropertiesCustomizer.class).customize(properties);
+            assertThat(properties).doesNotContainKeys(AvailableSettings.DIALECT, AvailableSettings.STATEMENT_INSPECTOR);
+        });
+    }
+}

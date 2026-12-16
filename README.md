@@ -1,2 +1,62 @@
-# semantic-graph-composer
+# Semantic Graph Composer (`semantic-graph-composer`)
+
 A Semantic Knowledge Graph (SKG) is a knowledge graph built on logical models known as ontologies.
+
+## The main feature
+
+> A semantic graph composer is a formal, logical blueprint of a subject area—defining concepts, relationships, and rules using high-level models that are easy for domain experts to understand and that can be used as the foundation for efficient, scalable data storage and computation, using behaviour- and domain-driven design tactical patterns, spec-driven development, Cucumber, OFT tracing, and semantic-graph-composer annotations that mark aggregate objects and the other annotated domain-driven design model classes, from which the corresponding SQL and graph query statements are generated and sent to sql-gateway-composer instances, which serve as a replicable, replayable database, with replication to any database and buffering of asynchronous transactions on scalable instances, with Raft and S3-compatible storage serving as the transaction log of an analytical database with event-sourcing checkpoints and current state.
+
+In practice:
+
+* **Describe the subject area once.** Mark the domain-driven design classes of your application with the composer's
+  annotations: `@Aggregate`, `@DomainEntity`, `@ValueObject`, `@Concept` (label, definition, broader concepts),
+  `@Identity`, `@Attribute`, `@Relation` (inverse, cardinality, transitive, symmetric), `@DomainEvent`, `@Rule`,
+  and `@AsynchronousWrites`.
+* **Get a semantic model and an ontology from the build.** The annotation processor validates the model, fails the
+  build with errors that say what to change, and puts the model (JSON) and its OWL ontology (Turtle) into your jar.
+* **One question, two stores.** The model becomes a relational schema and a property graph (Apache AGE) on the
+  PostgreSQL behind SQL Gateway Composer. A `SemanticQuery` becomes SQL joins or an openCypher pattern.
+* **Your ORM, through the gateway.** Hibernate and Spring Data JPA run through `sgc-jdbc`. Aggregates marked
+  `@AsynchronousWrites` are written with the gateway's `/* sgc: async */` marker, buffered, and applied in batches.
+* **Spec-driven.** Backlog acceptance criteria become Gherkin scenarios, Cucumber proves them, and OpenFastTrace
+  traces every requirement, decision, and scenario to the code.
+
+```java
+@Aggregate
+@AsynchronousWrites
+@Concept(definition = "A request of a customer to buy products")
+public class Order {
+    @Identity String orderId;
+    @Attribute(required = true) BigDecimal total;
+    @Relation List<Product> contains;
+}
+
+List<Map<String, Object>> titles = semanticGraph.query(
+        SemanticQuery.from("Customer").where("fullName", "Ada").follow("placed").follow("contains").select("title"));
+```
+
+## Relation to SQL Gateway Composer
+
+[SQL Gateway Composer](https://github.com/skyglass/sql-gateway-composer) is the official reference project of this
+one. Semantic Graph Composer is its client-side library: every statement it generates goes through the gateway's
+instances, which make the database replicable and replayable. Its JDBC driver, `sgc-jdbc`, is not published yet;
+build it from the reference project ([user guide](doc/user-guide/README.md#use-the-sgc-jdbc-driver)).
+
+## Modules
+
+| Module | What a client application uses it for |
+|---|---|
+| `semantic-graph-annotations` | the annotations of its domain model |
+| `semantic-graph-processor` | the annotation processor of its build |
+| `semantic-graph-model` | the semantic model, its validation, JSON, and OWL ontology |
+| `semantic-graph-translator` | SQL and openCypher from the model and from semantic queries |
+| `semantic-graph-hibernate` | Hibernate through the gateway |
+| `semantic-graph-spring` | Spring Boot auto-configuration and the `SemanticGraphTemplate` |
+
+## Further Information
+
+* [System requirements](doc/system_requirements.md) and [design](doc/design_index.md)
+* [Plan](PLAN.md) and [backlog](doc/backlog/)
+* [Developer guide](doc/developer_guide.md) and [user guide](doc/user-guide/README.md)
+* [Reference material](doc/reference-material/README.md): the book the backlog is drawn from, chapter by chapter
+* [Changelog](doc/changes/changelog.md)
