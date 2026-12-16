@@ -26,6 +26,11 @@
                 <artifactId>hibernate-core</artifactId>
             </dependency>
             <dependency>
+                <groupId>net.skycomposer.semanticgraph</groupId>
+                <artifactId>semantic-graph-test</artifactId>
+                <scope>test</scope>
+            </dependency>
+            <dependency>
                 <groupId>org.junit.jupiter</groupId>
                 <artifactId>junit-jupiter</artifactId>
                 <scope>test</scope>
@@ -51,4 +56,21 @@
                 <scope>test</scope>
             </dependency>
     </dependencies>
+    <build>
+        <plugins>
+            <plugin>
+                <!-- The scenario glue, for the gateway level in semantic-graph-gateway-it (ADR-32). -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>scenario-glue</id>
+                        <goals>
+                            <goal>test-jar</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 </project>

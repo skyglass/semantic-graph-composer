@@ -108,14 +108,14 @@ public final class AgeQueryTranslator {
         return json.append('"');
     }
 
-    /** @return {@code $$}, or the first of {@code $sgc$}, {@code $sgc1$}, ... that the query does not contain */
+    /** @return {@code $$}, or the first of {@code $sgr$}, {@code $sgr1$}, ... that the query does not contain */
     private static String dollarTag(final String cypher) {
         if (!cypher.contains("$$")) {
             return "$$";
         }
-        String tag = "$sgc$";
+        String tag = "$sgr$";
         for (int i = 1; cypher.contains(tag); i++) {
-            tag = "$sgc" + i + "$";
+            tag = "$sgr" + i + "$";
         }
         return tag;
     }

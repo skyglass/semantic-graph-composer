@@ -28,12 +28,12 @@ Feature: gateway-persistence-configurer
     Then the statement 'update customer set full_name=? where customer_id=?' is sent unchanged
     And the statement 'select o.order_id from "order" o' is sent unchanged
 
+  @gateway
   @id:scn~persistence.gateway-persistence-configurer-accepts-the-gateways-answer-to-an-asynchronous-write~1
   # Covers: req~persist-aggregates-through-the-gateway-with-hibernate~1
   # Needs: at
   Scenario: Accept the gateway's answer to an asynchronous write
     Given the aggregate "Shipment" with identity "shipmentId" has asynchronous writes
-    And the gateway answers every write without a row count
     When the application saves the shipment "s-1" in a transaction
     Then the transaction commits
     And every statement sent for the table "shipment" starts with "/* sgc: async */"
@@ -55,6 +55,7 @@ Feature: gateway-persistence-configurer
     When Hibernate starts with the entity "VersionedShipment", which has a version attribute
     Then Hibernate refuses to start with the error "E-SGR-HIB-1"
 
+  @gateway
   @id:scn~persistence.gateway-persistence-configurer-refuses-a-transaction-with-asynchronous-and-synchronous-writes~1
   # Covers: req~persist-aggregates-through-the-gateway-with-hibernate~1
   # Needs: at

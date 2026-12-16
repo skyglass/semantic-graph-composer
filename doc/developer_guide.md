@@ -53,29 +53,43 @@ single quotes for a step value that holds double quotes, such as a SQL statement
 
 ## Integration tests through a real gateway
 
-The integration tests (`*IT`, Failsafe) run the generated statements through a real SQL Gateway Composer in front of
-PostgreSQL 18 with Apache AGE (ADR-16). They run only in the profile `sql-gateway-composer`, so the default build
-needs no unpublished artifact:
+The test framework follows ADR-32. Two levels run the same rules:
+
+* **Every build** (`./mvnw verify`, and `ci.yml` on every pull request and push to `main`): the unit tests, the
+  Cucumber scenarios against `GatewayStandIn` of `semantic-graph-test`, the gateway contract against the stand-in
+  (`GatewayStandInContractTest`), the architecture rules (`CoreArchitectureTest`, `GatewayCodesArchitectureTest`), and
+  the trace.
+* **Through a real gateway** (module `semantic-graph-gateway-it`, profile `sql-gateway-composer`, and
+  `gateway-it.yml` daily, on demand, and on every change of the pin): the same contract against the real gateway
+  (`RealGatewayContractIT`), the generated statements (`GeneratedStatementsThroughTheGatewayIT`), and the scenarios
+  tagged `@gateway` (`PersistenceThroughTheGatewayCucumberIT`). Without the profile, the module's tests neither compile
+  nor run; it stays in the build so the trace sees its tags.
 
 ```bash
-# once, and whenever the reference project changes: build the gateway, its driver, and its test support
-git clone ../domain-driven-composer /tmp/sgc-build && cd /tmp/sgc-build \
-  && ./mvnw -B install -DskipTests -pl sgc-gateway,sgc-jdbc,sgc-test-support -am
-# then, here
+# once, and whenever sql-gateway-composer.commit changes: build the pinned gateway, its driver, and its test support
+scripts/build-pinned-gateway.sh            # SQL_GATEWAY_COMPOSER_REPOSITORY=<clone> to build from a local clone
 source scripts/testcontainers-env.sh       # finds Docker, or the user's podman socket
-./mvnw verify -Psql-gateway-composer -pl semantic-graph-spring -am
+./mvnw verify -Psql-gateway-composer
 ```
 
-The reference project keeps its version while it changes, so build it from a fresh clone, never from the checkout you
-work in, and say in the pull request which commit you built (GH-1 used `303e989`). `GatewayEnvironment` starts the
-database and the gateway's own jar in a JVM of its own once per test JVM, with every password generated for the run
-and handed over as an owner-only file, and the test certificate authorities of the reference project's test support;
-the gateway's log is `semantic-graph-spring/target/gateway-it/gateway.log`. Asynchronous writes go through the
-gateway's PostgreSQL port with PostgreSQL's driver (RI-10); schemas and queries through `sgc-jdbc`.
+`sql-gateway-composer.commit` names the one commit of the reference project the tests run against; the script refuses
+a commit whose version differs from `sql-gateway-composer.version`. Move the pin in a pull request of its own, so
+`gateway-it.yml` proves it at once. A rule the library learns from the gateway goes into `GatewayContract`, and so to
+the stand-in and the real gateway alike.
+
+`GatewayEnvironment` starts PostgreSQL 18 with Apache AGE and the gateway's own jar once per test JVM, and gives each test
+class a schema and a role of its own (`isolated("shop")`). Every password a test or the gateway logs in with is
+generated for the run and handed over as an owner-only file; only the container's superuser keeps Testcontainers'
+default, as in the reference project. With `testcontainers.reuse.enable=true` in `~/.testcontainers.properties` the
+database container is reused between runs and purged at the start of each; remove it with the `manage-test-docker`
+skill. The gateway's log is `semantic-graph-gateway-it/target/gateway-it/gateway.log`. Asynchronous writes go through
+the gateway's PostgreSQL port with PostgreSQL's driver (RI-10); schemas and queries through `sgc-jdbc`.
 
 ## Error codes
 
-Every refusal is built with `ErrorMessage.of(code, message, mitigation)` (ADR-15). Highest number in use:
+Every refusal is built with `ErrorMessage.of(code, message, mitigation)` (ADR-15), which accepts only `E-SGR-` and
+`W-SGR-` codes. `SGC` is SQL Gateway Composer's prefix: its codes appear only where the test kit quotes the gateway.
+Highest number in use:
 
 | Prefix | Module | Highest |
 |---|---|---|

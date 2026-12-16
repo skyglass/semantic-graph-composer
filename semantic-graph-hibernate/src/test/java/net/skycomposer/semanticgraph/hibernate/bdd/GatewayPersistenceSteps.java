@@ -23,13 +23,14 @@ import net.skycomposer.semanticgraph.model.Concept;
 import net.skycomposer.semanticgraph.model.ConceptKind;
 import net.skycomposer.semanticgraph.model.SemanticGraphException;
 import net.skycomposer.semanticgraph.model.SemanticModel;
+import net.skycomposer.semanticgraph.test.GatewayStandIn;
 
 /** The glue of {@code gateway-persistence-configurer}: the Hibernate settings a client application's session factory gets. */
 public class GatewayPersistenceSteps {
     private final List<Concept> concepts = new ArrayList<>();
     private String url;
     private final Map<String, Object> properties = new HashMap<>();
-    private final RecordingGateway gateway = new RecordingGateway();
+    private final GatewayStandIn gateway = GatewayLevel.gateway();
     private SessionFactory sessionFactory;
     private RuntimeException failure;
 
@@ -42,7 +43,7 @@ public class GatewayPersistenceSteps {
 
     @Given("the gateway answers every write without a row count")
     public void theGatewayAnswersWithoutRowCount() {
-        this.gateway.answerWithoutRowCount();
+        this.gateway.answerEveryWriteWithoutRowCount();
     }
 
     // [at -> scn~persistence.gateway-persistence-configurer-accepts-the-gateways-answer-to-an-asynchronous-write~1]
@@ -80,7 +81,7 @@ public class GatewayPersistenceSteps {
 
     @Then("every statement sent for the table {string} starts with {string}")
     public void everyStatementStartsWith(final String table, final String prefix) {
-        assertThat(this.gateway.statements()).filteredOn(sql -> sql.contains(" " + table + " ")).isNotEmpty()
+        assertThat(this.gateway.statements()).filteredOn(sql -> names(sql, table)).isNotEmpty()
                 .allMatch(sql -> sql.startsWith(prefix));
     }
 
@@ -102,7 +103,7 @@ public class GatewayPersistenceSteps {
 
     @Then("no statement is sent for the table {string}")
     public void noStatementIsSentFor(final String table) {
-        assertThat(this.gateway.statements()).noneMatch(sql -> sql.contains(" " + table + " "));
+        assertThat(this.gateway.statements()).noneMatch(sql -> names(sql, table));
     }
 
     private void inTransaction(final Object... aggregates) {
@@ -125,8 +126,11 @@ public class GatewayPersistenceSteps {
             configuration.addAnnotatedClass(entity);
         }
         this.properties.forEach(configuration.getProperties()::put);
+        GatewayLevel.settings().forEach(configuration.getProperties()::put);
         configuration.getProperties().put(AvailableSettings.JAKARTA_NON_JTA_DATASOURCE, this.gateway);
-        configuration.getProperties().put(AvailableSettings.DIALECT, SemanticGraphHibernateProperties.POSTGRESQL_DIALECT);
+        // Without metadata at startup, Hibernate learns the database from its name and version, not a dialect setting.
+        configuration.getProperties().put(AvailableSettings.JAKARTA_HBM2DDL_DB_NAME, "PostgreSQL");
+        configuration.getProperties().put(AvailableSettings.JAKARTA_HBM2DDL_DB_MAJOR_VERSION, "18");
         configuration.getProperties().put(AvailableSettings.ALLOW_METADATA_ON_BOOT, false);
         this.sessionFactory = configuration.buildSessionFactory();
         return this.sessionFactory;
@@ -139,6 +143,11 @@ public class GatewayPersistenceSteps {
         }
         assertThat(cause).as("a refusal of the semantic graph composer in %s", this.failure).isNotNull();
         return (SemanticGraphException) cause;
+    }
+
+    /** @return whether the statement names the table, with or without its schema */
+    private static boolean names(final String sql, final String table) {
+        return sql.contains(" " + table + " ") || sql.contains("." + table + " ");
     }
 
     private static List<String> causes(final Throwable failure) {

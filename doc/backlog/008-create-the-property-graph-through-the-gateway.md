@@ -26,6 +26,7 @@ The demo's property graph is created through the gateway, one label per concept.
 * The scenarios of `graph-schema-translator` pass against the gateway.
 * A graph query returns Java values, not `agtype` text.
 * A database without AGE refuses `createGraphSchema` with an error that says how to load it.
+* Once the gateway binds untyped parameters from `sgc-jdbc` (OI-13 a), graph queries run through `sgc-jdbc` too, and its contract test is turned around; until then they use the gateway's PostgreSQL port.
 
 ## Tasks
 

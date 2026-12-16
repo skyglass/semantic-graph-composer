@@ -2,7 +2,7 @@
 
 | ID | Question | Owner |
 |---|---|---|
-| OI-13 | Graph statements cannot yet use the gateway as SQL statements do. (a) `sgc-jdbc` sends a string parameter as a JSON string, which the gateway binds as `character varying`; AGE refuses it as `cypher()`'s parameter map, so graph queries need the gateway's PostgreSQL protocol with PostgreSQL's driver. (b) The write log takes only one `INSERT ... VALUES`, `UPDATE`, `DELETE`, or `MERGE` (`E-SGC-93`), so a graph write (`SELECT * FROM cypher(...)`) cannot be asynchronous and is not in the transaction log; its parameters would replay correctly, since the log applier binds them untyped. Both are contract tests of `GeneratedStatementsThroughTheGatewayIT`, which fail when the gateway changes. Proposal: the two notes below for the reference project; until then the library sends graph queries through the PostgreSQL protocol, and graph writes synchronously (`keep-the-graph-in-step-with-committed-aggregates`). | `prove-the-generated-statements-through-a-real-gateway`, `keep-the-graph-in-step-with-committed-aggregates` |
+| none | | |
 
 ## Notes for SQL Gateway Composer
 
