@@ -173,6 +173,23 @@ public class GatewayPersistenceSteps {
                 new SemanticModel("urn:x#", "x", this.concepts, List.of()));
     }
 
+    // [at -> scn~persistence.gateway-persistence-configurer-warns-of-asynchronous-writes-behind-an-sgc-jdbc-url~1]
+    @Then("the application is warned with {string}")
+    public void theApplicationIsWarned(final String code) {
+        assertThat(SemanticGraphHibernateProperties.warnings(this.url, model())).singleElement()
+                .asString().startsWith(code + ":");
+    }
+
+    // [at -> scn~persistence.gateway-persistence-configurer-writes-asynchronously-through-the-gateways-postgresql-protocol~1]
+    @Then("the application is not warned")
+    public void theApplicationIsNotWarned() {
+        assertThat(SemanticGraphHibernateProperties.warnings(this.url, model())).isEmpty();
+    }
+
+    private SemanticModel model() {
+        return new SemanticModel("urn:x#", "x", this.concepts, List.of());
+    }
+
     @Then("Hibernate uses the dialect {string}")
     public void hibernateUsesTheDialect(final String dialect) {
         assertThat(this.properties).containsEntry(AvailableSettings.DIALECT, dialect);

@@ -276,6 +276,42 @@ Covers:
 
 ## SQL Gateway Composer
 
+#### ADR-32: Tests of a library on a deployed gateway
+`dsn~tests-of-a-library-on-a-deployed-gateway~1`
+
+The library is proven at three edges: its annotations and generated output, the gateway it does not own, and the
+deployments it produces. Ten levels, each with its place and cadence:
+
+1. **Unit:** rules, naming, translators, refusals; golden files of the generated DDL, Cypher, OWL, and Flyway scripts;
+   property-based tests (jqwik) that every generated schema runs twice and no value escapes its literal.
+2. **Annotation processor:** in-memory compilation; every refusal with its `E-SGR` code.
+3. **Component:** Hibernate and Spring Boot wiring without Docker, against a recording stand-in of the gateway.
+4. **Contract with the gateway:** one gateway contract kit (markers, answers, refusals, routing, checks) that runs
+   against the stand-in on every build and against the real gateway daily and on every change of the pinned gateway
+   commit, so the stand-in cannot drift from the gateway.
+5. **Integration:** the generated statements on a real gateway with PostgreSQL and Apache AGE (Testcontainers, one
+   shared reusable container, a schema and role per test, a gateway image cached by the hash of its build).
+6. **Migration:** history replay (every migration from empty and from every deployed version equals the schema of the
+   model), the previous client's scenarios against the new database, rollback by one version, data kept.
+7. **Acceptance:** Cucumber glue at two levels: against the stand-in on every build, against the real gateway when
+   tagged `@gateway`.
+8. **End-to-end rollout:** the driving example with two gateway instances under write load through a new version
+   with a migration: no write lost, the log applied in order, a gateway instance killed on the way, and the state
+   replayed from the transaction log equal to the database.
+9. **Architecture and API:** ArchUnit (the core free of every ORM, hexagonal layering, jMolecules, naming,
+   `ErrorMessage`), API compatibility of the published jars and of the semantic model's JSON.
+10. **Quality:** mutation testing of the translators and the migration generator, a coverage ratchet, vulnerability
+    and secret scans, the trace.
+
+The harness ships to client applications as `semantic-graph-test`: a `@SemanticGraphTest` extension with a gateway
+and its database, the recording stand-in, migration assertions, and the contract kit.
+
+Status: proposed
+
+Covers:
+- `constr~spec-driven-development~1`
+- `constr~sql-gateway-composer-as-the-database~1`
+
 #### ADR-16: Every statement goes through SQL Gateway Composer
 `dsn~every-statement-through-sql-gateway-composer~1`
 
@@ -288,7 +324,7 @@ keys. Integration tests run against a real gateway built from the reference proj
 Evidence (GH-1): `GeneratedStatementsThroughTheGatewayIT` runs against a real gateway in front of PostgreSQL 18 with
 Apache AGE 1.8.0: the relational schema and the property graph apply twice through `sgc-jdbc`, a semantic query
 answers the same rows from SQL and from the graph, and Hibernate's asynchronous writes reach the gateway's write log
-and are applied. The gateway reads the `sgc:` markers only on its PostgreSQL protocol (OI-12), so asynchronous writes
+and are applied. The gateway reads the `sgc:` markers only on its PostgreSQL protocol (RI-10), so asynchronous writes
 use PostgreSQL's driver through the gateway until `sgc-jdbc` carries them.
 
 Status: draft

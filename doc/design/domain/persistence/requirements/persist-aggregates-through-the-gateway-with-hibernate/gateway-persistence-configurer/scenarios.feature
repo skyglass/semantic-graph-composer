@@ -1,5 +1,5 @@
 Feature: gateway-persistence-configurer
-  A client application must persist its annotated aggregates with Hibernate through SQL Gateway Composer: with an sgc-jdbc URL, Hibernate must speak the dialect of the database behind the gateway without further settings, and every write of an aggregate annotated with asynchronous writes must reach the gateway as an asynchronous write, while the writes of other aggregates stay synchronous; a setting the application gives itself always wins. Hibernate must accept the gateway's answer to an asynchronous write, which has no row count, and still check the row count of every other write; it must refuse at startup an aggregate with asynchronous writes and a version attribute, and refuse a transaction that writes an aggregate with asynchronous writes and one without, before the conflicting statement is sent.
+  A client application must persist its annotated aggregates with Hibernate through SQL Gateway Composer: with an sgc-jdbc URL, Hibernate must speak the dialect of the database behind the gateway without further settings, and every write of an aggregate annotated with asynchronous writes must reach the gateway as an asynchronous write, while the writes of other aggregates stay synchronous; a setting the application gives itself always wins. Hibernate must accept the gateway's answer to an asynchronous write, which has no row count, and still check the row count of every other write; it must refuse at startup an aggregate with asynchronous writes and a version attribute, and refuse a transaction that writes an aggregate with asynchronous writes and one without, before the conflicting statement is sent. Until SQL Gateway Composer reads write markers on the WebSocket protocol of `sgc-jdbc`, the application must be warned when its aggregates with asynchronous writes are behind an `sgc-jdbc` URL.
 
   @id:scn~persistence.gateway-persistence-configurer-chooses-the-postgresql-dialect-for-an-sgc-jdbc-url~1
   # Covers: req~persist-aggregates-through-the-gateway-with-hibernate~1
@@ -64,3 +64,21 @@ Feature: gateway-persistence-configurer
     When the application saves the shipment "s-1" and the customer "c-1" in one transaction
     Then the transaction is refused with the error "E-SGR-HIB-2"
     And no statement is sent for the table "customer"
+
+  @id:scn~persistence.gateway-persistence-configurer-warns-of-asynchronous-writes-behind-an-sgc-jdbc-url~1
+  # Covers: req~persist-aggregates-through-the-gateway-with-hibernate~1
+  # Needs: at
+  Scenario: Warn of asynchronous writes behind an sgc-jdbc URL
+    Given the aggregate "Shipment" with identity "shipmentId" has asynchronous writes
+    And the data source URL "jdbc:sgc://gateway.example:8765/shop"
+    When Hibernate is configured for the semantic graph
+    Then the application is warned with "W-SGR-HIB-1"
+
+  @id:scn~persistence.gateway-persistence-configurer-writes-asynchronously-through-the-gateways-postgresql-protocol~1
+  # Covers: req~persist-aggregates-through-the-gateway-with-hibernate~1
+  # Needs: at
+  Scenario: Write asynchronously through the gateway's PostgreSQL protocol without a warning
+    Given the aggregate "Shipment" with identity "shipmentId" has asynchronous writes
+    And the data source URL "jdbc:postgresql://gateway.example:5432/shop"
+    When Hibernate is configured for the semantic graph
+    Then the application is not warned

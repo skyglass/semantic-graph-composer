@@ -71,7 +71,7 @@ work in, and say in the pull request which commit you built (GH-1 used `303e989`
 database and the gateway's own jar in a JVM of its own once per test JVM, with every password generated for the run
 and handed over as an owner-only file, and the test certificate authorities of the reference project's test support;
 the gateway's log is `semantic-graph-spring/target/gateway-it/gateway.log`. Asynchronous writes go through the
-gateway's PostgreSQL port with PostgreSQL's driver (OI-12); schemas and queries through `sgc-jdbc`.
+gateway's PostgreSQL port with PostgreSQL's driver (RI-10); schemas and queries through `sgc-jdbc`.
 
 ## Error codes
 

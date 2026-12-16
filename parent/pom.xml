@@ -119,6 +119,10 @@
                     <version>3.6.1</version>
                     <configuration>
                         <excludedGroups>${test.excludeTags}</excludedGroups>
+                        <systemPropertyVariables>
+                            <!-- Expected warnings of the library are asserted, not printed. -->
+                            <java.util.logging.config.file>${maven.multiModuleProjectDirectory}/parent/test-logging.properties</java.util.logging.config.file>
+                        </systemPropertyVariables>
                     </configuration>
                 </plugin>
                 <plugin>

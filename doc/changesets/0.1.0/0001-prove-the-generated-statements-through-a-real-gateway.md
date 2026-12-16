@@ -1,4 +1,4 @@
-# Prove the Generated Statements through a Real Gateway
+# GH-1 Prove the Generated Statements through a Real Gateway
 
 **Milestone:** SG-1
 
@@ -48,7 +48,18 @@ The demo's smallest aggregate is written and read back through a real gateway, w
 - [x] Write the integration tests; record the outcome of RI-6.
 - [x] Refuse mixed transactions and `@Version` on asynchronous aggregates; relax the row-count check for them.
 - [x] Promote ADR-16.
-- [ ] Run `./mvnw verify`; record the acceptance evidence.
+- [x] Run `./mvnw verify`; record the acceptance evidence.
+
+## Acceptance Evidence
+
+* `GeneratedStatementsThroughTheGatewayIT` (profile `sql-gateway-composer`, gateway built at the reference project's
+  commit `303e989`, PostgreSQL 18 with Apache AGE 1.8.0): the relational schema and the graph schema apply twice; a
+  semantic query answers the same rows from SQL and the graph; Hibernate's asynchronous write is answered with
+  `W-SGC-96` and applied; a mixed transaction is refused with `E-SGR-HIB-2` and nothing of it is applied; the gateway
+  refuses a synchronous write in an asynchronous transaction with `E-SGC-94`.
+* The scenarios of `gateway-persistence-configurer`: the gateway's answer accepted for asynchronous aggregates only,
+  `E-SGR-HIB-1`, `E-SGR-HIB-2`, and `W-SGR-HIB-1`.
+* `./mvnw verify -Psql-gateway-composer`: every test passes; the trace finds no defects.
 
 ## Trace Targets
 
@@ -58,17 +69,17 @@ The demo's smallest aggregate is written and read back through a real gateway, w
 
 ## Planning Audit
 
-Overall: PENDING
+Overall: PASS
 
-Sources read: none yet; the first workflow step of this issue completes the audit.
+Sources read: the issue, the reference project's user guide and gateway code (routing, write markers, the WebSocket protocol, the test support), the open issues, ADR-7, ADR-9, ADR-10, ADR-16.
 
 | Gate | Kind | Status | Why | Fix target |
 |---|---|---|---|---|
-| acceptance-criteria-traced | REQUIRED | PENDING | | |
-| trace-targets-exist | REQUIRED | PENDING | | |
-| dependencies-done | REQUIRED | PENDING | | |
-| open-questions-resolved | REQUIRED | PENDING | | |
-| scope-stays-in-bounds | FLAG | PENDING | | |
-| failure-paths-tested | FLAG | PENDING | | |
-| one-semantic-model-for-every-store | FLAG | PENDING | | |
-| through-the-gateway | FLAG | PENDING | | |
+| acceptance-criteria-traced | REQUIRED | PASS | every criterion has a test or scenario | |
+| trace-targets-exist | REQUIRED | PASS | the three dsn items exist and are covered | |
+| dependencies-done | REQUIRED | PASS | none | |
+| open-questions-resolved | REQUIRED | PASS | OI-1, OI-3, OI-12 resolved (RI-5 to RI-10) | |
+| scope-stays-in-bounds | FLAG | PASS | the graph's replication stays with 008 | |
+| failure-paths-tested | FLAG | PASS | E-SGR-HIB-1, E-SGR-HIB-2, E-SGC-94, a value that ends the quoted query | |
+| one-semantic-model-for-every-store | FLAG | PASS | SQL and graph from one model, same rows | |
+| through-the-gateway | FLAG | PASS | every statement of the tests goes through the gateway | |

@@ -2,7 +2,7 @@
 
 | ID | Question | Owner |
 |---|---|---|
-| OI-12 | SQL Gateway Composer reads the `sgc:` write markers and buffers asynchronous writes only on its PostgreSQL protocol; its WebSocket protocol, which `sgc-jdbc` speaks, forwards every statement unchanged, so an asynchronous write through `sgc-jdbc` runs synchronously. Proposal: until the reference project routes WebSocket statements too, an application with `@AsynchronousWrites` aggregates connects with PostgreSQL's driver to the gateway's PostgreSQL port, and the library warns at startup when it finds asynchronous aggregates behind an `sgc-jdbc` URL; the note below asks the reference project for the route. | `prove-the-generated-statements-through-a-real-gateway` |
+| none | | |
 
 ## Notes for SQL Gateway Composer
 
