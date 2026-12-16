@@ -25,7 +25,8 @@ A demo aggregate is written asynchronously and a retry with the same idempotency
 ## Acceptance Criteria
 
 * The scenarios of `idempotent-asynchronous-writer` pass against the gateway.
-* An aggregate with asynchronous writes but no version fails the start with an error code.
+* An aggregate with asynchronous writes but no version fails the build with an error code.
+* A test with `@SemanticGraphTest` writes and reads an aggregate through the library's own repository, without an ORM (moved from `test-the-library-at-every-level-against-the-gateway`, G1, maintainer, 2026-12-16).
 
 ## Tasks
 
