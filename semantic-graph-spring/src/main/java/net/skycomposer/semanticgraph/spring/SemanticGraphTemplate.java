@@ -1,11 +1,14 @@
 package net.skycomposer.semanticgraph.spring;
 
+import java.sql.Types;
 import java.util.List;
 import java.util.Map;
 
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.SqlParameterValue;
 
 import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
+import net.skycomposer.semanticgraph.translator.graph.AgeQuery;
 import net.skycomposer.semanticgraph.translator.query.SemanticQuery;
 import net.skycomposer.semanticgraph.translator.query.SqlQuery;
 
@@ -39,11 +42,14 @@ public class SemanticGraphTemplate {
     /**
      * @param query a semantic query
      * @return its rows from the property graph, each keyed by attribute name, with Apache AGE's {@code agtype} values;
-     *         the query's values are Cypher literals (RI-6)
+     *         the query's values are bound as one parameter map without a type, so PostgreSQL gives it AGE's type
+     *         {@code agtype} (RI-6)
      */
     // [impl -> dsn~property-graph-on-postgresql-with-apache-age~1]
     public List<Map<String, Object>> queryGraph(final SemanticQuery query) {
-        return this.jdbc.queryForList(this.translator.toAgeSql(query).sql());
+        final AgeQuery age = this.translator.toAgeSql(query);
+        return age.parameters().isEmpty() ? this.jdbc.queryForList(age.sql())
+                : this.jdbc.queryForList(age.sql(), new SqlParameterValue(Types.OTHER, age.parameters().get()));
     }
 
     /** Creates the relational schema of the semantic model; statements that already took effect change nothing. */

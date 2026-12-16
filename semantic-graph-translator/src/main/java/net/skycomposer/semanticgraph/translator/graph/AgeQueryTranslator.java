@@ -1,6 +1,8 @@
 package net.skycomposer.semanticgraph.translator.graph;
 
 import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -9,12 +11,11 @@ import net.skycomposer.semanticgraph.translator.sql.SqlDialect;
 
 /**
  * Wraps an openCypher query in the SQL of Apache AGE (ADR-7), so that the graph is queried through SQL Gateway Composer
- * like any table: {@code SELECT * FROM ag_catalog.cypher('<graph>', $$ <cypher> $$) AS (<column> agtype, ...)}.
+ * like any table: {@code SELECT * FROM ag_catalog.cypher('<graph>', $$ <cypher> $$, ?) AS (<column> agtype, ...)}.
  *
- * <p>AGE takes the query's parameters only as a map bound to a prepared statement's parameter of type {@code agtype}.
- * {@code sgc-jdbc} binds every string as {@code character varying}, which AGE refuses, so the translator writes each
- * parameter into the query as an escaped Cypher literal instead (RI-6), and quotes the query with a dollar tag that the
- * query does not contain.
+ * <p>The query's values stay parameters, as in SQL (RI-6): the query names them {@code $p0}, {@code $p1}, ..., and they
+ * are bound as one map, the {@code cypher()} function's third argument. AGE takes that argument only as a parameter of
+ * type {@code agtype}, which PostgreSQL infers when the parameter is bound without a type; a cast is refused.
  */
 public final class AgeQueryTranslator {
     private static final Pattern PARAMETER = Pattern.compile("\\$(p\\d+)\\b");
@@ -33,46 +34,78 @@ public final class AgeQueryTranslator {
 
     /**
      * @param query an openCypher query
-     * @return its SQL for Apache AGE, with its parameters as Cypher literals
+     * @return its SQL for Apache AGE, and its parameter map when it has values
      */
     // [impl -> dsn~property-graph-on-postgresql-with-apache-age~1]
     public AgeQuery translate(final GraphQuery query) {
-        final String cypher = withLiterals(query.cypher(), query.parameters());
-        final String tag = dollarTag(cypher);
+        final Optional<String> parameters = parameterMap(query.cypher(), query.parameters());
+        final String tag = dollarTag(query.cypher());
         final String columns = String.join(", ", query.columns().stream()
                 .map(column -> this.dialect.quote(column) + " ag_catalog.agtype").toList());
         return new AgeQuery("SELECT * FROM ag_catalog.cypher(" + this.dialect.literal(this.graph) + ", " + tag + "\n"
-                + cypher + "\n" + tag + ") AS (" + columns + ")");
+                + query.cypher() + "\n" + tag + (parameters.isPresent() ? ", ?" : "") + ") AS (" + columns + ")",
+                parameters);
     }
 
-    private static String withLiterals(final String cypher, final Map<String, Object> parameters) {
+    private static Optional<String> parameterMap(final String cypher, final Map<String, Object> parameters) {
+        final Map<String, Object> named = new TreeMap<>();
         final Matcher matcher = PARAMETER.matcher(cypher);
-        final StringBuilder out = new StringBuilder();
         while (matcher.find()) {
             final String name = matcher.group(1);
             if (!parameters.containsKey(name)) {
                 throw new IllegalArgumentException("The openCypher query names the parameter $" + name
                         + ", which it has no value for.");
             }
-            matcher.appendReplacement(out, Matcher.quoteReplacement(literal(parameters.get(name))));
+            named.put(name, parameters.get(name));
         }
-        matcher.appendTail(out);
-        return out.toString();
+        if (named.isEmpty()) {
+            return Optional.empty();
+        }
+        final StringBuilder json = new StringBuilder("{");
+        named.forEach((name, value) -> {
+            if (json.length() > 1) {
+                json.append(", ");
+            }
+            string(json, name);
+            json.append(": ").append(value(value));
+        });
+        return Optional.of(json.append('}').toString());
     }
 
     /**
      * @param value a parameter's value
-     * @return its Cypher literal: a number or boolean as it is, null as {@code null}, anything else as a string in
-     *         single quotes, with backslashes and single quotes escaped
+     * @return its {@code agtype} text: a number or boolean as it is, null as {@code null}, anything else as a JSON string
      */
-    static String literal(final Object value) {
+    static String value(final Object value) {
         if (value == null) {
             return "null";
         }
         if (value instanceof Number || value instanceof Boolean) {
             return value.toString();
         }
-        return "'" + value.toString().replace("\\", "\\\\").replace("'", "\\'") + "'";
+        return string(new StringBuilder(), value.toString()).toString();
+    }
+
+    private static StringBuilder string(final StringBuilder json, final String text) {
+        json.append('"');
+        for (int i = 0; i < text.length(); i++) {
+            final char c = text.charAt(i);
+            switch (c) {
+                case '"' -> json.append("\\\"");
+                case '\\' -> json.append("\\\\");
+                case '\n' -> json.append("\\n");
+                case '\r' -> json.append("\\r");
+                case '\t' -> json.append("\\t");
+                default -> {
+                    if (c < 0x20) {
+                        json.append(String.format(java.util.Locale.ROOT, "\\u%04x", (int) c));
+                    } else {
+                        json.append(c);
+                    }
+                }
+            }
+        }
+        return json.append('"');
     }
 
     /** @return {@code $$}, or the first of {@code $sgc$}, {@code $sgc1$}, ... that the query does not contain */

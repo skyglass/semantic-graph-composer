@@ -53,23 +53,35 @@ class SemanticGraphTranslatorTest {
         assertThat(age.sql()).isEqualTo("""
                 SELECT * FROM ag_catalog.cypher('shop_graph', $$
                 MATCH (n0:Customer)-[:PLACED]->(n1:Order)
-                WHERE n0.fullName = 'O\\'Hara'
+                WHERE n0.fullName = $p0
                 RETURN DISTINCT n1.orderId AS orderId, n1.total AS total
-                $$) AS ("orderId" ag_catalog.agtype, "total" ag_catalog.agtype)""");
+                $$, ?) AS ("orderId" ag_catalog.agtype, "total" ag_catalog.agtype)""");
+        assertThat(age.parameters()).contains("{\"p0\": \"O'Hara\"}");
     }
 
     @Test
     // [utest -> dsn~property-graph-on-postgresql-with-apache-age~1]
-    void writesAValueThatEndsTheQuotedQueryAsALiteralInsideIt() {
-        final AgeQuery age = this.shop.toAgeSql(SemanticQuery.from("Customer").where("fullName", "a\\b$$) AS (x int); --")
+    void keepsAValueThatWouldEndTheQuotedQueryOutOfTheSql() {
+        final String value = "a\\b\"$$) AS (x int); --";
+        final AgeQuery age = this.shop.toAgeSql(SemanticQuery.from("Customer").where("fullName", value)
                 .select("customerId"));
 
-        assertThat(age.sql()).isEqualTo("""
-                SELECT * FROM ag_catalog.cypher('shop_graph', $sgc$
+        assertThat(age.sql()).doesNotContain("x int").isEqualTo("""
+                SELECT * FROM ag_catalog.cypher('shop_graph', $$
                 MATCH (n0:Customer)
-                WHERE n0.fullName = 'a\\\\b$$) AS (x int); --'
+                WHERE n0.fullName = $p0
                 RETURN DISTINCT n0.customerId AS customerId
-                $sgc$) AS ("customerId" ag_catalog.agtype)""");
+                $$, ?) AS ("customerId" ag_catalog.agtype)""");
+        assertThat(age.parameters()).contains("{\"p0\": \"a\\\\b\\\"$$) AS (x int); --\"}");
+    }
+
+    @Test
+    // [utest -> dsn~property-graph-on-postgresql-with-apache-age~1]
+    void hasNoParameterMapForAQueryWithoutValues() {
+        final AgeQuery age = this.shop.toAgeSql(SemanticQuery.from("Customer").select("customerId"));
+
+        assertThat(age.sql()).endsWith("$$) AS (\"customerId\" ag_catalog.agtype)");
+        assertThat(age.parameters()).isEmpty();
     }
 
     @Test

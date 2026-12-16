@@ -124,6 +124,10 @@ List<Map<String, Object>> fromTables = semanticGraph.query(query);       // SQL 
 List<Map<String, Object>> fromGraph = semanticGraph.queryGraph(query);   // openCypher on Apache AGE
 ```
 
+The values of a semantic query stay parameters in both translations: `?` in SQL, and in openCypher `$p0`, `$p1`, ...
+bound as one parameter map, which PostgreSQL types as AGE's `agtype`. Until SQL Gateway Composer's own driver can
+bind that map (OI-13), give `queryGraph` a template on PostgreSQL's driver through the gateway's PostgreSQL port.
+
 A transitive relationship (`@Relation(transitive = true)`) is answered by the graph; its SQL translation is refused
 with `E-SGR-TRN-5` until recursive SQL is supported.
 

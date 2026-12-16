@@ -1,6 +1,6 @@
 # GH-1 Prove the Generated Statements through a Real Gateway
 
-**Milestone:** SG-1
+**Milestone:** OS-1
 
 ## Goal
 
@@ -10,7 +10,7 @@ Run the relational schema, the property graph, semantic queries, and Hibernate w
 
 * Integration tests (`*IT`, Failsafe) start PostgreSQL with Apache AGE and a gateway built from the reference project with Testcontainers, and connect with `sgc-jdbc` (`jdbc:sgc:`), built from the reference project (`./mvnw -pl sgc-jdbc -am install` there).
 * A Maven profile `sql-gateway-composer` adds `sgc-jdbc` as a test dependency, so the default build needs no unpublished artifact.
-* The `cypher()` parameter map is bound as a `PGobject` of type `agtype`; escaped literals if AGE refuses it through the gateway (RI-6, the test decides).
+* The `cypher()` parameter map is bound without a type, so PostgreSQL gives it the type `agtype`; values are never written into the query (RI-6, maintainer 2026-12-16). Through `sgc-jdbc` and into the write log, graph statements wait for the reference project (OI-13).
 * A transaction that writes an aggregate with asynchronous writes and one without is refused by the library before it sends a statement (RI-5).
 * The gateway answers an asynchronous write `INSERT 0 0`: Hibernate's row-count check is off for `@AsynchronousWrites` aggregates only, and `@Version` on them is refused (RI-7).
 * Promote ADR-16 to `draft` with an `itest`.

@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import java.sql.Connection;
+import java.sql.Types;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.SQLWarning;
 import java.sql.Statement;
@@ -26,6 +28,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.SqlParameterValue;
 
 import net.skycomposer.semanticgraph.hibernate.SemanticGraphHibernateProperties;
 import net.skycomposer.semanticgraph.model.SemanticGraphException;
@@ -50,6 +53,7 @@ class GeneratedStatementsThroughTheGatewayIT {
     private static DataSource postgresql;
     private static JdbcTemplate jdbc;
     private static SemanticGraphTemplate template;
+    private static SemanticGraphTemplate graphTemplate;
     private static SessionFactory hibernate;
 
     @BeforeAll
@@ -60,6 +64,8 @@ class GeneratedStatementsThroughTheGatewayIT {
         jdbc = new JdbcTemplate(dataSource);
         template = new SemanticGraphTemplate(jdbc, new SemanticGraphTranslator(ShopModel.MODEL,
                 new PostgresqlDialect(), Optional.of(GatewayEnvironment.SCHEMA), GatewayEnvironment.GRAPH));
+        graphTemplate = new SemanticGraphTemplate(new JdbcTemplate(postgresql), new SemanticGraphTranslator(
+                ShopModel.MODEL, new PostgresqlDialect(), Optional.of(GatewayEnvironment.SCHEMA), GatewayEnvironment.GRAPH));
         template.createRelationalSchema();
         final Map<String, Object> settings = new HashMap<>();
         SemanticGraphHibernateProperties.apply(settings, gateway.postgresqlUrl(), ShopModel.MODEL);
@@ -93,22 +99,52 @@ class GeneratedStatementsThroughTheGatewayIT {
         template.createGraphSchema();
         template.createGraphSchema();
         final String run = UUID.randomUUID().toString();
-        final String name = "Ada " + run;
+        final String name = "Ada O'Hara \"$$) " + run;
+        final JdbcTemplate overPostgresql = new JdbcTemplate(postgresql);
         for (final String customer : List.of("c-1-" + run, "c-2-" + run)) {
             jdbc.update("INSERT INTO shop.customer (customer_id, full_name) VALUES (?, ?)", customer, name);
-            jdbc.queryForList("SELECT * FROM ag_catalog.cypher('" + GatewayEnvironment.GRAPH + "', $$ CREATE "
-                    + "(:Customer {customerId: '" + customer + "', fullName: '" + name + "'}) $$) AS (v ag_catalog.agtype)");
+            overPostgresql.queryForList("SELECT * FROM ag_catalog.cypher('" + GatewayEnvironment.GRAPH + "', $$ CREATE"
+                    + " (:Customer {customerId: $customerId, fullName: $fullName}) $$, ?) AS (v ag_catalog.agtype)",
+                    new SqlParameterValue(Types.OTHER, "{\"customerId\": \"" + customer + "\", \"fullName\": \""
+                            + name.replace("\"", "\\\"") + "\"}"));
         }
         jdbc.update("INSERT INTO shop.customer (customer_id, full_name) VALUES (?, ?)", "c-3-" + run, "Grace " + run);
 
         final SemanticQuery query = SemanticQuery.from("Customer").where("fullName", name);
         final List<List<String>> fromSql = values(template.query(query));
-        final List<List<String>> fromGraph = values(template.queryGraph(query));
+        // Graph queries go through the gateway's PostgreSQL protocol until sgc-jdbc binds the parameter map (OI-13).
+        final List<List<String>> fromGraph = values(graphTemplate.queryGraph(query));
 
         assertThat(fromSql).hasSize(2).containsExactlyInAnyOrderElementsOf(fromGraph);
     }
 
     // [itest -> dsn~asynchronous-writes-by-the-gateways-leading-marker~1]
+    // [itest -> dsn~property-graph-on-postgresql-with-apache-age~1]
+    @Test
+    void theGatewayBindsTheParameterMapOfAGraphQueryFromSgcJdbcAsText() {
+        // A contract with the gateway (ADR-32, OI-13): when this fails, sgc-jdbc can carry graph queries.
+        assertThatThrownBy(() -> template.queryGraph(SemanticQuery.from("Customer").where("fullName", "any")))
+                .hasStackTraceContaining("cypher(unknown, unknown, character varying) does not exist");
+    }
+
+    // [itest -> dsn~property-graph-on-postgresql-with-apache-age~1]
+    @Test
+    void refusesAnAsynchronousGraphWrite() throws SQLException {
+        // A contract with the gateway (ADR-32, OI-13): when this fails, graph writes can go to the write log.
+        template.createGraphSchema();
+        try (Connection connection = postgresql.getConnection()) {
+            connection.setAutoCommit(false);
+            try (PreparedStatement statement = connection.prepareStatement("/* sgc: async */ SELECT * FROM"
+                    + " ag_catalog.cypher('" + GatewayEnvironment.GRAPH + "', $$ CREATE (:Customer {customerId: $p0})"
+                    + " $$, ?) AS (v ag_catalog.agtype)")) {
+                statement.setObject(1, "{\"p0\": \"c-async\"}", Types.OTHER);
+                assertThatThrownBy(statement::execute).hasMessageStartingWith("ERROR: E-SGC-93");
+            } finally {
+                connection.rollback();
+            }
+        }
+    }
+
     @Test
     void writesAnAggregateWithAsynchronousWritesAsTheGatewaysAsynchronousWrite() {
         final String product = "p-" + UUID.randomUUID();
@@ -170,8 +206,9 @@ class GeneratedStatementsThroughTheGatewayIT {
     private static List<List<String>> values(final List<Map<String, Object>> rows) {
         return rows.stream().map(row -> row.values().stream().map(value -> {
             final String text = String.valueOf(value);
+            // An agtype string is a JSON string: quoted, with its quotes and backslashes escaped.
             return text.length() > 1 && text.startsWith("\"") && text.endsWith("\"")
-                    ? text.substring(1, text.length() - 1) : text;
+                    ? text.substring(1, text.length() - 1).replaceAll("\\\\(.)", "$1") : text;
         }).toList()).toList();
     }
 }
