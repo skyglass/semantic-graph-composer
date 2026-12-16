@@ -1,6 +1,6 @@
 # Trace Every Concept from Specification to Code
 
-**Milestone:** SG-1
+**Milestone:** OS-2
 
 ## Goal
 

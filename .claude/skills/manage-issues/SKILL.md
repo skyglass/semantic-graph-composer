@@ -83,9 +83,9 @@ sed -i 's#](\.\./\.\./#](../#g' doc/backlog/<file>
 ## Which issue is next?
 
 The issue `PLAN.md` names on its `**Next issues:**` line (the first of them still in the backlog); otherwise the lowest numeric identifier, and then its suffixes in
-lexical order, among the issues whose `**Milestone:**` line says `SG-1` (maintainer, 2026-12-05: numbers never change, so
+lexical order, among the issues whose `**Milestone:**` line says `OS-1` (maintainer, 2026-12-05: numbers never change, so
 the milestone and the plan order the work); otherwise the lowest executable issue. Every issue carries one
-`**Milestone:**` line under its heading: `SG-1`, `SG-2`, or `after SG-1`; it decides over any older mention in the
+`**Milestone:**` line under its heading: `OS-1` to `OS-5`, or `after OS-2`; it decides over any older mention in the
 text. Report anything lower that the milestone does not need, as able to wait. Skip a
 file whose heading says it is a non-executable delivery index or "(Deferred)". Report its
 title and slug, and
@@ -322,7 +322,7 @@ This project's own version of the rules above, kept from before the skill was ad
 
 ### Issue format
 
-`# <Title>`, then `**Milestone:**` (SG-1, SG-2, SG-3), and the sections `## Goal`, `## Design (proposed, to be confirmed
+`# <Title>`, then `**Milestone:**` (OS-1 to OS-5), and the sections `## Goal`, `## Design (proposed, to be confirmed
 with the maintainer)` (with a `**Security:**` line), `## Dependencies` (backlog slugs), `## Acceptance Criteria` (each
 checkable by a scenario or a test), `## Tasks`, `## Trace Targets` (the `req~` and `dsn~` items it implements), and `##
 Planning Audit` with the gates:

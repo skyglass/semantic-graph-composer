@@ -1,6 +1,6 @@
 # Define an ORM-Neutral Persistence Port and a Second ORM Adapter
 
-**Milestone:** SG-3
+**Milestone:** OS-4
 
 ## Goal
 

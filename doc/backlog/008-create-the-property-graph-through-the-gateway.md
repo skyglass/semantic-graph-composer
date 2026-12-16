@@ -1,6 +1,6 @@
 # Create the Property Graph through the Gateway
 
-**Milestone:** SG-1
+**Milestone:** OS-2
 
 ## Goal
 

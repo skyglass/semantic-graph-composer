@@ -1,6 +1,6 @@
 # Query Current State and History in the Analytical Database
 
-**Milestone:** SG-2
+**Milestone:** OS-3
 
 ## Goal
 

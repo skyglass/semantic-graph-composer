@@ -31,7 +31,7 @@ contracting releases (maintainer, 2026-12-09):
    history is the one the new version would have written, and `replay(id, asRecordedAt)` still shows the old one.
    Every upgrade is audited, and an event arriving meanwhile waits in the instance's mailbox. This holds for steps that stay in the application's own event history; a step whose
    effect leaves the database (a payment, an e-mail) is undone by a compensation (ADR-175), and a version change of such
-   a process is `compensate-the-effects-of-a-process-update` (SG-3).
+   a process is `compensate-the-effects-of-a-process-update` (OS-4).
 4. **Done** when the operator view counts no instance in the old version: the old definition starts none, and its
    appliers stay, so its history still replays and travels back in time.
 

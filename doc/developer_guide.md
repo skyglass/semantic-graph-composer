@@ -94,8 +94,8 @@ its checkout; it installs `net.skycomposer.sgc:sgc-jdbc` in the version of `sql-
 
 ## Skills adopted from the reference project
 
-The skills in `.claude/skills/` are the reference project's skills, adapted (2026-12-15): its milestones OS-1..3 read
-SG-1..3, its driving example reads "the driving example", and its FLAG gates `events-stay-the-source-of-truth` and
+The skills in `.claude/skills/` are the reference project's skills, adapted (2026-12-15): its milestones OS-1 to OS-3 are
+this project's OS-1 to OS-5 (PLAN.md), its driving example reads "the driving example", and its FLAG gates `events-stay-the-source-of-truth` and
 `built-as-the-gateways-own-client` read `one-semantic-model-for-every-store` and `through-the-gateway`. Each adopted
 skill starts with a note: an ADR number, a script under `scripts/`, an architecture test, a module, or a document it
 cites that this project does not have is the reference project's, and its rule applies here only after the maintainer

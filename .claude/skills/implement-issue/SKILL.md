@@ -56,9 +56,9 @@ design questions from its implementation before asking the maintainer.
    first), and one row per gate (`acceptance-criteria-traced`,
    `trace-targets-exist`, `dependencies-done`, `open-questions-resolved`
    are REQUIRED; `scope-stays-in-bounds`, `failure-paths-tested`, `one-semantic-model-for-every-store`,
-   `through-the-gateway`, `contract-derived-before-code`, and, for an SG-1 issue,
+   `through-the-gateway`, `contract-derived-before-code`, and, for an OS-1 issue,
    `scales-without-architecture-change` are FLAG; for an
-   SG-2 issue also `quality-goals-reachable`, from `question-the-architecture-against-the-quality-goals`).
+   OS-3 issue also `quality-goals-reachable`, from `question-the-architecture-against-the-quality-goals`).
    Reuse what the Socratic review of `merge-current-pr` step 4 already
    recorded. Before publishing the verdict, check each finding against the
    changeset, the trace, and the sources once more, and drop the ones you

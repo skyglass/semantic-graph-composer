@@ -1,6 +1,6 @@
 # Validate Instance Data with Shapes from the Ontology
 
-**Milestone:** SG-3
+**Milestone:** OS-4
 
 ## Goal
 

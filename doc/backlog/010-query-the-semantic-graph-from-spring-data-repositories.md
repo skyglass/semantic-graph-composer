@@ -1,6 +1,6 @@
 # Query the Semantic Graph from Spring Data Repositories
 
-**Milestone:** SG-1
+**Milestone:** OS-2
 
 ## Goal
 

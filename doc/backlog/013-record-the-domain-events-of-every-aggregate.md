@@ -1,6 +1,6 @@
 # Record the Domain Events of Every Aggregate
 
-**Milestone:** SG-2
+**Milestone:** OS-3
 
 ## Goal
 

@@ -1,6 +1,6 @@
 # Replay from Event-Sourcing Checkpoints
 
-**Milestone:** SG-2
+**Milestone:** OS-3
 
 ## Goal
 

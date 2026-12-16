@@ -1,6 +1,6 @@
 # Bootstrap the Semantic Graph Composer
 
-**Milestone:** SG-1
+**Milestone:** OS-1
 
 ## Goal
 

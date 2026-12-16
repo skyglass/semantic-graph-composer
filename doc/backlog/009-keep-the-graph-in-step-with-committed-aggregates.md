@@ -1,6 +1,6 @@
 # Keep the Graph in Step with Committed Aggregates
 
-**Milestone:** SG-1
+**Milestone:** OS-2
 
 ## Goal
 

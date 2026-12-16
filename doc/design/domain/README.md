@@ -8,9 +8,9 @@ The product's own domain is the semantic graph composer itself. It has six bound
 | [Semantic Model](semantic-model/feature.md) | `feat~semantic-model~1` | `semantic-graph-model`, `semantic-graph-processor` |
 | [Translation](translation/feature.md) | `feat~translation~1` | `semantic-graph-translator` |
 | [Persistence](persistence/feature.md) | `feat~persistence~1` | `semantic-graph-hibernate`, `semantic-graph-spring` |
-| [Analytics](analytics/feature.md) | `feat~analytics~1` | planned (SG-2) |
+| [Analytics](analytics/feature.md) | `feat~analytics~1` | planned (OS-3) |
 | [Specification](specification/feature.md) | `feat~specification~1` | planned (build checks) |
-| [Workspaces](workspaces/feature.md) | `feat~workspaces~1` | planned (SG-4, the workspace studio) |
+| [Workspaces](workspaces/feature.md) | `feat~workspaces~1` | planned (OS-5, the workspace studio) |
 
 ## Context map
 

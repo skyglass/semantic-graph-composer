@@ -1,6 +1,6 @@
 ---
 name: question-the-architecture-against-the-quality-goals
-description: Keep the quality goals of SG-2 in front of every SG-2 design decision - for each goal a change touches, ask whether the current architecture can reach its target on its load profile, give the evidence or the estimate, and when it cannot, propose alternative improvements with their tradeoffs as proposed ADRs for the maintainer. Use when planning, auditing, designing, or implementing an SG-2 issue, when writing or changing an ADR or constraint that SG-2 work depends on, in every gap review and pre-merge audit of SG-2 work, when reviewing reference material about performance, scaling, buffering, logs, or storage, and when the user asks whether the architecture can meet a quality goal.
+description: Keep the quality goals of OS-3 in front of every OS-3 design decision - for each goal a change touches, ask whether the current architecture can reach its target on its load profile, give the evidence or the estimate, and when it cannot, propose alternative improvements with their tradeoffs as proposed ADRs for the maintainer. Use when planning, auditing, designing, or implementing an OS-3 issue, when writing or changing an ADR or constraint that OS-3 work depends on, in every gap review and pre-merge audit of OS-3 work, when reviewing reference material about performance, scaling, buffering, logs, or storage, and when the user asks whether the architecture can meet a quality goal.
 argument-hint: "[<backlog issue> | <ADR> | <design change> | all]"
 ---
 
@@ -13,21 +13,21 @@ argument-hint: "[<backlog issue> | <ADR> | <design change> | all]"
 # Question the Architecture Against the Quality Goals
 
 A client of the gateway expects at least the quality goals of Kafka, PostgreSQL, and S3 object storage, and more; these
-tools are yardsticks, not components (maintainer, 2026-12-10). The quality goals are defined for SG-2, after SG-1, in
+tools are yardsticks, not components (maintainer, 2026-12-10). The quality goals are defined for OS-3, after OS-1, in
 backlog issue `042-define-and-prove-the-products-quality-goals-on-load-profiles` and, once it is implemented, as
 `req~` items in `doc/design/domain/requirements/quality/` and `constr~` items in `doc/design/constraints.md`, with
-their load profiles and baseline in `doc/design/quality/`. This skill keeps every SG-2 design honest against them: a
+their load profiles and baseline in `doc/design/quality/`. This skill keeps every OS-3 design honest against them: a
 goal is never assumed to be reachable, it is argued, measured, or reported as at risk.
 
 ## When it runs
 
 | Situation | What it does |
 |---|---|
-| Planning, gap review, or planning audit of an SG-2 issue (`manage-issues`, `merge-current-pr` step 4, `implement-issue` step 2) | the full review below, recorded in the issue's changeset |
-| An ADR or constraint that SG-2 work depends on is written or changed | the full review of the goals that decision touches |
-| Implementing an SG-2 issue, before its design is fixed and again before the merge | the full review, updated with the measurements the issue produced |
+| Planning, gap review, or planning audit of an OS-3 issue (`manage-issues`, `merge-current-pr` step 4, `implement-issue` step 2) | the full review below, recorded in the issue's changeset |
+| An ADR or constraint that OS-3 work depends on is written or changed | the full review of the goals that decision touches |
+| Implementing an OS-3 issue, before its design is fixed and again before the merge | the full review, updated with the measurements the issue produced |
 | Reference material on performance, scaling, buffering, logs, connections, or storage (`review-reference-material`, `read-this-chapter`) | the goals the material touches, as gaps of the report |
-| SG-1 work | one line only: does the change make an SG-2 goal impossible or much harder? If so, report it to the maintainer; never pull SG-2 work into SG-1 (build order in `AGENTS.md`) |
+| OS-1 work | one line only: does the change make an OS-3 goal impossible or much harder? If so, report it to the maintainer; never pull OS-3 work into OS-1 (build order in `AGENTS.md`) |
 
 ## Steps
 
@@ -82,7 +82,7 @@ estimates, and assumptions. Report credible counterarguments and the uncertainty
 
 * call a goal reachable without a measurement, a documented limit, or a written estimate;
 * lower, drop, or postpone a target, or reorder the backlog, without the maintainer;
-* pull SG-2 work into SG-1, or add infrastructure an ADR rejected without proposing a new ADR first;
+* pull OS-3 work into OS-1, or add infrastructure an ADR rejected without proposing a new ADR first;
 * name the reference project or other projects in the repository (Kafka, PostgreSQL, and S3 are named as yardsticks in
   the quality goals, maintainer, 2026-12-10).
 

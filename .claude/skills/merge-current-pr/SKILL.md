@@ -69,7 +69,7 @@ handoff of `doc/developer_guide.md` ("Workflow handoff").
    acceptance criterion. A criterion must not require functionality from a
    later issue and must be sufficient for all later issues that depend on it.
    Add the `product-discovery` review of the next issue's plan (outcome, risks, usability, measurement), and for an
-   SG-2 issue the review of `question-the-architecture-against-the-quality-goals`.
+   OS-3 issue the review of `question-the-architecture-against-the-quality-goals`.
    Record the result in the next issue's changeset as its `## Planning
    Audit` (ADR-12, gates as in `implement-issue` step 2), `Overall: FAIL`
    while a REQUIRED gate fails, so that the implementation starts from it.

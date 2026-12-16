@@ -104,7 +104,7 @@ design questions from its implementation before asking the maintainer.
    changeset's Split Points.
 9. **Push** with `git push origin issue<N>` and **update the pull request**
    of step 3: title = the issue title. Its Markdown body has a concise,
-   human-readable `## Summary` of the implemented behavior, for an SG-1 issue a `## What a persona can do now` section
+   human-readable `## Summary` of the implemented behavior, for an OS-1 issue a `## What a persona can do now` section
    of two to five lines that demo the outcome (Product Discovery Agent), and a factual
    `## Validation` section naming the checks actually run. The final line is
    the standalone closing reference `Closes #<N>`. Never paste raw command

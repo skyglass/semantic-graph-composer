@@ -1,6 +1,6 @@
 # Specify the Driving Example from the Book
 
-**Milestone:** SG-1
+**Milestone:** OS-1
 
 ## Goal
 

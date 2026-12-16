@@ -4,7 +4,7 @@ The workspace studio is a software-as-a-service tool, deployed with SQL Gateway 
 account a workspace and runs the semantic graph composer's delivery pipeline for it: from a canonical specification
 in a GitHub repository, through the standard checks, to a migrated schema and a redeployed application that only the
 account can reach. Its requirements are the [Workspaces](domain/workspaces/feature.md) context; its decisions are
-ADR-26 to ADR-31; its backlog is milestone SG-4 (`provision-a-workspace-for-every-registered-account` and its slices);
+ADR-26 to ADR-31; its backlog is milestone OS-5 (`provision-a-workspace-for-every-registered-account` and its slices);
 its instructions are the [Workspace Studio user guide](../user-guide/workspace-studio.md). The maintainer confirmed
 this blueprint on 2026-12-16: the studio's code lives in new modules of this repository, every verified push to the
 default branch deploys, and the first cluster is k3s on one EC2 host.
@@ -222,7 +222,7 @@ request shows in the specification studio with its diff and checks; merging it d
 
 ## 14. Delivery
 
-Milestone SG-4, after SG-1 to SG-3 have delivered the pipeline, the migration generator, and the safe deployment:
+Milestone OS-5, after OS-1 to OS-4 have delivered the pipeline, the migration generator, and the safe deployment:
 
 1. `provision-a-workspace-for-every-registered-account`
 2. `connect-a-github-repository-to-a-workspace`

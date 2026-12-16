@@ -1,6 +1,6 @@
 # Publish the Library to Maven Central
 
-**Milestone:** SG-3
+**Milestone:** OS-4
 
 ## Goal
 

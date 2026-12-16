@@ -13,7 +13,7 @@ This architecture follows a lightweight arc42 structure. The requirements are au
 * [Architecture Decisions](design/architecture_decisions.md)
 * [Quality Requirements](design/quality_requirements.md)
 * [Domain Model and Specifications](design/domain/README.md), with the [glossary](design/domain/glossary.md)
-* [Workspace Studio Blueprint](design/saas_blueprint.md): the software-as-a-service tool of milestone SG-4
+* [Workspace Studio Blueprint](design/saas_blueprint.md): the software-as-a-service tool of milestone OS-5
 * [Open Issues](design/open_issues.md) and [Resolved Issues](design/resolved_issues.md)
 * [Reference Material](reference-material/README.md): the book, chapter by chapter
 
