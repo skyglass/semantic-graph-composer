@@ -36,4 +36,6 @@ jobs:
           done
           exit 1
       - name: Build, test, and trace
-        run: ./mvnw -B -ntp verify
+        run: ./mvnw -B -ntp install
+      - name: Build, test, and trace the demo, a client application of the library
+        run: ./mvnw -B -ntp -f semantic-graph-demo/pom.xml verify

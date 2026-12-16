@@ -11,3 +11,4 @@ translated into SQL and into Apache AGE's property graph, with Hibernate and Spr
 * GH-1: Prove the Generated Statements through a Real Gateway
 * GH-3: Test the Library at Every Level against the Gateway
 * GH-5: Give Client Applications the Test Kit of the Library
+* GH-7: Specify the Driving Example from the Book
