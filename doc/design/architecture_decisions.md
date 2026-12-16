@@ -582,3 +582,25 @@ Status: proposed
 Covers:
 - `constr~no-secrets-in-the-repository-ci-or-agent-context~1`
 - `constr~every-workspace-isolated-to-its-account~1`
+
+#### ADR-34: Processes are specified, never designed
+`dsn~processes-specified-never-designed~1`
+
+Unlike workflow tools with a visual designer (n8n, compared on 2026-12-16), the studio has no process designer: a
+process is specified in the account's configured repository, in `model.md` and its scenarios, with a fixed vocabulary
+of triggers (a domain event, a command, a schedule, an incoming webhook) and actions (a command, a domain event, a call
+to a connector). The studio draws its diagrams from the specification and shows them read-only; a process changes
+only through a commit or a pull request to the repository (the studio's text editor and the AI agent open pull
+requests too), and goes live only as a verified version with its migration. Steps exchange concepts of the semantic
+model, checked at build time, and run exactly once through the gateway; each run can be shown and replayed from the
+transaction log.
+
+Adopted from such tools: triggers and actions, connector plugins from a community, a run history, a pro-code escape
+hatch (generated base classes and plugins), self-hosting or the managed service from one chart, a template gallery,
+and process runs as the unit of metering.
+
+Status: proposed
+
+Covers:
+- `constr~spec-driven-development~1`
+- `constr~every-workspace-isolated-to-its-account~1`

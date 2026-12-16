@@ -1,6 +1,6 @@
 # Record the Domain Events of Every Aggregate
 
-**Milestone:** OS-3
+**Milestone:** OS-2
 
 ## Goal
 
@@ -9,7 +9,8 @@ Record the domain events of every change of an aggregate in the same transaction
 ## Design (proposed, to be confirmed with the maintainer)
 
 * An event table per aggregate, generated from the semantic model's `@DomainEvent` types, append-only, with the event's version and JSON payload.
-* Hibernate collects the events an aggregate registered (jMolecules `@DomainEvent` style) and writes them with the change.
+* The library's own aggregate repository collects the events an aggregate registered (jMolecules `@DomainEvent` style) and writes them with the change, with SQL from the database's module (ADR-33); the optional Hibernate adapter does the same.
+* Moved to OS-2 (maintainer, 2026-12-16): the applications of one account work together through these events (`run-several-applications-of-one-account-together-in-a-business-process`).
 * The ontology publishes each event type (already done by ADR-4); the graph gets an edge from the event to its aggregate later, when the book asks for it.
 * Each recorded event is also provenance (book, chapters 10 and 13): a `prov:Activity` associated with the gateway login as `prov:Agent`, that generated the aggregate's new state; `separate-schema-instances-and-provenance-into-named-graphs` puts it in a named graph.
 * **Security:** none beyond the data source's own login.

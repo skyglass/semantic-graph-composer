@@ -29,6 +29,7 @@ The studio is its own driving example: it is specified in the canonical format a
 * The scenarios of `workspace-provisioner` and `workspace-isolator` pass against a cluster with the gateway.
 * A registered person reaches the admin UI and sees their workspace with its schema, namespace, and address.
 * Another account is refused at the workspace's address and at its schema.
+* The same Helm chart installs a self-hosted studio in an organisation's own cluster, with no data or secret leaving it (ADR-34).
 
 ## Tasks
 

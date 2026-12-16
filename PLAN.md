@@ -23,15 +23,18 @@ Renamed on 2026-12-16 (maintainer): SG-1 became OS-1 (the first MVP) and OS-2, S
   software-as-a-service application: every account connects a GitHub repository with its specification, which is
   mapped to the account's own deployment space at its own address, and every verified push is generated, migrated,
   and redeployed (`demonstrate-the-workspace-studio-with-a-repository-per-account`, with the workspace, repository,
-  build, and redeploy issues 020 to 020.3). Also: the specification traced
+  build, and redeploy issues 020 to 020.3); an account may connect several repositories, each deployed on its own
+  with its own UI, working together in one business process
+  (`run-several-applications-of-one-account-together-in-a-business-process`). Also: the specification traced
   to the code, the property graph kept in step, Spring Data repositories, the deployment pipeline, and SQL generation
   loaded as a plugin for each database (`load-the-sql-generation-of-each-database-as-a-plugin`), so that Exasol
   or any other database gets a plugin of its own.
-* **OS-3, every fact is kept and replayable.** Domain events recorded with every change, the analytical PostgreSQL
+* **OS-3, every fact is kept and replayable.** Domain events recorded with every change (in OS-2 already), the analytical PostgreSQL
   database replicated from the gateway's transaction log, event-sourcing checkpoints, replay, and as-of queries.
-* **OS-4, the ontology reasons, evolves, and travels.** Shapes that validate instance data, a second ORM, and publication of the library.
+* **OS-4, the ontology reasons, evolves, and travels.** Shapes that validate instance data, a second ORM, publication of the library, and process triggers with connector plugins (`declare-process-triggers-and-connector-plugins`).
 * **OS-5, the specification studio and its agent.** The workspace studio of OS-2 grows a viewer and editor of the
-  canonical specification and an AI agent that turns requests into pull requests
+  canonical specification (processes read-only, ADR-34), the history of every process run
+  (`show-every-process-run-from-the-transaction-log`), and an AI agent that turns requests into pull requests
   ([blueprint](doc/design/saas_blueprint.md)).
 
 The book the maintainer sends chapter by chapter refines these milestones and the backlog
@@ -54,7 +57,7 @@ asynchronously and idempotently, so it scales. The property graph and the semant
 
 ## Delivery sequence
 
-**Next issues:** OS-1: `test-the-library-at-every-level-against-the-gateway`, `specify-the-driving-example-from-the-book`, `derive-scenarios-from-backlog-acceptance-criteria`, `generate-the-semantic-model-from-the-specification`, `apply-the-relational-schema-through-the-gateway`, `generate-the-migration-from-the-change-of-the-semantic-model`, `write-aggregates-asynchronously-with-idempotency-keys`, `switch-a-client-application-to-a-new-model-version-through-the-gateway`, `demonstrate-a-client-application-generated-from-its-backlog`; OS-2: `deploy-the-demo-and-its-gateways-through-a-safe-pipeline`, `deploy-from-github-actions-without-stored-cloud-credentials`, `provision-a-workspace-for-every-registered-account`, `connect-a-github-repository-to-a-workspace`, `build-and-verify-every-pushed-version`, `migrate-and-redeploy-every-verified-version`, `demonstrate-the-workspace-studio-with-a-repository-per-account`, `trace-every-concept-from-specification-to-code`, `load-the-sql-generation-of-each-database-as-a-plugin`, `create-the-property-graph-through-the-gateway`, `keep-the-graph-in-step-with-committed-aggregates`, `query-the-semantic-graph-from-spring-data-repositories`, `describe-concepts-with-synonyms-in-several-languages`, `publish-one-ontology-module-per-bounded-context`, `follow-inverse-and-symmetric-relationships-in-queries`, `translate-relationships-that-carry-their-own-facts`, `tag-aggregates-with-governed-concepts`, `follow-transitive-relationships-with-recursive-sql`
+**Next issues:** OS-1: `test-the-library-at-every-level-against-the-gateway`, `specify-the-driving-example-from-the-book`, `derive-scenarios-from-backlog-acceptance-criteria`, `generate-the-semantic-model-from-the-specification`, `apply-the-relational-schema-through-the-gateway`, `generate-the-migration-from-the-change-of-the-semantic-model`, `write-aggregates-asynchronously-with-idempotency-keys`, `switch-a-client-application-to-a-new-model-version-through-the-gateway`, `demonstrate-a-client-application-generated-from-its-backlog`; OS-2: `deploy-the-demo-and-its-gateways-through-a-safe-pipeline`, `deploy-from-github-actions-without-stored-cloud-credentials`, `provision-a-workspace-for-every-registered-account`, `connect-a-github-repository-to-a-workspace`, `build-and-verify-every-pushed-version`, `migrate-and-redeploy-every-verified-version`, `demonstrate-the-workspace-studio-with-a-repository-per-account`, `record-the-domain-events-of-every-aggregate`, `run-several-applications-of-one-account-together-in-a-business-process`, `trace-every-concept-from-specification-to-code`, `load-the-sql-generation-of-each-database-as-a-plugin`, `create-the-property-graph-through-the-gateway`, `keep-the-graph-in-step-with-committed-aggregates`, `query-the-semantic-graph-from-spring-data-repositories`, `describe-concepts-with-synonyms-in-several-languages`, `publish-one-ontology-module-per-bounded-context`, `follow-inverse-and-symmetric-relationships-in-queries`, `translate-relationships-that-carry-their-own-facts`, `tag-aggregates-with-governed-concepts`, `follow-transitive-relationships-with-recursive-sql`
 
 A decimal number (005.1) places an issue between two others without renumbering. The next issue is the first of "Next issues" still in [`doc/backlog/`](doc/backlog/), otherwise the lowest-numbered one.
 
