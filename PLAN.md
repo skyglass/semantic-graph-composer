@@ -1,0 +1,74 @@
+# Plan
+
+## Milestones
+
+Renamed on 2026-12-16 (maintainer): SG-1 became OS-1 (the first MVP) and OS-2, SG-2 became OS-3, SG-3 OS-4, and SG-4 OS-5.
+
+* **OS-1, the first MVP: a Spring Boot application's aggregates on PostgreSQL through the gateway.** The application
+  annotates its aggregates; the library compiles the semantic model and generates the schema, the writes, the
+  queries, and the Flyway migrations with its own PostgreSQL module (no ORM); the application's Spring Boot Flyway
+  applies them through the gateway; writes go through the gateway synchronously or asynchronously with idempotency
+  keys; a new model version rolls out without a pause. **The OS-1 demo** is the reference project's demo with a
+  client application generated from the acceptance criteria of its own backlog
+  (`demonstrate-a-client-application-generated-from-its-backlog`). Issues: done GH-1;
+  `test-the-library-at-every-level-against-the-gateway`, `give-client-applications-the-test-kit-of-the-library`,
+  `specify-the-driving-example-from-the-book`,
+  `derive-scenarios-from-backlog-acceptance-criteria`, `generate-the-semantic-model-from-the-specification`,
+  `apply-the-relational-schema-through-the-gateway`, `generate-the-migration-from-the-change-of-the-semantic-model`,
+  `write-aggregates-asynchronously-with-idempotency-keys`,
+  `switch-a-client-application-to-a-new-model-version-through-the-gateway`,
+  `demonstrate-a-client-application-generated-from-its-backlog`. Measured by: the driving example runs
+  its acceptance scenarios against a real gateway in CI, and an upgrade with a migration under write load loses no
+  write.
+* **OS-2, the workspace studio as a service, the graph, and other databases.** **The OS-2 demo** is a
+  software-as-a-service application: every account connects a GitHub repository with its specification, which is
+  mapped to the account's own deployment space at its own address, and every verified push is generated, migrated,
+  and redeployed (`demonstrate-the-workspace-studio-with-a-repository-per-account`, with the workspace, repository,
+  build, and redeploy issues 020 to 020.3); an account may connect several repositories, each deployed on its own
+  with its own UI, working together in one business process
+  (`run-several-applications-of-one-account-together-in-a-business-process`). Also: the specification traced
+  to the code, the property graph kept in step, Spring Data repositories, the deployment pipeline, and SQL generation
+  loaded as a plugin for each database (`load-the-sql-generation-of-each-database-as-a-plugin`), so that Exasol
+  or any other database gets a plugin of its own.
+* **OS-3, every fact is kept and replayable.** Domain events recorded with every change (in OS-2 already), the analytical PostgreSQL
+  database replicated from the gateway's transaction log, event-sourcing checkpoints, replay, and as-of queries.
+* **OS-4, the ontology reasons, evolves, and travels.** Shapes that validate instance data, a second ORM, publication of the library, and process triggers with connector plugins (`declare-process-triggers-and-connector-plugins`).
+* **OS-5, the specification studio and its agent.** The workspace studio of OS-2 grows a viewer and editor of the
+  canonical specification (processes read-only, ADR-34), the history of every process run
+  (`show-every-process-run-from-the-transaction-log`), and an AI agent that turns requests into pull requests
+  ([blueprint](doc/design/saas_blueprint.md)).
+
+The book the maintainer sends chapter by chapter refines these milestones and the backlog
+([reference material](doc/reference-material/README.md)).
+
+## How the work is driven
+
+Every issue makes one slice of the driving example work (its `## Demo Slice` section), the way Rewind Bank drives
+the reference project. The example is chosen in `specify-the-driving-example-from-the-book`; the book's candidates are
+the People Ontology (chapters 1–7) and the StreamForge data catalog (chapters 8–13).
+
+## The pipeline first (maintainer, 2026-12-16)
+
+OS-1 and OS-2 deliver the product's pipeline before the graph: the product described as backlog issues with acceptance
+criteria and scenarios; the semantic model generated from them; the next Flyway migration generated from the change of
+the model; the client switched to any new version through the gateway without a pause, the client's own Spring Boot Flyway
+applying the generated scripts at startup, safe because a version removes only deprecated elements the deployed client
+no longer uses (the build fails otherwise); and every write sent through SQL Gateway Composer,
+asynchronously and idempotently, so it scales. The property graph and the semantic issues of the book follow.
+
+## Delivery sequence
+
+**Next issues:** OS-1: `test-the-library-at-every-level-against-the-gateway`, `give-client-applications-the-test-kit-of-the-library`, `specify-the-driving-example-from-the-book`, `derive-scenarios-from-backlog-acceptance-criteria`, `generate-the-semantic-model-from-the-specification`, `apply-the-relational-schema-through-the-gateway`, `generate-the-migration-from-the-change-of-the-semantic-model`, `write-aggregates-asynchronously-with-idempotency-keys`, `switch-a-client-application-to-a-new-model-version-through-the-gateway`, `demonstrate-a-client-application-generated-from-its-backlog`; OS-2: `deploy-the-demo-and-its-gateways-through-a-safe-pipeline`, `deploy-from-github-actions-without-stored-cloud-credentials`, `provision-a-workspace-for-every-registered-account`, `connect-a-github-repository-to-a-workspace`, `build-and-verify-every-pushed-version`, `migrate-and-redeploy-every-verified-version`, `demonstrate-the-workspace-studio-with-a-repository-per-account`, `record-the-domain-events-of-every-aggregate`, `run-several-applications-of-one-account-together-in-a-business-process`, `trace-every-concept-from-specification-to-code`, `load-the-sql-generation-of-each-database-as-a-plugin`, `create-the-property-graph-through-the-gateway`, `keep-the-graph-in-step-with-committed-aggregates`, `query-the-semantic-graph-from-spring-data-repositories`, `describe-concepts-with-synonyms-in-several-languages`, `publish-one-ontology-module-per-bounded-context`, `follow-inverse-and-symmetric-relationships-in-queries`, `translate-relationships-that-carry-their-own-facts`, `tag-aggregates-with-governed-concepts`, `follow-transitive-relationships-with-recursive-sql`
+
+A decimal number (005.1) places an issue between two others without renumbering. The next issue is the first of "Next issues" still in [`doc/backlog/`](doc/backlog/), otherwise the lowest-numbered one.
+
+Deferred: text descriptions generated from the semantic model for retrieval-augmented generation by a language model
+(book, chapters 9 and 13, "embedding notes"); an OS-4 idea, not yet an issue.
+
+Done: `GH-1 prove-the-generated-statements-through-a-real-gateway` (the generated statements, the graph, and Hibernate's asynchronous writes through a real gateway; [changeset](doc/changesets/0.1.0/0001-prove-the-generated-statements-through-a-real-gateway.md)); `001-bootstrap-the-semantic-graph-composer` (the spec-driven skeleton: six Maven modules, the annotations, the
+semantic model processor with its JSON model and OWL ontology, the relational and graph translators, semantic queries
+in SQL and openCypher, Hibernate's dialect and asynchronous writes for `sgc-jdbc`, Spring Boot auto-configuration, and
+the Cucumber and OpenFastTrace evidence; [changeset](doc/changesets/0.1.0/001-bootstrap-the-semantic-graph-composer.md)).
+
+Synchronized with the reference project on 2026-12-15 (`follow-the-reference-project`): `sgc-jdbc` 0.1.2,
+`/* sgc: async */` markers, and the transaction log work of its phase 2.

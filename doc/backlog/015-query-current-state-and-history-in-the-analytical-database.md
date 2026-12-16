@@ -1,0 +1,51 @@
+# Query Current State and History in the Analytical Database
+
+**Milestone:** OS-3
+
+## Goal
+
+Let an analyst query the current state and the state as of any past time of every concept with SQL, and follow the relationships of the semantic model across that history.
+
+## Design (proposed, to be confirmed with the maintainer)
+
+* History tables with validity periods per aggregate, derived from its events.
+* `SemanticQuery.asOf(Instant)` translates into SQL over the history tables.
+* **Security:** none beyond the data source's own login.
+
+## Dependencies
+
+* `replay-from-event-sourcing-checkpoints`
+
+## Demo Slice (the driving example)
+
+The history of one demo aggregate is queried in the analytical database. The example is chosen in `specify-the-driving-example-from-the-book`; until then this slice is written in neutral terms.
+
+## Acceptance Criteria
+
+* The scenarios of `analytical-state-reader` pass.
+
+## Tasks
+
+- [ ] Generate the history tables and the as-of translation, with tests.
+- [ ] Run `./mvnw verify`; record the acceptance evidence.
+
+## Trace Targets
+
+* req~query-current-state-and-history-in-the-analytical-database~1
+
+## Planning Audit
+
+Overall: PENDING
+
+Sources read: none yet; the first workflow step of this issue completes the audit.
+
+| Gate | Kind | Status | Why | Fix target |
+|---|---|---|---|---|
+| acceptance-criteria-traced | REQUIRED | PENDING | | |
+| trace-targets-exist | REQUIRED | PENDING | | |
+| dependencies-done | REQUIRED | PENDING | | |
+| open-questions-resolved | REQUIRED | PENDING | | |
+| scope-stays-in-bounds | FLAG | PENDING | | |
+| failure-paths-tested | FLAG | PENDING | | |
+| one-semantic-model-for-every-store | FLAG | PENDING | | |
+| through-the-gateway | FLAG | PENDING | | |

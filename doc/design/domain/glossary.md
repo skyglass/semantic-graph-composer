@@ -1,0 +1,40 @@
+# Glossary
+
+| Term | Meaning |
+|---|---|
+| Semantic knowledge graph | a knowledge graph built on an ontology: its instances follow the ontology's concepts, relationships, and rules |
+| Ontology | a formal, logical model of a subject area: concepts, relationships, and rules; published here as OWL 2 in Turtle |
+| Semantic model | the compiled form of the annotations: the one source of the ontology, the relational schema, the property graph, and every statement (`SemanticModel`) |
+| Concept | a kind of thing of the subject area, such as `Customer`; an OWL class (`Concept`) |
+| Kind | a concept's building block in domain-driven design: aggregate, entity, value object, or a concept of the taxonomy only (`ConceptKind`) |
+| Aggregate | a concept whose instances are saved in one transaction and referenced by identity only |
+| Entity | a concept with identity inside an aggregate |
+| Value object | a concept without identity, kept inside its owner |
+| Taxonomy | the broader-narrower hierarchy of concepts (`@Concept(broader = ...)`, `rdfs:subClassOf`) |
+| Attribute | a named value of a datatype of a concept; an OWL datatype property |
+| Relationship | a named, directed link from a concept to a target concept, with cardinality, inverse, transitivity, and symmetry; an OWL object property and a graph edge |
+| Business rule | a rule of a concept in the words of the domain experts, with the trace ID of its specification |
+| Domain event | a fact that happened to an aggregate, with its version |
+| Semantic query | a question in the words of the semantic model: start at a concept, filter, follow relationships, select (`SemanticQuery`) |
+| Property graph | vertices and edges with properties; here Apache AGE on PostgreSQL |
+| Asynchronous write | a write that SQL Gateway Composer answers once it is durable in its write log and applies later in a batch |
+| SQL Gateway Composer | the reference project: a scalable SQL gateway with buffered asynchronous writes, Raft, and a transaction log in S3-compatible storage |
+| `sgc-jdbc` | the JDBC driver of SQL Gateway Composer (`jdbc:sgc:`) |
+| Checkpoint | the current state of the analytical database at a position of the gateway's transaction log |
+| Preferred label, synonym | the name of a concept in one language (`skos:prefLabel`), and the other names domain experts use for it (`skos:altLabel`) |
+| Ontology module | the ontology of one bounded context, with its own IRI, importing the modules and standard vocabularies it reuses |
+| Polyseme | a term that two bounded contexts use with related but different meanings; two concepts narrower than a shared concept, never subclasses of one class |
+| Concept scheme | a governed taxonomy of tags (SKOS), published with the ontology; an aggregate is tagged with its concepts |
+| Qualified relationship | a relationship with attributes of its own, such as the start date of an employment; an n-ary relation in the ontology |
+| Shape | a closed-world check derived from the ontology (SHACL): datatype, cardinality, required attribute |
+| Quality level | raw, validated, or published: how far an instance has passed its shapes; each level is a named graph |
+| Named graph | a graph of its own in Apache AGE that holds one layer: the schema, a quality level, or provenance |
+| Provenance | who changed what, when, and by which activity (PROV-O); derived from the domain events |
+| Model version | the version of the semantic model a client was built with and a database has |
+| Deprecated element | a concept, attribute, or relationship marked `@Deprecated(forRemoval = true)`: still stored, `owl:deprecated` in the ontology, a compile-time warning for every client that uses it |
+| Breaking version | a model version that removes elements deprecated in an earlier version and no longer used by the deployed client; it switches without a pause, like every version |
+| Workspace studio | the software-as-a-service tool that runs the delivery pipeline for registered accounts, deployed with SQL Gateway Composer |
+| Workspace | an account's own database schema behind the gateway, container namespace, and address |
+| Canonical specification | the repository layout and formats the studio reads: features, requirements, scenarios, models, decisions, processes, the model version |
+| Standard checks | the checks every pushed version must pass before it can be deployed |
+| Governance policy | a rule about who may use data and how, such as personal data under the GDPR (ODRL) |
