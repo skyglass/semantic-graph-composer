@@ -21,10 +21,12 @@ Renamed on 2026-12-16 (maintainer): SG-1 became OS-1 (the first MVP) and OS-2, S
 * **OS-2, the workspace studio as a service, the graph, and other databases.** **The OS-2 demo** is a
   software-as-a-service application: every account connects a GitHub repository with its specification, which is
   mapped to the account's own deployment space at its own address, and every verified push is generated, migrated,
-  and redeployed (`demonstrate-the-workspace-studio-with-a-repository-per-account`, with the workspace, repository,
+  and redeployed (`demonstrate-the-workspace-studio-with-a-repository-per-account`, `demonstrate-relationship-based-access-on-a-collaboration-platform`, with the workspace, repository,
   build, and redeploy issues 020 to 020.3); an account may connect several repositories, each deployed on its own
   with its own UI, working together in one business process
-  (`run-several-applications-of-one-account-together-in-a-business-process`). Also: the specification traced
+  (`run-several-applications-of-one-account-together-in-a-business-process`). **Demo 3, Need to Know**, follows: a
+  collaboration platform where every person sees only the data their relationships allow
+  (`demonstrate-relationship-based-access-on-a-collaboration-platform`). Also: the specification traced
   to the code, the property graph kept in step, Spring Data repositories, the deployment pipeline, and SQL generation
   loaded as a plugin for each database (`load-the-sql-generation-of-each-database-as-a-plugin`), so that Exasol
   or any other database gets a plugin of its own.
@@ -43,9 +45,11 @@ The book the maintainer sends chapter by chapter refines these milestones and th
 ## How the work is driven
 
 Every issue makes one slice of the driving example work (its `## Demo Slice` section), the way Rewind Bank drives
-the reference project. The driving examples (maintainer, 2026-12-16): **Money Trail**, the OS-1 demo, a small bank whose
-client is generated from its backlog ("follow the money, ask the graph, rewind the past"), and **Ask Why**, the OS-2
-demo, the workspace studio with two applications of one account and a context graph that explains their decisions.
+the reference project. The driving examples (maintainer, 2026-12-16), numbered: **demo 1, Money Trail**, the OS-1 demo, a small bank whose
+client is generated from its backlog ("follow the money, ask the graph, rewind the past"), **demo 2, Ask Why**, the OS-2
+demo, the workspace studio with two applications of one account and a context graph that explains their decisions,
+and **demo 3, Need to Know**, also OS-2, a collaboration platform whose role-based access is a path in the graph
+("permissions are paths in the graph").
 
 ## The pipeline first (maintainer, 2026-12-16)
 
