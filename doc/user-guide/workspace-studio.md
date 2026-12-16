@@ -1,7 +1,7 @@
 # Workspace Studio
 
 How to run the workspace studio and how to use it: register, get a workspace, connect a repository, and watch every
-change appear in the specification studio and in the deployed application. The studio is planned (milestone OS-5,
+change appear in the specification studio and in the deployed application. The studio is planned (milestone OS-2 for workspaces, repositories, and redeploys; OS-5 for the specification studio and its agent;
 [blueprint](../design/saas_blueprint.md)); this guide is the target the backlog builds towards, and each section names
 the issue that makes it true.
 

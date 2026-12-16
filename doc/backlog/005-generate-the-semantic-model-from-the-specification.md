@@ -1,6 +1,6 @@
 # Generate the Semantic Model from the Specification
 
-**Milestone:** OS-2
+**Milestone:** OS-1
 
 ## Goal
 

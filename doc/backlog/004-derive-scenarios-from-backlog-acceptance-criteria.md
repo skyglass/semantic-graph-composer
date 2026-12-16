@@ -1,6 +1,6 @@
 # Derive Scenarios from Backlog Acceptance Criteria
 
-**Milestone:** OS-2
+**Milestone:** OS-1
 
 ## Goal
 

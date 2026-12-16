@@ -1,10 +1,10 @@
 # Provision a Workspace for Every Registered Account
 
-**Milestone:** OS-5
+**Milestone:** OS-2
 
 ## Goal
 
-Start the workspace studio (milestone OS-5, maintainer, 2026-12-16): an admin UI and a studio backend deployed with SQL Gateway Composer, where a person registers with Keycloak and receives a workspace of their own: a schema behind the gateway, a Kubernetes namespace, and an address only their account can open.
+Start the workspace studio (milestone OS-2 since 2026-12-16, for the OS-2 demo; maintainer, 2026-12-16): an admin UI and a studio backend deployed with SQL Gateway Composer, where a person registers with Keycloak and receives a workspace of their own: a schema behind the gateway, a Kubernetes namespace, and an address only their account can open.
 
 ## Design (proposed, to be confirmed with the maintainer)
 
