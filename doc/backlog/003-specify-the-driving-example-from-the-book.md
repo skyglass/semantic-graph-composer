@@ -8,6 +8,8 @@ Choose, with the maintainer, the driving example of the product from the first c
 
 ## Design (proposed, to be confirmed with the maintainer)
 
+* **Chosen (maintainer, 2026-12-16): Money Trail**, a small bank like the reference project's Rewind Bank, so the two demos compare step by step: accounts (with `BusinessAccount` as a narrower concept), customers with synonyms ("client"), symmetric co-ownership, transfers whose chain is transitive ("where did the money go"), a rule that flags transfer rings, and provenance of every transfer. It draws on the book's chapters 3, 7, 8, 10, and 13; its story is in `demonstrate-a-client-application-generated-from-its-backlog`.
+
 * A demo context `doc/demo/<example>/` with its domain model (concepts, relationships, rules, events), its ontology goals, and the questions it must answer in SQL and in the graph.
 * A module `semantic-graph-demo` with the annotated model of the example; every scenario `@pending` until its issue implements it.
 * Every later backlog issue gets a `## Demo Slice` section.
@@ -19,7 +21,7 @@ Choose, with the maintainer, the driving example of the product from the first c
 
 ## Acceptance Criteria
 
-* The maintainer confirmed the example and its source chapter.
+* The maintainer confirmed the example (Money Trail, 2026-12-16) and the chapters it draws on.
 * The demo's scenarios parse as Gherkin and are linked in the trace.
 * The demo's annotated model compiles into a semantic model and an ontology.
 

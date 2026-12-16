@@ -44,8 +44,9 @@ The book the maintainer sends chapter by chapter refines these milestones and th
 ## How the work is driven
 
 Every issue makes one slice of the driving example work (its `## Demo Slice` section), the way Rewind Bank drives
-the reference project. The example is chosen in `specify-the-driving-example-from-the-book`; the book's candidates are
-the People Ontology (chapters 1–7) and the StreamForge data catalog (chapters 8–13).
+the reference project. The driving examples (maintainer, 2026-12-16): **Money Trail**, the OS-1 demo, a small bank whose
+client is generated from its backlog ("follow the money, ask the graph, rewind the past"), and **Ask Why**, the OS-2
+demo, the workspace studio with two applications of one account and a context graph that explains their decisions.
 
 ## The pipeline first (maintainer, 2026-12-16)
 

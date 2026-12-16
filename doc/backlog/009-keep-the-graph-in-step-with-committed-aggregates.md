@@ -25,6 +25,7 @@ Saving a demo aggregate updates its vertices and edges in the same transaction. 
 
 * The scenarios of `graph-projector` pass.
 * A change delivered twice changes the graph once.
+* Once the gateway takes graph writes into its write log (OI-13 b), they are written asynchronously with their parameters and replayed from the log, and its contract test is turned around; until then they are written synchronously.
 
 ## Tasks
 
