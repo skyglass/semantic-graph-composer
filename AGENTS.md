@@ -19,7 +19,8 @@ graph theory, based on ontology models, with the domain-driven composer's ideas:
   database with event-sourcing checkpoints and current state (`constr~sql-gateway-composer-as-the-database~1`,
   ADR-9, ADR-16, ADR-19).
 * **An ORM, not a server.** It is distributed like Hibernate: jars that generate their own SQL per database
-  (ADR-33), with Spring Boot support and optional Hibernate and Spring Data adapters, on `sgc-jdbc` (`constr~java-library-for-client-applications~1`, `constr~orm-neutral-core~1`).
+  (ADR-33), with Spring Boot support and optional Hibernate and Spring Data adapters, on `sgc-jdbc`
+  (`constr~java-library-for-client-applications~1`, `constr~orm-neutral-core~1`).
 * **Spec-driven.** Backlog acceptance criteria become Gherkin scenarios; the domain model is derived from them;
   Cucumber proves them; OpenFastTrace traces everything (`constr~spec-driven-development~1`).
 
