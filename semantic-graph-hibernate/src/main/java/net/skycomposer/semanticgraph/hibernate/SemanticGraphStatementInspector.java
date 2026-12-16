@@ -69,6 +69,11 @@ public final class SemanticGraphStatementInspector implements StatementInspector
         return tables;
     }
 
+    /** @return the tables whose writes this inspector marks as asynchronous */
+    public Set<String> asynchronousTableNames() {
+        return this.asynchronousTables;
+    }
+
     @Override
     // [impl -> dsn~asynchronous-writes-by-the-gateways-leading-marker~1]
     public String inspect(final String sql) {

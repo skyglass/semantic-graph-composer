@@ -51,6 +51,28 @@ A module that implements a use case runs its scenarios from `doc/` with a suite 
 context in its `bdd` test package (ADR-13). Cucumber expressions read `{string}` in double or single quotes; use
 single quotes for a step value that holds double quotes, such as a SQL statement.
 
+## Integration tests through a real gateway
+
+The integration tests (`*IT`, Failsafe) run the generated statements through a real SQL Gateway Composer in front of
+PostgreSQL 18 with Apache AGE (ADR-16). They run only in the profile `sql-gateway-composer`, so the default build
+needs no unpublished artifact:
+
+```bash
+# once, and whenever the reference project changes: build the gateway, its driver, and its test support
+git clone ../domain-driven-composer /tmp/sgc-build && cd /tmp/sgc-build \
+  && ./mvnw -B install -DskipTests -pl sgc-gateway,sgc-jdbc,sgc-test-support -am
+# then, here
+source scripts/testcontainers-env.sh       # finds Docker, or the user's podman socket
+./mvnw verify -Psql-gateway-composer -pl semantic-graph-spring -am
+```
+
+The reference project keeps its version while it changes, so build it from a fresh clone, never from the checkout you
+work in, and say in the pull request which commit you built (GH-1 used `303e989`). `GatewayEnvironment` starts the
+database and the gateway's own jar in a JVM of its own once per test JVM, with every password generated for the run
+and handed over as an owner-only file, and the test certificate authorities of the reference project's test support;
+the gateway's log is `semantic-graph-spring/target/gateway-it/gateway.log`. Asynchronous writes go through the
+gateway's PostgreSQL port with PostgreSQL's driver (OI-12); schemas and queries through `sgc-jdbc`.
+
 ## Error codes
 
 Every refusal is built with `ErrorMessage.of(code, message, mitigation)` (ADR-15). Highest number in use:
@@ -60,7 +82,7 @@ Every refusal is built with `ErrorMessage.of(code, message, mitigation)` (ADR-15
 | `E-SGR-MOD` | `semantic-graph-model` | 10 |
 | `E-SGR-PROC` | `semantic-graph-processor` | 10 |
 | `E-SGR-TRN` | `semantic-graph-translator` | 5 |
-| `E-SGR-HIB` | `semantic-graph-hibernate` | 0 |
+| `E-SGR-HIB` | `semantic-graph-hibernate` | 2 |
 | `E-SGR-SPR` | `semantic-graph-spring` | 0 |
 
 ## The reference project
