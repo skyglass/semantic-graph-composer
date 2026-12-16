@@ -1,0 +1,10 @@
+# Add a Beneficial Owner
+
+## Story
+
+The bank records the beneficial owner of an account instead of a written owner name.
+
+## Acceptance Criteria
+
+* Version 2 adds the beneficial owner and deprecates the owner name; it rolls out while transfers keep flowing.
+* Removing the owner name while version 1 still uses it fails the build, naming the code to fix.

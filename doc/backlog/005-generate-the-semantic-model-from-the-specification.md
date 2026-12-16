@@ -25,6 +25,9 @@ The demo's annotated classes compile into its semantic model and ontology. The e
 
 * The scenarios of `semantic-model-generator` pass.
 * The demo's model is generated from its `model.md`.
+* Generated from Money Trail's backlog and `model.md`, the annotated model equals the hand-written one of
+  `semantic-graph-demo`, its reviewed expected output (`specify-the-driving-example-from-the-book`, G2, maintainer,
+  2026-12-16).
 
 ## Tasks
 

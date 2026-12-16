@@ -122,7 +122,10 @@ class OrdersIT {
 
 1. Add `net.skycomposer.semanticgraph:semantic-graph-test-gateway` with scope `test`, and the gateway's
    `net.skycomposer.sgc:sgc-gateway` jar of the pinned version, which `scripts/build-pinned-gateway.sh` installs in
-   the local Maven repository until the gateway is published.
+   the local Maven repository until the gateway is published. Until the library is published, the test kit's own
+   dependencies are declared in its profile and do not reach the client: add `sgc-jdbc`, `sgc-test-support`,
+   `testcontainers-postgresql`, `postgresql`, and `awaitility` with scope `test` as well, as
+   `semantic-graph-demo/pom.xml` does.
 2. Name the jar in the system property or JUnit configuration parameter `sgc.gateway.jar`, for example in failsafe's
    `systemPropertyVariables`, copied by the dependency plugin as `semantic-graph-gateway-it/pom.xml` does. Without it,
    every test class is refused with `E-SGR-TEST-1`.
@@ -130,6 +133,26 @@ class OrdersIT {
    after the last test class; each test class gets its own schema and role, with a password generated for the run.
 
 Only one build at a time may use a reused database container: each run purges what the previous one left.
+
+A Cucumber run takes the same kit through its lease: `GatewayEnvironment.acquire(...)` in an `@BeforeAll` hook,
+`isolated(prefix)` for each scenario's schema, and `GatewayEnvironment.release()` in an `@AfterAll` hook
+(`semantic-graph-demo/src/it/java/net/skycomposer/moneytrail/gateway/FollowTheMoneySteps.java`).
+
+## The driving example: Money Trail
+
+`semantic-graph-demo` is a client application of the library, built on its own after the library is installed, with
+its own backlog, specification, model, and trace in `semantic-graph-demo/doc/` (`semantic-graph-demo/doc/README.md`):
+
+```bash
+./mvnw install && ./mvnw -f semantic-graph-demo/pom.xml verify
+# through a real gateway, after scripts/build-pinned-gateway.sh:
+source scripts/testcontainers-env.sh
+./mvnw install -Psql-gateway-composer && ./mvnw -f semantic-graph-demo/pom.xml verify -Psql-gateway-composer
+```
+
+Its scenarios are `@pending` until the library issue named in each scenario's comment makes them work. CI builds it in
+both workflows. Its hand-written annotated model is the expected output of
+`generate-the-semantic-model-from-the-specification`.
 
 ## Error codes
 
