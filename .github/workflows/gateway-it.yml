@@ -45,6 +45,8 @@ jobs:
         with:
           path: ~/.m2/repository
           key: m2-gateway-${{ hashFiles('sql-gateway-composer.commit', '**/pom.xml') }}
+      - name: Download Maven by this project's wrapper
+        run: ./mvnw -B -ntp --version
       - name: Build the pinned gateway
         if: steps.maven-repository.outputs.cache-hit != 'true'
         run: scripts/build-pinned-gateway.sh

@@ -22,6 +22,7 @@ if [[ "$built" != "$expected" ]]; then
     echo "The pinned commit builds version $built, but parent/pom.xml expects sql-gateway-composer.version $expected." >&2
     exit 1
 fi
-(cd "$work" && ./mvnw -B -ntp -q install -DskipTests -DskipITs -DskipUnitTests=true -Dmaven.test.skip.exec=true \
-    -pl sgc-gateway,sgc-jdbc,sgc-test-support -am)
+# This project's Maven wrapper builds it, so both builds use one Maven, already downloaded by this project.
+"$root/mvnw" -f "$work/pom.xml" -B -ntp -q install -DskipTests -DskipITs -DskipUnitTests=true \
+    -Dmaven.test.skip.exec=true -pl sgc-gateway,sgc-jdbc,sgc-test-support -am
 echo "Installed SQL Gateway Composer $built at $commit."
