@@ -14,8 +14,9 @@ import net.skycomposer.semanticgraph.model.SemanticModel;
  * The three-aggregate model of the integration tests, in neutral terms until the driving example is chosen: a customer,
  * a product with asynchronous writes, and a shipment that refers to one customer and many products.
  */
-final class ShopModel {
-    static final SemanticModel MODEL = new SemanticModel("urn:semantic-graph:com.example.shop#", "shop", List.of(
+public final class ShopModel {
+    /** The model. */
+    public static final SemanticModel MODEL = new SemanticModel("urn:semantic-graph:com.example.shop#", "shop", List.of(
             aggregate("Customer", "customerId", List.of(text("fullName")), List.of(), false),
             aggregate("Product", "productId", List.of(text("title")), List.of(), true),
             aggregate("Shipment", "shipmentId", List.of(text("destination")), List.of(

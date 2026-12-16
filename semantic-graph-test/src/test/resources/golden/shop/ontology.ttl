@@ -1,0 +1,109 @@
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix sg: <urn:semantic-graph-composer:vocabulary#> .
+@prefix shop: <urn:semantic-graph:com.example.shop#> .
+
+<urn:semantic-graph:com.example.shop> a owl:Ontology .
+
+shop:Customer a owl:Class ;
+    rdfs:label "Customer" ;
+    sg:kind sg:Aggregate .
+
+shop:Customer.customerId a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "customerId" ;
+    rdfs:domain shop:Customer ;
+    rdfs:range xsd:string ;
+    sg:identity true .
+
+shop:Customer.fullName a owl:DatatypeProperty ;
+    rdfs:label "fullName" ;
+    rdfs:domain shop:Customer ;
+    rdfs:range xsd:string ;
+    sg:required true .
+
+shop:Customer.placed a owl:ObjectProperty ;
+    rdfs:label "placed" ;
+    rdfs:domain shop:Customer ;
+    rdfs:range shop:Order ;
+    sg:cardinality sg:MANY .
+
+shop:Order a owl:Class ;
+    rdfs:label "Order" ;
+    sg:kind sg:Aggregate .
+
+shop:Order.orderId a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "orderId" ;
+    rdfs:domain shop:Order ;
+    rdfs:range xsd:string ;
+    sg:identity true .
+
+shop:Order.total a owl:DatatypeProperty ;
+    rdfs:label "total" ;
+    rdfs:domain shop:Order ;
+    rdfs:range xsd:decimal .
+
+shop:Order.placedAt a owl:DatatypeProperty ;
+    rdfs:label "placedAt" ;
+    rdfs:domain shop:Order ;
+    rdfs:range xsd:dateTime ;
+    sg:required true .
+
+shop:Order.contains a owl:ObjectProperty ;
+    rdfs:label "contains" ;
+    rdfs:domain shop:Order ;
+    rdfs:range shop:Product ;
+    sg:cardinality sg:MANY .
+
+shop:Order.shipTo a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:label "shipTo" ;
+    rdfs:domain shop:Order ;
+    rdfs:range shop:Address ;
+    sg:cardinality sg:ONE .
+
+shop:Product a owl:Class ;
+    rdfs:label "Product" ;
+    sg:kind sg:Aggregate .
+
+shop:Product.productId a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "productId" ;
+    rdfs:domain shop:Product ;
+    rdfs:range xsd:string ;
+    sg:identity true .
+
+shop:Product.title a owl:DatatypeProperty ;
+    rdfs:label "title" ;
+    rdfs:domain shop:Product ;
+    rdfs:range xsd:string .
+
+shop:Address a owl:Class ;
+    rdfs:label "Address" ;
+    sg:kind sg:ValueObject .
+
+shop:Address.city a owl:DatatypeProperty ;
+    rdfs:label "city" ;
+    rdfs:domain shop:Address ;
+    rdfs:range xsd:string .
+
+shop:Category a owl:Class ;
+    rdfs:label "Category" ;
+    sg:kind sg:Aggregate .
+
+shop:Category.categoryId a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "categoryId" ;
+    rdfs:domain shop:Category ;
+    rdfs:range xsd:string ;
+    sg:identity true .
+
+shop:Category.title a owl:DatatypeProperty ;
+    rdfs:label "title" ;
+    rdfs:domain shop:Category ;
+    rdfs:range xsd:string .
+
+shop:Category.partOf a owl:ObjectProperty, owl:FunctionalProperty, owl:TransitiveProperty ;
+    rdfs:label "partOf" ;
+    rdfs:domain shop:Category ;
+    rdfs:range shop:Category ;
+    sg:cardinality sg:OPTIONAL .

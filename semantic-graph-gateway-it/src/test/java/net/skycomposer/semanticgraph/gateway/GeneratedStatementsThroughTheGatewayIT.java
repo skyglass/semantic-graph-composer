@@ -25,15 +25,14 @@ import org.hibernate.cfg.Configuration;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.SqlParameterValue;
-
-import net.skycomposer.semanticgraph.gateway.GatewayEnvironment.TestSchema;
 
 import net.skycomposer.semanticgraph.hibernate.SemanticGraphHibernateProperties;
 import net.skycomposer.semanticgraph.model.SemanticGraphException;
 import net.skycomposer.semanticgraph.spring.SemanticGraphTemplate;
+import net.skycomposer.semanticgraph.test.gateway.GatewayEnvironment.TestSchema;
+import net.skycomposer.semanticgraph.test.gateway.SemanticGraphTest;
 import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
 import net.skycomposer.semanticgraph.translator.query.SemanticQuery;
 import net.skycomposer.semanticgraph.translator.sql.PostgresqlDialect;
@@ -47,7 +46,7 @@ import net.skycomposer.semanticgraph.translator.sql.PostgresqlDialect;
  * {@link RealGatewayContractIT}; the asynchronous writes through the gateway's PostgreSQL protocol, the only
  * one on which the gateway reads the `sgc:` markers (open issue OI-12).
  */
-@ExtendWith(GatewayEnvironment.Extension.class)
+@SemanticGraphTest(schema = "shop")
 class GeneratedStatementsThroughTheGatewayIT {
     private static final Duration APPLIED = Duration.ofSeconds(30);
 
@@ -60,8 +59,8 @@ class GeneratedStatementsThroughTheGatewayIT {
     private static SessionFactory hibernate;
 
     @BeforeAll
-    static void connectThroughTheGateway() {
-        shop = GatewayEnvironment.shared().isolated("shop");
+    static void connectThroughTheGateway(final TestSchema schema) {
+        shop = schema;
         dataSource = shop.dataSource();
         postgresql = shop.postgresqlDataSource();
         jdbc = new JdbcTemplate(dataSource);
