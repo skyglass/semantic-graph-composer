@@ -22,6 +22,13 @@ Turn every acceptance criterion of a backlog issue into Gherkin scenarios in the
 
 One acceptance criterion of the demo becomes a scenario that fails red before its glue exists. The example is chosen in `specify-the-driving-example-from-the-book`; until then this slice is written in neutral terms.
 
+## Also in this pull request (maintainer, 2026-12-16)
+
+* The test kit brings its own dependencies to a client: `semantic-graph-test-gateway`'s installed POM lists the
+  dependencies of the profile it was built with (`flatten-maven-plugin`, dependencies resolved, profiles removed),
+  so `semantic-graph-demo` no longer declares `sgc-jdbc`, `sgc-test-support`, Testcontainers, PostgreSQL's driver,
+  and Awaitility itself. Found in GH-7.
+
 ## Acceptance Criteria
 
 * The scenarios of `scenario-deriver` pass.

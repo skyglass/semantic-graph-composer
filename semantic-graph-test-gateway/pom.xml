@@ -34,6 +34,18 @@
     <build>
         <plugins>
             <plugin>
+                <!-- The installed POM lists the dependencies of the profile it was built with, so they reach every
+                     client of the test kit; the profile itself is left out. -->
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>flatten-maven-plugin</artifactId>
+                <configuration>
+                    <pomElements>
+                        <dependencies>resolve</dependencies>
+                        <profiles>remove</profiles>
+                    </pomElements>
+                </configuration>
+            </plugin>
+            <plugin>
                 <!-- No classes without the profile: no empty jar. -->
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>

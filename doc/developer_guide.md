@@ -122,10 +122,9 @@ class OrdersIT {
 
 1. Add `net.skycomposer.semanticgraph:semantic-graph-test-gateway` with scope `test`, and the gateway's
    `net.skycomposer.sgc:sgc-gateway` jar of the pinned version, which `scripts/build-pinned-gateway.sh` installs in
-   the local Maven repository until the gateway is published. Until the library is published, the test kit's own
-   dependencies are declared in its profile and do not reach the client: add `sgc-jdbc`, `sgc-test-support`,
-   `testcontainers-postgresql`, `postgresql`, and `awaitility` with scope `test` as well, as
-   `semantic-graph-demo/pom.xml` does.
+   the local Maven repository until the gateway is published. The test kit brings its own
+   dependencies (`sgc-jdbc`, `sgc-test-support`, Testcontainers, PostgreSQL's driver, Awaitility): its installed POM
+   lists those of the profile it was built with.
 2. Name the jar in the system property or JUnit configuration parameter `sgc.gateway.jar`, for example in failsafe's
    `systemPropertyVariables`, copied by the dependency plugin as `semantic-graph-gateway-it/pom.xml` does. Without it,
    every test class is refused with `E-SGR-TEST-1`.
