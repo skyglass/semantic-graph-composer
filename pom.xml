@@ -22,6 +22,8 @@
         <module>semantic-graph-translator</module>
         <module>semantic-graph-hibernate</module>
         <module>semantic-graph-spring</module>
+        <module>semantic-graph-test</module>
+        <module>semantic-graph-gateway-it</module>
     </modules>
     <build>
         <plugins>

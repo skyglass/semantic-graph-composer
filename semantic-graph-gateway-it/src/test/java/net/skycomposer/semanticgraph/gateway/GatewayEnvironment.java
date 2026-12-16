@@ -1,4 +1,4 @@
-package net.skycomposer.semanticgraph.spring.gateway;
+package net.skycomposer.semanticgraph.gateway;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
@@ -32,32 +33,32 @@ import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
+import org.testcontainers.utility.TestcontainersConfiguration;
 
 import net.skycomposer.sgc.jdbc.SgcDriver;
+import net.skycomposer.sgc.testsupport.BuildLock;
 import net.skycomposer.sgc.testsupport.TestCertificateAuthority;
 
 /**
- * A real SQL Gateway Composer in front of PostgreSQL with Apache AGE, started once per test JVM (ADR-16): PostgreSQL
+ * A real SQL Gateway Composer in front of PostgreSQL with Apache AGE, started once per test JVM (ADR-16, ADR-32): PostgreSQL
  * from Apache AGE's image of the PostgreSQL version the gateway supports, accepting TLS only with a certificate of the
  * reference project's test certificate authority; the gateway from its own Spring Boot jar, in a JVM of its own, with
- * one instance's directories for its instance group and object storage, so it takes asynchronous writes. A client
+ * one instance's directories for its instance group and object storage, so it takes asynchronous writes. The database
+ * container is reused between runs when Testcontainers reuse is enabled ({@code testcontainers.reuse.enable=true} in
+ * {@code ~/.testcontainers.properties}), and purged at the start of each run; every test class works in a schema and
+ * role of its own ({@link #isolated(String)}), so tests isolate by data, not by restarts. A client
  * reaches it with `sgc-jdbc` over the gateway's WebSocket protocol, or with PostgreSQL's driver over the gateway's
  * PostgreSQL protocol, the only one on which the gateway reads the `sgc:` markers. The DBA
- * creates the application's role and schema, the gateway's apply and catalog logins, and its configuration database. Every password
- * is generated for this run and passed to the gateway as a file only its owner reads.
+ * creates the gateway's apply and catalog logins and its configuration database, and each test's role and schema. Every
+ * password a test or the gateway logs in with is generated for this run and passed to the gateway as a file only its
+ * owner reads; only the container's own superuser keeps Testcontainers' default, which a reused container needs, as in
+ * the reference project.
  */
-final class GatewayEnvironment implements AutoCloseable {
-    /** The reference database the application logs in to. */
-    static final String DATABASE = "shop";
-    /** The application's schema. */
-    static final String SCHEMA = "shop";
-    /** The property graph of the semantic model. */
-    static final String GRAPH = "shop_graph";
-    /** The application's role. */
-    static final String APPLICATION = "shop_app";
+public final class GatewayEnvironment implements AutoCloseable {
+    /** The reference database the tests log in to. */
+    static final String DATABASE = "semantic_graph";
 
     private static final String IMAGE = "apache/age:release_PG18_1.8.0";
-    private static final String DBA = "dba";
     private static final String APPLY_LOGIN = "sgc_apply";
     private static final String CATALOG_LOGIN = "sgc_catalog";
     private static final String CONFIGURATION_LOGIN = "sgc_config";
@@ -79,16 +80,18 @@ final class GatewayEnvironment implements AutoCloseable {
     private final Process gateway;
     private final int webSocketPort;
     private final int protocolPort;
-    private final String applicationPassword;
+    private final String dbaUrl;
+    private final String applyLogin;
     private final Path authority;
 
     private GatewayEnvironment(final PostgreSQLContainer database, final Process gateway, final int webSocketPort,
-            final int protocolPort, final String applicationPassword, final Path authority) {
+            final int protocolPort, final String dbaUrl, final Path authority) {
         this.database = database;
         this.gateway = gateway;
         this.webSocketPort = webSocketPort;
         this.protocolPort = protocolPort;
-        this.applicationPassword = applicationPassword;
+        this.dbaUrl = dbaUrl;
+        this.applyLogin = APPLY_LOGIN;
         this.authority = authority;
     }
 
@@ -96,36 +99,105 @@ final class GatewayEnvironment implements AutoCloseable {
      * Starts the environment of this test run on first use, and keeps it in JUnit's root store, which closes it at the
      * end of the run, before the JVM's shutdown hooks stop the containers: the gateway first, then its database.
      */
-    static final class Extension implements BeforeAllCallback {
+    public static final class Extension implements BeforeAllCallback {
         @Override
         public void beforeAll(final ExtensionContext context) {
             context.getRoot().getStore(ExtensionContext.Namespace.GLOBAL).computeIfAbsent(GatewayEnvironment.class,
-                    key -> Holder.ENVIRONMENT, GatewayEnvironment.class);
+                    key -> shared(), GatewayEnvironment.class);
         }
     }
 
-    /** @return the environment of this test run, started on first use */
-    static GatewayEnvironment shared() {
-        return Holder.ENVIRONMENT;
+    /**
+     * @return the environment of this test run, started on first use, and started again after JUnit's tests closed it,
+     *         for the Cucumber scenarios that run after them
+     */
+    public static synchronized GatewayEnvironment shared() {
+        if (current == null || current.closed) {
+            current = start();
+        }
+        return current;
     }
 
-    /** @return the application's data source: `sgc-jdbc` to the gateway, with the application's own login */
-    DataSource dataSource() {
-        return new SimpleDriverDataSource(new SgcDriver(), jdbcUrl(), APPLICATION, this.applicationPassword);
-    }
+    private static GatewayEnvironment current;
+    private volatile boolean closed;
 
-    /** @return the application's `sgc-jdbc` URL, which verifies the gateway's certificate and host */
-    String jdbcUrl() {
-        return "jdbc:sgc://localhost:" + this.webSocketPort + "/" + DATABASE + "?sslrootcert=" + this.authority;
+    /**
+     * Creates a schema and a role of their own for a test class, by the DBA, as an application's DBA does: the role owns
+     * the schema, may create Apache AGE graphs, and lets the gateway's apply login write its tables.
+     *
+     * @param name the prefix of the schema's and the role's name, such as {@code shop}
+     * @return the schema and the role, with a password generated for this run
+     */
+    public TestSchema isolated(final String name) {
+        final String schema = name + "_" + secret().substring(0, 8);
+        final String password = secret();
+        try (Connection connection = DriverManager.getConnection(this.dbaUrl, this.database.getUsername(),
+                this.database.getPassword()); Statement statement = connection.createStatement()) {
+            for (final String sql : List.of(
+                    "CREATE ROLE " + schema + " LOGIN PASSWORD '" + password + "'",
+                    "CREATE SCHEMA " + schema + " AUTHORIZATION " + schema,
+                    // Apache AGE creates a graph's tables with operator classes of ag_catalog, found on the search path.
+                    "ALTER ROLE " + schema + " SET search_path = " + schema + ", ag_catalog, public",
+                    "GRANT CREATE ON DATABASE " + DATABASE + " TO " + schema,
+                    "GRANT USAGE ON SCHEMA ag_catalog TO " + schema,
+                    "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ag_catalog TO " + schema,
+                    "GRANT USAGE ON SCHEMA " + schema + " TO " + this.applyLogin,
+                    "ALTER DEFAULT PRIVILEGES FOR ROLE " + schema + " IN SCHEMA " + schema
+                            + " GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO " + this.applyLogin)) {
+                statement.execute(sql);
+            }
+        } catch (final SQLException exception) {
+            throw new IllegalStateException("The DBA cannot create the schema " + schema + ".", exception);
+        }
+        return new TestSchema(this, schema, password);
     }
 
     /**
-     * @return the application's data source through the gateway's PostgreSQL protocol, with PostgreSQL's own driver:
-     *         the protocol on which the gateway reads the `sgc:` markers and buffers asynchronous writes
+     * A schema and its owner role of one test class.
+     *
+     * @param environment the environment
+     * @param schema      the schema's name, also the role's
+     * @param password    the role's password, generated for this run
      */
-    DataSource postgresqlDataSource() {
-        return new SimpleDriverDataSource(new org.postgresql.Driver(), postgresqlUrl(), APPLICATION,
-                this.applicationPassword);
+    public record TestSchema(GatewayEnvironment environment, String schema, String password) {
+        /** @return the role's data source: `sgc-jdbc` to the gateway's WebSocket protocol */
+        public DataSource dataSource() {
+            return new SimpleDriverDataSource(new SgcDriver(), this.environment.jdbcUrl(), this.schema, this.password);
+        }
+
+        /**
+         * @return the role's data source through the gateway's PostgreSQL protocol, with PostgreSQL's own driver: the
+         *         protocol on which the gateway reads the `sgc:` markers and buffers asynchronous writes
+         */
+        public DataSource postgresqlDataSource() {
+            return new SimpleDriverDataSource(new org.postgresql.Driver(), this.environment.postgresqlUrl(),
+                    this.schema, this.password);
+        }
+
+        /** @return the name of the schema's property graph */
+        public String graph() {
+            return this.schema + "_graph";
+        }
+
+        /** @return the role's `sgc-jdbc` URL */
+        public String jdbcUrl() {
+            return this.environment.jdbcUrl();
+        }
+
+        /** @return the URL of the gateway's PostgreSQL protocol */
+        public String postgresqlUrl() {
+            return this.environment.postgresqlUrl();
+        }
+
+        @Override
+        public String toString() {
+            return "TestSchema[" + this.schema + "]";
+        }
+    }
+
+    /** @return the `sgc-jdbc` URL of the gateway, which verifies the gateway's certificate and host */
+    String jdbcUrl() {
+        return "jdbc:sgc://localhost:" + this.webSocketPort + "/" + DATABASE + "?sslrootcert=" + this.authority;
     }
 
     /** @return the URL of the gateway's PostgreSQL protocol, which verifies the gateway's certificate and host */
@@ -143,14 +215,12 @@ final class GatewayEnvironment implements AutoCloseable {
         try {
             Files.createDirectories(BUILD);
             final TestCertificateAuthority authority = TestCertificateAuthority.shared();
-            final String dbaPassword = secret();
-            final String applicationPassword = secret();
             final String applyPassword = secret();
             final String configurationPassword = secret();
             final String catalogPassword = secret();
             final PostgreSQLContainer database = new PostgreSQLContainer(
                     DockerImageName.parse(IMAGE).asCompatibleSubstituteFor("postgres"))
-                    .withDatabaseName(DATABASE).withUsername(DBA).withPassword(dbaPassword)
+                    .withDatabaseName(DATABASE)
                     .withCopyToContainer(Transferable.of(Files.readAllBytes(authority.serverCertificate()), 0644),
                             "/certs/server.pem")
                     .withCopyToContainer(Transferable.of(Files.readAllBytes(authority.serverKey()), 0600),
@@ -159,43 +229,74 @@ final class GatewayEnvironment implements AutoCloseable {
                     .withCreateContainerCmdModifier(command -> command.withEntrypoint("sh", "-c", ENTRYPOINT))
                     .withCommand("postgres", "-c", "fsync=off", "-c", "ssl=on", "-c",
                             "ssl_cert_file=/certs/server.pem", "-c", "ssl_key_file=/var/lib/postgresql/server.key",
-                            "-c", "hba_file=/certs/pg_hba.conf", "-c", "shared_preload_libraries=age");
-            database.start();
+                            "-c", "hba_file=/certs/pg_hba.conf", "-c", "shared_preload_libraries=age")
+                    .withLabel("net.skycomposer.semanticgraph.gateway-it", "true")
+                    // Asked only where reuse is enabled, so a run without it is not warned.
+                    .withReuse(TestcontainersConfiguration.getInstance().environmentSupportsReuse());
+            BuildLock.whileHolding(Path.of(System.getProperty("java.io.tmpdir"), "semantic-graph-gateway-it.lock"),
+                    database::start);
             final int port = database.getMappedPort(PostgreSQLContainer.POSTGRESQL_PORT);
-            setUp(verifiedUrl(port, DATABASE, authority), dbaPassword, applicationPassword, applyPassword,
-                    catalogPassword, configurationPassword);
+            final String dbaUrl = verifiedUrl(port, DATABASE, authority);
+            purge(dbaUrl, database.getUsername(), database.getPassword());
+            setUp(dbaUrl, database.getUsername(), database.getPassword(), applyPassword, catalogPassword,
+                    configurationPassword);
             final int webSocketPort = freePort();
             final int protocolPort = freePort();
             final Process gateway = startGateway(port, webSocketPort, protocolPort, authority, applyPassword,
                     catalogPassword, configurationPassword);
             final GatewayEnvironment environment = new GatewayEnvironment(database, gateway, webSocketPort,
-                    protocolPort, applicationPassword, TestCertificateAuthority.gateways().caCertificate());
+                    protocolPort, dbaUrl, TestCertificateAuthority.gateways().caCertificate());
             return environment;
         } catch (final IOException exception) {
             throw new UncheckedIOException(exception);
         }
     }
 
-    /** The DBA's setup, by the reference project's user guide ("Set up the database"), plus what Apache AGE needs. */
-    private static void setUp(final String url, final String dbaPassword, final String applicationPassword,
-            final String applyPassword, final String catalogPassword, final String configurationPassword) {
-        try (Connection connection = DriverManager.getConnection(url, DBA, dbaPassword);
+    /**
+     * Drops what an earlier run left in a reused container: every graph, every schema but PostgreSQL's, Apache AGE's,
+     * and {@code public}, the gateway's configuration database, and every role but the superuser and PostgreSQL's.
+     */
+    private static void purge(final String url, final String user, final String password) {
+        try (Connection connection = DriverManager.getConnection(url, user, password);
+                Statement statement = connection.createStatement()) {
+            statement.execute("CREATE EXTENSION IF NOT EXISTS age");
+            for (final String graph : names(statement, "SELECT name FROM ag_catalog.ag_graph")) {
+                statement.execute("SELECT ag_catalog.drop_graph('" + graph + "', true)");
+            }
+            for (final String schema : names(statement, "SELECT nspname FROM pg_namespace WHERE nspname NOT LIKE "
+                    + "'pg\\_%' AND nspname NOT IN ('public', 'information_schema', 'ag_catalog')")) {
+                statement.execute("DROP SCHEMA \"" + schema + "\" CASCADE");
+            }
+            statement.execute("DROP DATABASE IF EXISTS " + CONFIGURATION_DATABASE + " WITH (FORCE)");
+            for (final String role : names(statement, "SELECT rolname FROM pg_roles WHERE rolname NOT LIKE 'pg\\_%' "
+                    + "AND rolname <> current_user")) {
+                statement.execute("DROP OWNED BY \"" + role + "\" CASCADE");
+                statement.execute("DROP ROLE \"" + role + "\"");
+            }
+        } catch (final SQLException exception) {
+            throw new IllegalStateException("The reused test database cannot be purged.", exception);
+        }
+    }
+
+    private static List<String> names(final Statement statement, final String query) throws SQLException {
+        final List<String> names = new ArrayList<>();
+        try (ResultSet rows = statement.executeQuery(query)) {
+            while (rows.next()) {
+                names.add(rows.getString(1));
+            }
+        }
+        return names;
+    }
+
+    /** The DBA's setup of the gateway, by the reference project's user guide ("Set up the database"). */
+    private static void setUp(final String url, final String user, final String password, final String applyPassword,
+            final String catalogPassword, final String configurationPassword) {
+        try (Connection connection = DriverManager.getConnection(url, user, password);
                 Statement statement = connection.createStatement()) {
             for (final String sql : List.of(
-                    "CREATE EXTENSION IF NOT EXISTS age",
-                    "CREATE ROLE " + APPLICATION + " LOGIN PASSWORD '" + applicationPassword + "'",
-                    "CREATE SCHEMA " + SCHEMA + " AUTHORIZATION " + APPLICATION,
-                    // Apache AGE creates a graph's tables with operator classes of ag_catalog, found on the search path.
-                    "ALTER ROLE " + APPLICATION + " SET search_path = " + SCHEMA + ", ag_catalog, public",
-                    "GRANT CREATE ON DATABASE " + DATABASE + " TO " + APPLICATION,
-                    "GRANT USAGE ON SCHEMA ag_catalog TO " + APPLICATION,
-                    "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ag_catalog TO " + APPLICATION,
                     "CREATE ROLE " + APPLY_LOGIN + " LOGIN PASSWORD '" + applyPassword + "'",
                     "GRANT CONNECT ON DATABASE " + DATABASE + " TO " + APPLY_LOGIN,
                     "CREATE SCHEMA " + APPLY_LOGIN + " AUTHORIZATION " + APPLY_LOGIN,
-                    "GRANT USAGE ON SCHEMA " + SCHEMA + " TO " + APPLY_LOGIN,
-                    "ALTER DEFAULT PRIVILEGES FOR ROLE " + APPLICATION + " IN SCHEMA " + SCHEMA
-                            + " GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO " + APPLY_LOGIN,
                     "CREATE ROLE " + CATALOG_LOGIN + " LOGIN PASSWORD '" + catalogPassword + "'",
                     "GRANT CONNECT ON DATABASE " + DATABASE + " TO " + CATALOG_LOGIN,
                     "CREATE ROLE " + CONFIGURATION_LOGIN + " LOGIN PASSWORD '" + configurationPassword + "'",
@@ -266,6 +367,7 @@ final class GatewayEnvironment implements AutoCloseable {
 
     @Override
     public void close() {
+        this.closed = true;
         this.gateway.destroy();
         try {
             if (!this.gateway.waitFor(30, TimeUnit.SECONDS)) {
@@ -275,14 +377,16 @@ final class GatewayEnvironment implements AutoCloseable {
             Thread.currentThread().interrupt();
             this.gateway.destroyForcibly();
         }
-        this.database.stop();
+        // The database container is never stopped here: a reused one serves the next run, and Testcontainers removes
+        // any other at the end of the JVM.
     }
 
     private static Path gatewayJar() {
         final String jar = System.getProperty("sgc.gateway.jar");
         if (jar == null || !Files.isRegularFile(Path.of(jar))) {
-            throw new IllegalStateException("The gateway's jar is missing: run the integration tests with "
-                    + "./mvnw verify -Psql-gateway-composer, which copies it from the local Maven repository.");
+            throw new IllegalStateException("The gateway's jar is missing: build the pinned gateway with "
+                    + "scripts/build-pinned-gateway.sh, then run ./mvnw verify -Psql-gateway-composer, which copies it "
+                    + "from the local Maven repository.");
         }
         return Path.of(jar);
     }
@@ -314,9 +418,5 @@ final class GatewayEnvironment implements AutoCloseable {
         try (ServerSocket socket = new ServerSocket(0)) {
             return socket.getLocalPort();
         }
-    }
-
-    private static final class Holder {
-        private static final GatewayEnvironment ENVIRONMENT = start();
     }
 }

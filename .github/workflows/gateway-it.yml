@@ -1,0 +1,63 @@
+# Runs the integration tests through a real SQL Gateway Composer, built from the commit of sql-gateway-composer.commit
+# (ADR-32): once a day, on demand, and at once when the pin, its build script, or the integration tests change. The
+# build of the pinned gateway is cached by that commit. It needs no secret: the tests generate their own passwords.
+name: Gateway integration tests
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - sql-gateway-composer.commit
+      - scripts/build-pinned-gateway.sh
+      - semantic-graph-gateway-it/**
+      - .github/workflows/gateway-it.yml
+  pull_request:
+    paths:
+      - sql-gateway-composer.commit
+      - scripts/build-pinned-gateway.sh
+      - semantic-graph-gateway-it/**
+      - .github/workflows/gateway-it.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gateway-it-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integration-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: Restore the Maven repository with the pinned gateway
+        id: maven-repository
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.m2/repository
+          key: m2-gateway-${{ hashFiles('sql-gateway-composer.commit', '**/pom.xml') }}
+      - name: Build the pinned gateway
+        if: steps.maven-repository.outputs.cache-hit != 'true'
+        run: scripts/build-pinned-gateway.sh
+      - name: Run the integration tests through the gateway
+        run: |
+          source scripts/testcontainers-env.sh
+          ./mvnw -B -ntp verify -Psql-gateway-composer
+      - name: Keep the gateway's log and the test reports of a failed run
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: gateway-it-reports
+          path: |
+            semantic-graph-gateway-it/target/gateway-it/gateway.log
+            semantic-graph-gateway-it/target/failsafe-reports/
+          retention-days: 7

@@ -1,4 +1,4 @@
-package net.skycomposer.semanticgraph.spring.gateway;
+package net.skycomposer.semanticgraph.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -8,7 +8,6 @@ import java.sql.Connection;
 import java.sql.Types;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.sql.SQLWarning;
 import java.sql.Statement;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -30,6 +29,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.SqlParameterValue;
 
+import net.skycomposer.semanticgraph.gateway.GatewayEnvironment.TestSchema;
+
 import net.skycomposer.semanticgraph.hibernate.SemanticGraphHibernateProperties;
 import net.skycomposer.semanticgraph.model.SemanticGraphException;
 import net.skycomposer.semanticgraph.spring.SemanticGraphTemplate;
@@ -42,13 +43,15 @@ import net.skycomposer.semanticgraph.translator.sql.PostgresqlDialect;
  * ({@code prove-the-generated-statements-through-a-real-gateway}): the relational schema and the property graph apply
  * twice, a semantic query answers the same rows from SQL and from the graph, and Hibernate writes an aggregate with
  * asynchronous writes as the gateway's asynchronous write, refused in a transaction with a synchronous write. The
- * schemas and queries go through `sgc-jdbc`; the asynchronous writes through the gateway's PostgreSQL protocol, the only
+ * schemas and queries go through `sgc-jdbc`; the gateway's answers to the markers are proven by
+ * {@link RealGatewayContractIT}; the asynchronous writes through the gateway's PostgreSQL protocol, the only
  * one on which the gateway reads the `sgc:` markers (open issue OI-12).
  */
 @ExtendWith(GatewayEnvironment.Extension.class)
 class GeneratedStatementsThroughTheGatewayIT {
     private static final Duration APPLIED = Duration.ofSeconds(30);
 
+    private static TestSchema shop;
     private static DataSource dataSource;
     private static DataSource postgresql;
     private static JdbcTemplate jdbc;
@@ -58,17 +61,20 @@ class GeneratedStatementsThroughTheGatewayIT {
 
     @BeforeAll
     static void connectThroughTheGateway() {
-        final GatewayEnvironment gateway = GatewayEnvironment.shared();
-        dataSource = gateway.dataSource();
-        postgresql = gateway.postgresqlDataSource();
+        shop = GatewayEnvironment.shared().isolated("shop");
+        dataSource = shop.dataSource();
+        postgresql = shop.postgresqlDataSource();
         jdbc = new JdbcTemplate(dataSource);
         template = new SemanticGraphTemplate(jdbc, new SemanticGraphTranslator(ShopModel.MODEL,
-                new PostgresqlDialect(), Optional.of(GatewayEnvironment.SCHEMA), GatewayEnvironment.GRAPH));
+                new PostgresqlDialect(), Optional.of(shop.schema()), shop.graph()));
         graphTemplate = new SemanticGraphTemplate(new JdbcTemplate(postgresql), new SemanticGraphTranslator(
-                ShopModel.MODEL, new PostgresqlDialect(), Optional.of(GatewayEnvironment.SCHEMA), GatewayEnvironment.GRAPH));
+                ShopModel.MODEL, new PostgresqlDialect(), Optional.of(shop.schema()), shop.graph()));
         template.createRelationalSchema();
         final Map<String, Object> settings = new HashMap<>();
-        SemanticGraphHibernateProperties.apply(settings, gateway.postgresqlUrl(), ShopModel.MODEL);
+        SemanticGraphHibernateProperties.apply(settings, shop.postgresqlUrl(), ShopModel.MODEL);
+        settings.put(AvailableSettings.DEFAULT_SCHEMA, shop.schema());
+        // W-SGC-96 answers every asynchronous write; RealGatewayContractIT asserts it instead of printing it.
+        settings.put(AvailableSettings.LOG_JDBC_WARNINGS, false);
         final Configuration configuration = new Configuration().addAnnotatedClass(Product.class)
                 .addAnnotatedClass(Customer.class);
         settings.forEach(configuration.getProperties()::put);
@@ -89,7 +95,7 @@ class GeneratedStatementsThroughTheGatewayIT {
         template.createRelationalSchema();
         template.createRelationalSchema();
         assertThat(jdbc.queryForList("SELECT table_name FROM information_schema.tables WHERE table_schema = ?",
-                String.class, GatewayEnvironment.SCHEMA))
+                String.class, shop.schema()))
                 .contains("customer", "product", "shipment", "shipment_products");
     }
 
@@ -102,13 +108,13 @@ class GeneratedStatementsThroughTheGatewayIT {
         final String name = "Ada O'Hara \"$$) " + run;
         final JdbcTemplate overPostgresql = new JdbcTemplate(postgresql);
         for (final String customer : List.of("c-1-" + run, "c-2-" + run)) {
-            jdbc.update("INSERT INTO shop.customer (customer_id, full_name) VALUES (?, ?)", customer, name);
-            overPostgresql.queryForList("SELECT * FROM ag_catalog.cypher('" + GatewayEnvironment.GRAPH + "', $$ CREATE"
+            jdbc.update("INSERT INTO " + shop.schema() + ".customer (customer_id, full_name) VALUES (?, ?)", customer, name);
+            overPostgresql.queryForList("SELECT * FROM ag_catalog.cypher('" + shop.graph() + "', $$ CREATE"
                     + " (:Customer {customerId: $customerId, fullName: $fullName}) $$, ?) AS (v ag_catalog.agtype)",
                     new SqlParameterValue(Types.OTHER, "{\"customerId\": \"" + customer + "\", \"fullName\": \""
                             + name.replace("\"", "\\\"") + "\"}"));
         }
-        jdbc.update("INSERT INTO shop.customer (customer_id, full_name) VALUES (?, ?)", "c-3-" + run, "Grace " + run);
+        jdbc.update("INSERT INTO " + shop.schema() + ".customer (customer_id, full_name) VALUES (?, ?)", "c-3-" + run, "Grace " + run);
 
         final SemanticQuery query = SemanticQuery.from("Customer").where("fullName", name);
         final List<List<String>> fromSql = values(template.query(query));
@@ -135,7 +141,7 @@ class GeneratedStatementsThroughTheGatewayIT {
         try (Connection connection = postgresql.getConnection()) {
             connection.setAutoCommit(false);
             try (PreparedStatement statement = connection.prepareStatement("/* sgc: async */ SELECT * FROM"
-                    + " ag_catalog.cypher('" + GatewayEnvironment.GRAPH + "', $$ CREATE (:Customer {customerId: $p0})"
+                    + " ag_catalog.cypher('" + shop.graph() + "', $$ CREATE (:Customer {customerId: $p0})"
                     + " $$, ?) AS (v ag_catalog.agtype)")) {
                 statement.setObject(1, "{\"p0\": \"c-async\"}", Types.OTHER);
                 assertThatThrownBy(statement::execute).hasMessageStartingWith("ERROR: E-SGC-93");
@@ -166,40 +172,12 @@ class GeneratedStatementsThroughTheGatewayIT {
         hibernate.inTransaction(session -> session.persist(new Product(later)));
         await("the gateway's apply of " + later).atMost(APPLIED).until(() -> products(later) == 1);
         assertThat(products(refused)).as("the rolled back asynchronous write").isZero();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM shop.customer WHERE customer_id = ?", Integer.class,
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM " + shop.schema() + ".customer WHERE customer_id = ?", Integer.class,
                 customer)).isZero();
     }
 
-    // [itest -> dsn~asynchronous-writes-by-the-gateways-leading-marker~1]
-    @Test
-    void theGatewayAnswersAnAsynchronousWriteAndRefusesASynchronousOneInTheSameTransaction() throws SQLException {
-        try (Connection connection = postgresql.getConnection(); Statement statement = connection.createStatement()) {
-            connection.setAutoCommit(false);
-            assertThat(statement.executeUpdate("/* sgc: async */ INSERT INTO shop.product (product_id, title) VALUES ('p-"
-                    + UUID.randomUUID() + "', 'held')")).as("an asynchronous write has no row count").isZero();
-            assertThatThrownBy(() -> statement.executeUpdate("/* sgc: sync */ INSERT INTO shop.customer (customer_id,"
-                    + " full_name) VALUES ('c-" + UUID.randomUUID() + "', 'refused')"))
-                    .isInstanceOf(SQLException.class).hasMessageContaining("E-SGC-94");
-            connection.rollback();
-        }
-    }
-
-    // [itest -> dsn~asynchronous-writes-by-the-gateways-leading-marker~1]
-    @Test
-    void reportsTheTransactionOfAnAsynchronousWriteAsAWarning() throws SQLException {
-        try (Connection connection = postgresql.getConnection(); Statement statement = connection.createStatement()) {
-            statement.executeUpdate("/* sgc: async */ INSERT INTO shop.product (product_id, title) VALUES ('p-"
-                    + UUID.randomUUID() + "', 'warned')");
-            final List<String> warnings = new ArrayList<>();
-            for (SQLWarning warning = statement.getWarnings(); warning != null; warning = warning.getNextWarning()) {
-                warnings.add(warning.getMessage());
-            }
-            assertThat(warnings).anyMatch(warning -> warning.contains("W-SGC-96"));
-        }
-    }
-
     private static int products(final String product) {
-        return jdbc.queryForObject("SELECT count(*) FROM shop.product WHERE product_id = ?", Integer.class, product);
+        return jdbc.queryForObject("SELECT count(*) FROM " + shop.schema() + ".product WHERE product_id = ?", Integer.class, product);
     }
 
     /** @return each row's values in column order, Apache AGE's agtype strings without their quotes */

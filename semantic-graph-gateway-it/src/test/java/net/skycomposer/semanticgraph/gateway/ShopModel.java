@@ -1,4 +1,4 @@
-package net.skycomposer.semanticgraph.spring.gateway;
+package net.skycomposer.semanticgraph.gateway;
 
 import java.util.List;
 

@@ -10,8 +10,8 @@ Renamed on 2026-12-16 (maintainer): SG-1 became OS-1 (the first MVP) and OS-2, S
   applies them through the gateway; writes go through the gateway synchronously or asynchronously with idempotency
   keys; a new model version rolls out without a pause. **The OS-1 demo** is the reference project's demo with a
   client application generated from the acceptance criteria of its own backlog
-  (`demonstrate-a-client-application-generated-from-its-backlog`). Issues: done GH-1;
-  `test-the-library-at-every-level-against-the-gateway`, `give-client-applications-the-test-kit-of-the-library`,
+  (`demonstrate-a-client-application-generated-from-its-backlog`). Issues: done GH-1, GH-3;
+  `give-client-applications-the-test-kit-of-the-library`,
   `specify-the-driving-example-from-the-book`,
   `derive-scenarios-from-backlog-acceptance-criteria`, `generate-the-semantic-model-from-the-specification`,
   `apply-the-relational-schema-through-the-gateway`, `generate-the-migration-from-the-change-of-the-semantic-model`,
@@ -34,7 +34,8 @@ Renamed on 2026-12-16 (maintainer): SG-1 became OS-1 (the first MVP) and OS-2, S
   database replicated from the gateway's transaction log, event-sourcing checkpoints, replay, and as-of queries.
 * **OS-4, the ontology reasons, evolves, and travels.** Shapes that validate instance data, a second ORM, publication of the library, and process triggers with connector plugins (`declare-process-triggers-and-connector-plugins`).
 * **OS-5, the specification studio and its agent.** The workspace studio of OS-2 grows a viewer and editor of the
-  canonical specification (processes read-only, ADR-34), the history of every process run
+  canonical specification (processes read-only, ADR-34) with a live preview of a local folder
+  (`preview-a-local-specification-folder-live-in-the-studio`), the history of every process run
   (`show-every-process-run-from-the-transaction-log`), and an AI agent that turns requests into pull requests
   ([blueprint](doc/design/saas_blueprint.md)).
 
@@ -59,7 +60,7 @@ asynchronously and idempotently, so it scales. The property graph and the semant
 
 ## Delivery sequence
 
-**Next issues:** OS-1: `test-the-library-at-every-level-against-the-gateway`, `give-client-applications-the-test-kit-of-the-library`, `specify-the-driving-example-from-the-book`, `derive-scenarios-from-backlog-acceptance-criteria`, `generate-the-semantic-model-from-the-specification`, `apply-the-relational-schema-through-the-gateway`, `generate-the-migration-from-the-change-of-the-semantic-model`, `write-aggregates-asynchronously-with-idempotency-keys`, `switch-a-client-application-to-a-new-model-version-through-the-gateway`, `demonstrate-a-client-application-generated-from-its-backlog`; OS-2: `deploy-the-demo-and-its-gateways-through-a-safe-pipeline`, `deploy-from-github-actions-without-stored-cloud-credentials`, `provision-a-workspace-for-every-registered-account`, `connect-a-github-repository-to-a-workspace`, `build-and-verify-every-pushed-version`, `migrate-and-redeploy-every-verified-version`, `demonstrate-the-workspace-studio-with-a-repository-per-account`, `record-the-domain-events-of-every-aggregate`, `run-several-applications-of-one-account-together-in-a-business-process`, `trace-every-concept-from-specification-to-code`, `load-the-sql-generation-of-each-database-as-a-plugin`, `create-the-property-graph-through-the-gateway`, `keep-the-graph-in-step-with-committed-aggregates`, `query-the-semantic-graph-from-spring-data-repositories`, `describe-concepts-with-synonyms-in-several-languages`, `publish-one-ontology-module-per-bounded-context`, `follow-inverse-and-symmetric-relationships-in-queries`, `translate-relationships-that-carry-their-own-facts`, `tag-aggregates-with-governed-concepts`, `follow-transitive-relationships-with-recursive-sql`
+**Next issues:** OS-1: `give-client-applications-the-test-kit-of-the-library`, `specify-the-driving-example-from-the-book`, `derive-scenarios-from-backlog-acceptance-criteria`, `generate-the-semantic-model-from-the-specification`, `apply-the-relational-schema-through-the-gateway`, `generate-the-migration-from-the-change-of-the-semantic-model`, `write-aggregates-asynchronously-with-idempotency-keys`, `switch-a-client-application-to-a-new-model-version-through-the-gateway`, `demonstrate-a-client-application-generated-from-its-backlog`; OS-2: `deploy-the-demo-and-its-gateways-through-a-safe-pipeline`, `deploy-from-github-actions-without-stored-cloud-credentials`, `provision-a-workspace-for-every-registered-account`, `connect-a-github-repository-to-a-workspace`, `build-and-verify-every-pushed-version`, `migrate-and-redeploy-every-verified-version`, `demonstrate-the-workspace-studio-with-a-repository-per-account`, `record-the-domain-events-of-every-aggregate`, `run-several-applications-of-one-account-together-in-a-business-process`, `trace-every-concept-from-specification-to-code`, `load-the-sql-generation-of-each-database-as-a-plugin`, `create-the-property-graph-through-the-gateway`, `keep-the-graph-in-step-with-committed-aggregates`, `query-the-semantic-graph-from-spring-data-repositories`, `describe-concepts-with-synonyms-in-several-languages`, `publish-one-ontology-module-per-bounded-context`, `follow-inverse-and-symmetric-relationships-in-queries`, `translate-relationships-that-carry-their-own-facts`, `tag-aggregates-with-governed-concepts`, `follow-transitive-relationships-with-recursive-sql`
 
 A decimal number (005.1) places an issue between two others without renumbering. The next issue is the first of "Next issues" still in [`doc/backlog/`](doc/backlog/), otherwise the lowest-numbered one.
 

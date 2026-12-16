@@ -1,13 +1,14 @@
-package net.skycomposer.semanticgraph.spring.gateway;
+package net.skycomposer.semanticgraph.gateway;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** The aggregate with asynchronous writes, mapped by Hibernate to its generated table. */
+/** The aggregate with asynchronous writes, mapped by Hibernate to its generated table, in
+ * the schema of the test (Hibernate's default schema). */
 @Entity
-@Table(name = "product", schema = GatewayEnvironment.SCHEMA)
+@Table(name = "product")
 public class Product {
     @Id
     @Column(name = "product_id")

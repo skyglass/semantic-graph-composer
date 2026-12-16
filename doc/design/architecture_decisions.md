@@ -44,9 +44,18 @@ Covers:
 Every refusal of the library, at build time or at run time, is one message of the form
 `E-SGR-<module>-<n>: <what happened, naming the class, member, or statement>. Mitigation: <what to change>`
 (`ErrorMessage`). The modules are `MOD` (model), `PROC` (processor), `TRN` (translator), `HIB` (Hibernate), and
-`SPR` (Spring); numbers are never reused. The developer guide lists the highest number in use per module.
+`SPR` (Spring); numbers are never reused. The developer guide lists the highest number in use per module. A warning
+has the same form with `W-`.
 
-Status: proposed
+SGC is the prefix of SQL Gateway Composer (`E-SGC-<n>`, the `sgc:` markers); this library is never shortened to SGC:
+its names say "semantic graph", its codes `SGR`, and a refusal of the gateway it passes on keeps the gateway's code as
+its cause, for example `E-SGR-HIB-2 ... (caused by E-SGC-94)`. `ErrorMessage` refuses any other code
+(`ErrorMessageTest`), and `GatewayCodesArchitectureTest` finds a gateway code in a string only where the test kit
+quotes the gateway.
+
+Status: draft
+
+Needs: impl, utest
 
 Covers:
 - `constr~java-library-for-client-applications~1`
@@ -290,7 +299,8 @@ deployments it produces. Ten levels, each with its place and cadence:
    against the stand-in on every build and against the real gateway daily and on every change of the pinned gateway
    commit, so the stand-in cannot drift from the gateway.
 5. **Integration:** the generated statements on a real gateway with PostgreSQL and Apache AGE (Testcontainers, one
-   shared reusable container, a schema and role per test, a gateway image cached by the hash of its build).
+   shared reusable container, a schema and role per test, the gateway built from the pinned commit of
+   `sql-gateway-composer.commit` by `scripts/build-pinned-gateway.sh` and cached by that commit).
 6. **Migration:** history replay (every migration from empty and from every deployed version equals the schema of the
    model), the previous client's scenarios against the new database, rollback by one version, data kept.
 7. **Acceptance:** Cucumber glue at two levels: against the stand-in on every build, against the real gateway when
@@ -306,7 +316,15 @@ deployments it produces. Ten levels, each with its place and cadence:
 The harness ships to client applications as `semantic-graph-test`: a `@SemanticGraphTest` extension with a gateway
 and its database, the recording stand-in, migration assertions, and the contract kit.
 
-Status: proposed
+Evidence (GH-3): `semantic-graph-test` holds `GatewayStandIn` and `GatewayContract`; the contract passes against the
+stand-in (`GatewayStandInContractTest`) and against the real gateway (`RealGatewayContractIT`); the scenarios tagged
+`@gateway` run at both levels (`PersistenceCucumberTest`, `PersistenceThroughTheGatewayCucumberIT`);
+`CoreArchitectureTest` fails a core class that depends on Hibernate or Spring; `.github/workflows/ci.yml` and
+`gateway-it.yml` run them.
+
+Status: draft
+
+Needs: utest, itest
 
 Covers:
 - `constr~spec-driven-development~1`
@@ -591,8 +609,9 @@ process is specified in the account's configured repository, in `model.md` and i
 of triggers (a domain event, a command, a schedule, an incoming webhook) and actions (a command, a domain event, a call
 to a connector). The studio draws its diagrams from the specification and shows them read-only; a process changes
 only through a commit or a pull request to the repository (the studio's text editor and the AI agent open pull
-requests too), and goes live only as a verified version with its migration. Steps exchange concepts of the semantic
-model, checked at build time, and run exactly once through the gateway; each run can be shown and replayed from the
+requests too), and goes live only as a verified version with its migration. A local folder that a member previews
+live (`preview-a-local-specification-folder-live-in-the-studio`) is read-only and never deployed. Steps exchange
+concepts of the semantic model, checked at build time, and run exactly once through the gateway; each run can be shown and replayed from the
 transaction log.
 
 Adopted from such tools: triggers and actions, connector plugins from a community, a run history, a pro-code escape
