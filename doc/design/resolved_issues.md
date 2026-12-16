@@ -5,8 +5,22 @@
 | RI-2 | OI-8: the workspace studio's code lives in new modules of this repository, so it shares one trace and uses the library as its own first product (maintainer, 2026-12-16). | `provision-a-workspace-for-every-registered-account`, ADR-1 |
 | RI-3 | OI-9: every push to a workspace's default branch that passes the standard checks deploys; release tags are not required (maintainer, 2026-12-16). | `connect-a-github-repository-to-a-workspace`, blueprint section 8 |
 | RI-4 | OI-11: the first cluster is k3s on one EC2 host, deployed by the safe pipeline; a managed cluster follows when one host is not enough (maintainer, 2026-12-16). | ADR-26 |
+| RI-5 | OI-3: the gateway makes a transaction asynchronous with its first write and refuses a later `/* sgc: sync */` write in it (`E-SGC-94`), and an asynchronous transaction writes one schema only (`E-SGC-110`). The library refuses, before it sends a statement, a transaction that writes an aggregate with asynchronous writes and one without, with an `E-SGR` error naming both and the mitigation to write them in separate transactions (maintainer, 2026-12-16). | `prove-the-generated-statements-through-a-real-gateway` |
+| RI-6 | OI-1: the `cypher()` parameter map cannot be bound through the gateway: `sgc-jdbc` sends every string as `character varying`, which AGE refuses as `cypher()`'s third argument. As the confirmed fallback, the translator writes each value into the query as an escaped Cypher literal, and quotes the query with a dollar tag the query does not contain (maintainer, 2026-12-16; proven by `GeneratedStatementsThroughTheGatewayIT`). | `AgeQueryTranslator` |
+| RI-7 | An asynchronous write is answered `INSERT 0 0`; Hibernate's row-count check is off for `@AsynchronousWrites` aggregates only, and `@Version` on such an aggregate is refused with an `E-SGR` error whose mitigation is synchronous writes (maintainer, 2026-12-16). | `prove-the-generated-statements-through-a-real-gateway` |
+| RI-8 | Apache AGE creates a graph's tables with operator classes of `ag_catalog`, so the session that creates the graph needs `ag_catalog` on its search path; the DBA sets it for the application's role (`ALTER ROLE ... SET search_path = <schema>, ag_catalog, public`). Found by GH-1. | user guide, "Apache AGE" |
+| RI-9 | G2: Apache AGE 1.8.0 has an image for PostgreSQL 18, the version the gateway supports, so the tests run the same PostgreSQL version as the reference project; no mismatch. | `GatewayEnvironment` |
 | RI-1 | Annotation processor options cannot contain hyphens; the options are `semanticgraph.namespace` and `semanticgraph.prefix`. | `SemanticModelProcessor` |
 
 ## Handed over to backlog issues
 
-None yet.
+Handed over by the maintainer on 2026-12-16; each is settled by its issue.
+
+| Open issue | Question | Backlog issue |
+|---|---|---|
+| OI-2 | Are AGE's `cypher()` writes replicable through the gateway's transaction log, or does each database project its own graph? | `create-the-property-graph-through-the-gateway` |
+| OI-4 | Which example of the book drives the product? | `specify-the-driving-example-from-the-book` |
+| OI-5 | Where does a governance policy run: in the gateway or in the library? | `attach-governance-policies-to-concepts-and-attributes` |
+| OI-6 | Does the gateway apply buffered asynchronous writes and a migration's DDL in log order? (no pause, no drain: decided) | `switch-a-client-application-to-a-new-model-version-through-the-gateway` |
+| OI-7 | Does the gateway reach S3 and Vault with the host's instance role? | `deploy-the-demo-and-its-gateways-through-a-safe-pipeline` |
+| OI-10 | Can the gateway register a schema configuration and a login at run time? | `provision-a-workspace-for-every-registered-account` |

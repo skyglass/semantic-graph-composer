@@ -10,8 +10,19 @@ Run the relational schema, the property graph, semantic queries, and Hibernate w
 
 * Integration tests (`*IT`, Failsafe) start PostgreSQL with Apache AGE and a gateway built from the reference project with Testcontainers, and connect with `sgc-jdbc` (`jdbc:sgc:`), built from the reference project (`./mvnw -pl sgc-jdbc -am install` there).
 * A Maven profile `sql-gateway-composer` adds `sgc-jdbc` as a test dependency, so the default build needs no unpublished artifact.
-* Settle open issues OI-1 (how AGE binds the `cypher()` parameter map through `sgc-jdbc`) and OI-3 (a transaction that writes an asynchronous and a synchronous aggregate), and record what the gateway really does in `doc/design/open_issues.md` or `resolved_issues.md`.
+* The `cypher()` parameter map is bound as a `PGobject` of type `agtype`; escaped literals if AGE refuses it through the gateway (RI-6, the test decides).
+* A transaction that writes an aggregate with asynchronous writes and one without is refused by the library before it sends a statement (RI-5).
+* The gateway answers an asynchronous write `INSERT 0 0`: Hibernate's row-count check is off for `@AsynchronousWrites` aggregates only, and `@Version` on them is refused (RI-7).
 * Promote ADR-16 to `draft` with an `itest`.
+* Gap review (maintainer, 2026-12-16):
+  * G1: the gateway runs in the test JVM from `sgc-gateway` and `sgc-jdbc` 0.1.2 of the local Maven repository, as the reference project's own integration tests start it; a separate process from its jar if their dependencies clash.
+  * G2: PostgreSQL with Apache AGE from a Dockerfile of the tests, its image tagged by the Dockerfile's hash; the newest PostgreSQL version AGE supports, the mismatch with the gateway's supported version recorded.
+  * G3: the gateway's write log uses one instance's directories for the instance group and object storage.
+  * G4: an applied asynchronous write is awaited by polling with a timeout, never a fixed sleep.
+  * G5: generated passwords for every login; TLS between gateway and database with a test certificate authority.
+  * G6: `scripts/testcontainers-env.sh` finds a working Docker API, including the user's podman socket.
+  * G7: the test writes the same data into the tables and the graph with the translator's statements; replication of the graph stays with `create-the-property-graph-through-the-gateway`.
+  * G8: the integration tests run locally with `./mvnw verify -Psql-gateway-composer`; a CI job comes with the deployment pipeline.
 * **Security:** the gateway login of the tests uses a generated password, never one in the repository.
 
 ## Dependencies
@@ -27,12 +38,16 @@ The demo's smallest aggregate is written and read back through a real gateway, w
 * The relational schema of a three-aggregate model applies through the gateway twice without error.
 * The graph schema applies through the gateway twice, and a semantic query returns the same rows from SQL and from the graph.
 * A Hibernate write of an `@AsynchronousWrites` aggregate is answered by the gateway as an asynchronous write, and is visible after the gateway applied it.
+* A transaction that writes an `@AsynchronousWrites` aggregate and an aggregate without it is refused with an `E-SGR` error naming both, before the conflicting statement is sent, and nothing of the transaction reaches the database (maintainer, 2026-12-16); the same transaction sent directly is refused by the gateway with `E-SGC-94`.
+* Hibernate accepts the gateway's `INSERT 0 0` for an `@AsynchronousWrites` aggregate, and still checks row counts of every other aggregate.
+* An `@AsynchronousWrites` aggregate with a `@Version` attribute is refused at startup with an `E-SGR` error whose mitigation is synchronous writes.
 
 ## Tasks
 
-- [ ] Add the Testcontainers setup and the `sql-gateway-composer` profile.
-- [ ] Write the integration tests and settle OI-1 and OI-3.
-- [ ] Promote ADR-16.
+- [x] Add the Testcontainers setup and the `sql-gateway-composer` profile.
+- [x] Write the integration tests; record the outcome of RI-6.
+- [x] Refuse mixed transactions and `@Version` on asynchronous aggregates; relax the row-count check for them.
+- [x] Promote ADR-16.
 - [ ] Run `./mvnw verify`; record the acceptance evidence.
 
 ## Trace Targets

@@ -2,16 +2,14 @@
 
 | ID | Question | Owner |
 |---|---|---|
-| OI-1 | How does Apache AGE take the `cypher()` parameter map through `sgc-jdbc` and the gateway: a plain `?` bound as text, a cast to `agtype`, or literals? AGE requires the third argument to be a parameter of a prepared statement. | `prove-the-generated-statements-through-a-real-gateway` |
-| OI-2 | Are AGE's `cypher()` writes replicable through the gateway's transaction log, or must each database project its own graph from the relational state (ADR-18)? Ask the reference project's statement support catalog. | `create-the-property-graph-through-the-gateway` |
-| OI-3 | The `sgc: async` marker chooses the write mode of the statement's transaction. What does the gateway do with a transaction that writes an aggregate with asynchronous writes and one without? | `prove-the-generated-statements-through-a-real-gateway` |
-| OI-5 | Where does a governance policy run: in SQL Gateway Composer, which every statement passes, or in the library before it sends a statement? | `attach-governance-policies-to-concepts-and-attributes` |
-| OI-6 | Does the gateway apply a client's buffered asynchronous writes and the DDL of a migration in the order of its transaction log, so writes buffered before the migration are applied before it? Decided (maintainer, 2026-12-16): no pause and no drain for any version; a version removes only elements the deployed client no longer uses, and the build fails otherwise; the client's Spring Boot Flyway runs the scripts at startup through the gateway, and the library only writes them. | `switch-a-client-application-to-a-new-model-version-through-the-gateway` |
-| OI-7 | Does the gateway reach its transaction log in S3 and Vault with the AWS default credential chain (the host's instance role), so no access key is configured? Ask the reference project's object storage and Vault configuration. | `deploy-the-demo-and-its-gateways-through-a-safe-pipeline` |
-| OI-10 | Can SQL Gateway Composer register a schema configuration and map a Keycloak client's tokens to a database role at run time, through an administration API, so the provisioner adds a workspace without a restart? | `provision-a-workspace-for-every-registered-account` |
-| OI-4 | Which example of the book drives the product? | `specify-the-driving-example-from-the-book` |
+| OI-12 | SQL Gateway Composer reads the `sgc:` write markers and buffers asynchronous writes only on its PostgreSQL protocol; its WebSocket protocol, which `sgc-jdbc` speaks, forwards every statement unchanged, so an asynchronous write through `sgc-jdbc` runs synchronously. Proposal: until the reference project routes WebSocket statements too, an application with `@AsynchronousWrites` aggregates connects with PostgreSQL's driver to the gateway's PostgreSQL port, and the library warns at startup when it finds asynchronous aggregates behind an `sgc-jdbc` URL; the note below asks the reference project for the route. | `prove-the-generated-statements-through-a-real-gateway` |
 
 ## Notes for SQL Gateway Composer
+
+* Asynchronous writes through `sgc-jdbc` (OI-12): route the statements of a WebSocket session as the PostgreSQL
+  protocol's are (`StatementForwarderUseCase`), so the `sgc:` markers, the write log, and `W-SGC-96` work with the
+  gateway's own driver; and bind a parameter whose type the client leaves open (`Types.OTHER`) as untyped, so Apache
+  AGE's `cypher()` can take its parameter map (RI-6).
 
 * Multi-tenant administration for the workspace studio (ADR-27, OI-10): an administration API that adds and removes a
   schema configuration and maps an OpenID client's tokens to a database role limited to that schema, without a
