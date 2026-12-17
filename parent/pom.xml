@@ -28,6 +28,9 @@
         <jqwik.version>1.10.2</jqwik.version>
         <pitest.version>1.31.0</pitest.version>
         <pitest-junit5-plugin.version>1.2.3</pitest-junit5-plugin.version>
+        <!-- Mutation testing: off in every module that does not name its packages (profile mutation). -->
+        <mutation.skip>true</mutation.skip>
+        <mutation.targets>net.skycomposer.semanticgraph.*</mutation.targets>
         <!-- The JDBC driver of SQL Gateway Composer, the reference project; built from its sources until it is
              published (doc/user-guide/README.md, "Use the sgc-jdbc driver"). -->
         <sql-gateway-composer.version>0.1.2</sql-gateway-composer.version>
@@ -250,4 +253,52 @@
             </plugin>
         </plugins>
     </build>
+    <profiles>
+        <profile>
+            <!-- Mutation testing (ADR-32): ./mvnw verify -Pmutation -pl <module> -am, weekly in mutation.yml; the report
+                 is <module>/target/pit-reports/index.html. A module takes part by setting mutation.skip to false and
+                 mutation.targets to its packages. -->
+            <id>mutation</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.pitest</groupId>
+                        <artifactId>pitest-maven</artifactId>
+                        <version>${pitest.version}</version>
+                        <dependencies>
+                            <dependency>
+                                <groupId>org.pitest</groupId>
+                                <artifactId>pitest-junit5-plugin</artifactId>
+                                <version>${pitest-junit5-plugin.version}</version>
+                            </dependency>
+                        </dependencies>
+                        <configuration>
+                            <skip>${mutation.skip}</skip>
+                            <targetClasses>
+                                <param>${mutation.targets}</param>
+                            </targetClasses>
+                            <targetTests>
+                                <param>${mutation.targets}</param>
+                            </targetTests>
+                            <outputFormats>
+                                <param>HTML</param>
+                                <param>XML</param>
+                            </outputFormats>
+                            <timestampedReports>false</timestampedReports>
+                            <threads>2</threads>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>mutation-coverage</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>mutationCoverage</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

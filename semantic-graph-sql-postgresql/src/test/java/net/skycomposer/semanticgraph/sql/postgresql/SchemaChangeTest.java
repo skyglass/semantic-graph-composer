@@ -1,0 +1,123 @@
+package net.skycomposer.semanticgraph.sql.postgresql;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
+import net.skycomposer.semanticgraph.annotation.Cardinality;
+import net.skycomposer.semanticgraph.annotation.Datatype;
+import net.skycomposer.semanticgraph.model.Attribute;
+import net.skycomposer.semanticgraph.model.Concept;
+import net.skycomposer.semanticgraph.model.ConceptKind;
+import net.skycomposer.semanticgraph.model.Relationship;
+import net.skycomposer.semanticgraph.model.SemanticModel;
+import net.skycomposer.semanticgraph.model.change.ModelChange;
+import net.skycomposer.semanticgraph.model.change.ModelVersion;
+
+// [utest -> dsn~migrations-from-the-difference-of-two-semantic-models~1]
+class SchemaChangeTest {
+    private static final PostgresqlDatabase DATABASE = new PostgresqlDatabase();
+    private static final Attribute ID = new Attribute("customerId", Datatype.TEXT, true);
+    private static final Concept ACCOUNT = new Concept("Account", "x.Account", ConceptKind.AGGREGATE, "", "", List.of(),
+            new Attribute("accountNumber", Datatype.BIGINT, true), List.of(), List.of(), List.of(), false);
+    private static final Concept ADDRESS = new Concept("Address", "x.Address", ConceptKind.VALUE_OBJECT, "", "",
+            List.of(), null, List.of(new Attribute("city", Datatype.TEXT, false)), List.of(), List.of(), false);
+
+    @Test
+    void addsTablesColumnsReferencesLinksAndValuesAndRelaxesARequiredColumn() {
+        final Concept segment = new Concept("Segment", "x.Segment", ConceptKind.AGGREGATE, "", "", List.of(),
+                new Attribute("segmentId", Datatype.UUID, true), List.of(), List.of(), List.of(), false);
+        final Concept vip = new Concept("Vip", "x.Vip", ConceptKind.CONCEPT, "", "", List.of("Customer"), null,
+                List.of(), List.of(), List.of(), false);
+        final ModelChange change = ModelChange.between(
+                model(customer(List.of(new Attribute("name", Datatype.TEXT, true)), List.of())),
+                model(customer(List.of(new Attribute("name", Datatype.TEXT, false), new Attribute("age",
+                        Datatype.INTEGER, false)), List.of(relation("home", "Account", Cardinality.OPTIONAL),
+                                relation("owns", "Account", Cardinality.MANY), relation("livesAt", "Address",
+                                        Cardinality.OPTIONAL))), segment, vip));
+
+        assertThat(DATABASE.schemaChange(change, Optional.of("shop"))).containsExactly(
+                "ALTER TABLE \"shop\".\"customer\" ADD COLUMN IF NOT EXISTS \"age\" INTEGER",
+                "ALTER TABLE \"shop\".\"customer\" ADD COLUMN IF NOT EXISTS \"home_id\" BIGINT",
+                "CREATE INDEX IF NOT EXISTS \"customer_home_id_idx\" ON \"shop\".\"customer\" (\"home_id\")",
+                "CREATE TABLE IF NOT EXISTS \"shop\".\"customer_owns\" (\n    \"source_id\" TEXT NOT NULL,\n"
+                        + "    \"target_id\" BIGINT NOT NULL,\n    PRIMARY KEY (\"source_id\", \"target_id\")\n)",
+                "CREATE INDEX IF NOT EXISTS \"customer_owns_target_id_idx\" ON \"shop\".\"customer_owns\" (\"target_id\")",
+                "ALTER TABLE \"shop\".\"customer\" ADD COLUMN IF NOT EXISTS \"lives_at\" JSONB",
+                "CREATE TABLE IF NOT EXISTS \"shop\".\"segment\" (\n    \"segment_id\" UUID PRIMARY KEY\n)",
+                "ALTER TABLE \"shop\".\"customer\" ALTER COLUMN \"name\" DROP NOT NULL");
+    }
+
+    @Test
+    void keepsADeprecatedColumnAndCopiesItIntoItsSuccessorCastWhenTheDatatypeDiffers() {
+        final ModelChange change = ModelChange.between(model(customer(List.of(new Attribute("age", Datatype.TEXT,
+                false)), List.of())), model(customer(List.of(new Attribute("age", Datatype.TEXT, false, "2",
+                        "years"), new Attribute("years", Datatype.INTEGER, false)), List.of())));
+
+        assertThat(DATABASE.schemaChange(change, Optional.empty())).containsExactly(
+                "ALTER TABLE \"customer\" ADD COLUMN IF NOT EXISTS \"years\" INTEGER",
+                "UPDATE \"customer\" SET \"years\" = CAST(\"age\" AS INTEGER) WHERE \"years\" IS NULL");
+    }
+
+    @Test
+    void dropsTheColumnsAndLinkTablesOfRemovedMembers() {
+        final ModelChange change = ModelChange.between(model(customer(List.of(new Attribute("name", Datatype.TEXT,
+                false, "2", "")), List.of(deprecated("home", "Account", Cardinality.OPTIONAL), deprecated("owns",
+                        "Account", Cardinality.MANY), deprecated("livesAt", "Address", Cardinality.OPTIONAL)))),
+                model(customer(List.of(), List.of())));
+
+        assertThat(DATABASE.schemaChange(change, Optional.empty())).containsExactly(
+                "ALTER TABLE \"customer\" DROP COLUMN IF EXISTS \"name\"",
+                "ALTER TABLE \"customer\" DROP COLUMN IF EXISTS \"home_id\"",
+                "DROP TABLE IF EXISTS \"customer_owns\"",
+                "ALTER TABLE \"customer\" DROP COLUMN IF EXISTS \"lives_at\"");
+    }
+
+    @Test
+    void changesNothingForAValueObjectOrATaxonomyConcept() {
+        final Concept stricter = new Concept("Address", "x.Address", ConceptKind.VALUE_OBJECT, "", "", List.of(),
+                null, List.of(new Attribute("city", Datatype.TEXT, false), new Attribute("zip", Datatype.TEXT, false)),
+                List.of(), List.of(), false);
+        final SemanticModel previous = model(customer(List.of(), List.of()));
+        final SemanticModel next = new SemanticModel("urn:x#", "x", List.of(ACCOUNT, stricter, customer(List.of(),
+                List.of())), List.of());
+
+        assertThat(DATABASE.schemaChange(ModelChange.between(previous, next), Optional.empty())).isEmpty();
+    }
+
+    @Test
+    void writesTheWholeSchemaFirstAndOnlyTheDifferenceAfterwards() {
+        final SemanticModel first = model(customer(List.of(), List.of()));
+        final SemanticModel second = model(customer(List.of(new Attribute("age", Datatype.INTEGER, false)),
+                List.of()));
+
+        assertThat(DATABASE.migration(ModelChange.between(SemanticModel.empty(), first), ModelVersion.FIRST))
+                .isEqualTo(DATABASE.migration(first));
+        assertThat(DATABASE.migration(ModelChange.between(first, second), ModelVersion.parse("1.1"))).isEqualTo(
+                "-- Generated by the semantic graph composer from the change of the semantic model to version 1.1"
+                        + " for PostgreSQL. Do not edit.\n\n"
+                        + "ALTER TABLE \"customer\" ADD COLUMN IF NOT EXISTS \"age\" INTEGER;\n");
+    }
+
+    private static Relationship relation(final String name, final String target, final Cardinality cardinality) {
+        return new Relationship(name, target, cardinality, "", false, false);
+    }
+
+    private static Relationship deprecated(final String name, final String target, final Cardinality cardinality) {
+        return new Relationship(name, target, cardinality, "", false, false, "2", "");
+    }
+
+    private static Concept customer(final List<Attribute> attributes, final List<Relationship> relations) {
+        return new Concept("Customer", "x.Customer", ConceptKind.AGGREGATE, "", "", List.of(), ID, attributes,
+                relations, List.of(), false);
+    }
+
+    private static SemanticModel model(final Concept... concepts) {
+        final List<Concept> all = new java.util.ArrayList<>(List.of(ACCOUNT, ADDRESS));
+        all.addAll(List.of(concepts));
+        return new SemanticModel("urn:x#", "x", all, List.of());
+    }
+}

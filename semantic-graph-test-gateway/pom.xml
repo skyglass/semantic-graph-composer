@@ -26,6 +26,16 @@
             <artifactId>semantic-graph-model</artifactId>
         </dependency>
         <dependency>
+            <!-- MigrationHistory applies the generated migrations as the application does, with Flyway. -->
+            <groupId>net.skycomposer.semanticgraph</groupId>
+            <artifactId>semantic-graph-spring</artifactId>
+        </dependency>
+        <dependency>
+            <!-- MigrationHistory compares the replayed schema with the newest model's relational schema. -->
+            <groupId>net.skycomposer.semanticgraph</groupId>
+            <artifactId>semantic-graph-sql-postgresql</artifactId>
+        </dependency>
+        <dependency>
             <!-- The extension is a JUnit extension. -->
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-api</artifactId>
@@ -85,6 +95,10 @@
                 <dependency>
                     <groupId>org.awaitility</groupId>
                     <artifactId>awaitility</artifactId>
+                </dependency>
+                <dependency>
+                    <groupId>org.flywaydb</groupId>
+                    <artifactId>flyway-database-postgresql</artifactId>
                 </dependency>
             </dependencies>
         </profile>

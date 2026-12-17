@@ -33,10 +33,25 @@ public final class SemanticGraphMigrations {
      */
     public static MigrateResult apply(final DataSource dataSource, final Optional<String> schema,
             final ClassLoader classLoader) {
+        return apply(dataSource, schema, classLoader, Optional.empty());
+    }
+
+    /**
+     * Applies the migrations that the database does not have yet, up to a version.
+     *
+     * @param dataSource  the application's data source
+     * @param schema      the schema of the tables; the connection's search path when empty
+     * @param classLoader the class loader that finds the migrations
+     * @param target      the last Flyway version to apply, such as {@code 2}; every migration when empty
+     * @return what Flyway applied
+     */
+    public static MigrateResult apply(final DataSource dataSource, final Optional<String> schema,
+            final ClassLoader classLoader, final Optional<String> target) {
         final FluentConfiguration configuration = Flyway.configure(classLoader).dataSource(dataSource)
                 .locations(LOCATION).table(HISTORY_TABLE).baselineOnMigrate(true).baselineVersion("0")
                 .failOnMissingLocations(false);
         schema.ifPresent(configuration::schemas);
+        target.ifPresent(configuration::target);
         return configuration.load().migrate();
     }
 }

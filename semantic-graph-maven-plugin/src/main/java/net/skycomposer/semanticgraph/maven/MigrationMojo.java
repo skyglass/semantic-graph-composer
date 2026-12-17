@@ -1,29 +1,52 @@
 package net.skycomposer.semanticgraph.maven;
 
 import java.io.File;
-import java.util.Optional;
 
 import org.apache.maven.plugin.AbstractMojo;
+import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
 
 /**
- * Writes the Flyway migration of the relational schema from the compiled semantic model into the compiled classes,
- * at {@code db/migration/semanticgraph}, a location of the library's own with a history table of its own (ADR-23):
- * the application's Spring Boot runs it through its data source, so through the gateway.
+ * Releases the compiled semantic model (ADR-23): compares it with the model of the last earlier release, kept in the
+ * sources at {@code META-INF/semantic-graph/releases}, and writes only the difference as the next Flyway migration at
+ * {@code db/migration/semanticgraph}, a location of the library's own with a history table of its own. The developer
+ * commits both; the application's Spring Boot runs the migrations through its data source, so through the gateway.
  */
 @Mojo(name = "migration", defaultPhase = LifecyclePhase.PROCESS_CLASSES, threadSafe = true)
 public class MigrationMojo extends AbstractMojo {
-    /** The compiled classes, which hold the semantic model and receive the migration. */
+    /** The compiled classes, which hold the semantic model and receive the released files. */
     @Parameter(defaultValue = "${project.build.outputDirectory}", required = true)
     private File classesDirectory;
 
+    /** The resources of the sources, which keep the released models and migrations. */
+    @Parameter(defaultValue = "${project.basedir}/src/main/resources", required = true)
+    private File resourcesDirectory;
+
+    /**
+     * The application's release: the files of this release are written again while it is the same, the files of every
+     * earlier release never.
+     */
+    @Parameter(property = "semanticGraph.release", defaultValue = "${project.version}", required = true)
+    private String release;
+
     @Override
-    public void execute() {
-        final Optional<java.nio.file.Path> written = SqlArtifacts.writeMigration(this.classesDirectory.toPath(),
-                SqlArtifacts.compiledModel(this.classesDirectory.toPath()));
-        written.ifPresentOrElse(migration -> getLog().info("Wrote the migration " + migration + "."),
-                () -> getLog().info("The semantic model stores no concept: no migration to write."));
+    public void execute() throws MojoFailureException {
+        final ModelReleases releases = new ModelReleases(this.resourcesDirectory.toPath(),
+                this.classesDirectory.toPath(), this.release);
+        try {
+            final ModelReleases.Outcome outcome = releases.release(
+                    SqlArtifacts.compiledModel(this.classesDirectory.toPath()));
+            outcome.model().ifPresentOrElse(model -> getLog().info("Released the semantic model version "
+                    + outcome.version().orElseThrow() + " (" + outcome.kind().name().toLowerCase(java.util.Locale.ROOT)
+                    + ") in " + model + "."), () -> getLog().info("The semantic model is the one already released: "
+                            + "no migration to write."));
+            outcome.migration().ifPresent(migration -> getLog().info("Wrote the migration " + migration + "."));
+        } catch (final ModelReleaseException exception) {
+            exception.problems().forEach(getLog()::error);
+            throw new MojoFailureException("The semantic model cannot be released: " + exception.problems().size()
+                    + " problem(s) above.");
+        }
     }
 }

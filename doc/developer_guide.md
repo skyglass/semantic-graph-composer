@@ -70,8 +70,11 @@ The test framework follows ADR-32. Two levels run the same rules:
   (`ClientTestsThroughTheGatewayCucumberIT`). Without the profile, the tests of `semantic-graph-gateway-it` and the
   code of `semantic-graph-test-gateway` neither compile nor run; both modules stay in the build so the trace sees
   their tags.
-* **Weekly** (`mutation.yml`, or `./mvnw verify -Pmutation -pl semantic-graph-translator -am`): mutation testing of
-  the translators with PIT; the report is `semantic-graph-translator/target/pit-reports/index.html`.
+* **Weekly** (`mutation.yml`, or `./mvnw verify -Pmutation -pl <module> -am`): mutation testing with PIT of the
+  translators (`semantic-graph-translator`, `semantic-graph-sql-postgresql`) and the migration generator
+  (`semantic-graph-model`'s `model.change`, `semantic-graph-maven-plugin`'s `ModelReleases`); a module takes part
+  by setting `mutation.skip` to `false` and `mutation.targets` to its packages. The report is
+  `<module>/target/pit-reports/index.html`.
 
 ```bash
 # once, and whenever sql-gateway-composer.commit changes: build the pinned gateway, its driver, and its test support
@@ -177,14 +180,29 @@ A client application generates its annotated model from its `model.md` and check
   that is not one `SELECT`, names a table or column the compiled semantic model lacks, or has a value written into its
   SQL (`E-SGR-SQL-1` to `-5`, naming the query, its line, and the table, column, or value). The application runs it
   with `SemanticGraphTemplate.nativeQuery(name, parameters)`, every value bound to its named parameter (`:account`).
-* `migration` writes the Flyway migration of the relational schema, `db/migration/semanticgraph/V1__semantic_graph.sql`,
-  into the compiled classes, with the SQL module of the database (`semantic-graph-sql-postgresql`, no ORM, ADR-33).
-  With Spring Boot's Flyway on the class path (`spring-boot-starter-flyway` and `flyway-database-postgresql`),
-  `semantic-graph-spring` applies it at start through the application's data source, so through the gateway, after
-  the application's own migrations and with a history table of its own, `semantic_graph_schema_history` (ADR-23);
-  `semantic-graph.migrations.enabled=false` turns it off. Without Spring Boot, `SemanticGraphMigrations.apply` does
-  the same. Until `generate-the-migration-from-the-change-of-the-semantic-model`, `V1` is regenerated from the whole
-  model, so a model change needs a fresh schema.
+* `migration` releases the compiled semantic model (ADR-23), with the SQL module of the database
+  (`semantic-graph-sql-postgresql`, no ORM, ADR-33). It keeps every released model in the sources,
+  `src/main/resources/META-INF/semantic-graph/releases/model-<major>.<minor>.json`, and writes only the difference from
+  the last earlier release as the next migration, `src/main/resources/db/migration/semanticgraph/V<n>__semantic_graph_<major>_<minor>.sql`
+  (`V1` is the whole relational schema); commit both. The files of the current release (`semanticGraph.release`,
+  the project's version without `-SNAPSHOT` by default) are written again while the release is the same; the files
+  of an earlier release never, and the build fails (`E-SGR-MIG-6`) when one of them changed. The model version is
+  computed: a release that removes something is a new major version, any other change a new minor one.
+  * **Change a model safely:** add concepts and optional attributes or relationships freely. To remove or rename a
+    member, deprecate it first with `@Deprecated(since = "<release>", forRemoval = true)` and name its successor
+    with `@Attribute(replacedBy = "...")` or `@Relation(replacedBy = "...")` (in `model.md`: `deprecated since 2,
+    replaced by fullName`): its column stays, the migration copies an attribute's values into its successor, the
+    ontology marks it `owl:deprecated`, and javac warns every use; remove it in a later release. The build refuses
+    everything else with `E-SGR-MIG-1` to `-5`, naming the member and what to do instead.
+  * With Spring Boot's Flyway on the class path (`spring-boot-starter-flyway` and `flyway-database-postgresql`),
+    `semantic-graph-spring` applies the migrations at start through the application's data source, so through the
+    gateway, after the application's own migrations and with a history table of its own,
+    `semantic_graph_schema_history` (ADR-23); `semantic-graph.migrations.enabled=false` turns it off. Without Spring
+    Boot, `SemanticGraphMigrations.apply` does the same.
+  * A test through the gateway proves the history with the test kit:
+    `MigrationHistory.of(model, classLoader).assertReplays(schema.environment())` replays every migration from an
+    empty schema and from every earlier version, with a row in every table, and fails when the schema differs from
+    the newest model's or a row is gone.
 
 The library checks its own layout with `SpecificationLayout` (ADR-12, ADR-13).
 
@@ -221,6 +239,7 @@ Highest number in use:
 | `E-SGR-SPEC` | `semantic-graph-test` (specification checks) | 10 |
 | `E-SGR-GEN` | `semantic-graph-maven-plugin` | 7 |
 | `E-SGR-SQL` | `semantic-graph-sql-postgresql` (native queries) | 5 |
+| `E-SGR-MIG` | `semantic-graph-model` (changes of the semantic model) and `semantic-graph-maven-plugin` (released migrations) | 6 |
 
 ## The reference project
 

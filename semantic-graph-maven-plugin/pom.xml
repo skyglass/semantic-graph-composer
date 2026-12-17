@@ -16,6 +16,11 @@
     <prerequisites>
         <maven>3.9</maven>
     </prerequisites>
+    <properties>
+        <!-- Mutation testing of the released models and their migrations (profile mutation, ADR-32). -->
+        <mutation.skip>false</mutation.skip>
+        <mutation.targets>net.skycomposer.semanticgraph.maven.ModelReleases*</mutation.targets>
+    </properties>
     <dependencies>
         <dependency>
             <groupId>net.skycomposer.semanticgraph</groupId>

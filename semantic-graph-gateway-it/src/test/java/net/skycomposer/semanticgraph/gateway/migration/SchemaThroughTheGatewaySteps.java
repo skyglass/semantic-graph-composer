@@ -87,7 +87,7 @@ public class SchemaThroughTheGatewaySteps {
 
     @Given("the build wrote the migration of the semantic model")
     public void theMigration() throws IOException {
-        final Path migration = this.classes.resolve("db/migration/semanticgraph/V1__semantic_graph.sql");
+        final Path migration = this.classes.resolve("db/migration/semanticgraph/V1__semantic_graph_1_0.sql");
         Files.createDirectories(migration.getParent());
         Files.writeString(migration, new PostgresqlDatabase().migration(model()));
     }

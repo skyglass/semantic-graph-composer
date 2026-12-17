@@ -13,3 +13,7 @@ The terms are defined in the [glossary](../glossary.md); the requirements are li
 | Semantic query | `query.SemanticQuery`, `query.QueryPath` | semantic-graph-model | IMPLEMENTED |
 | SQL query | `SqlQueryTranslator` (`SqlQuery` of the SPI) | semantic-graph-sql-postgresql | IMPLEMENTED |
 | Graph query | `query.CypherQueryTranslator` (semantic-graph-translator), `AgeQueryTranslator` (`GraphSqlQuery` of the SPI) | semantic-graph-sql-postgresql | IMPLEMENTED |
+| Change of the semantic model, model version | `change.ModelChange`, `change.ModelChangeStep`, `change.ModelVersion`, `change.ChangeKind` | semantic-graph-model | IMPLEMENTED |
+| Migration of a change | `RelationalSchemaTranslator.change` (`SqlDatabase.schemaChange`, `SqlDatabase.migration(ModelChange, ModelVersion)`) | semantic-graph-sql-postgresql | IMPLEMENTED |
+| Released models and their migrations | `ModelReleases`, `MigrationMojo` | semantic-graph-maven-plugin | IMPLEMENTED |
+| History replay | `MigrationHistory` | semantic-graph-test-gateway | IMPLEMENTED |

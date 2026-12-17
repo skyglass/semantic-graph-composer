@@ -1,43 +1,84 @@
-@pending
+# Proven by the build (semantic-graph-maven-plugin) and through the gateway (semantic-graph-gateway-it), not by the
+# translator's suite.
+@migration
 Feature: migration-generator
-  The build must compare the compiled semantic model with the deployed one and write a Flyway migration with only the difference. A change is safe in steps, like a deprecation in a programming language: an addition is compatible; an element to be removed or replaced is first deprecated (Java's `@Deprecated(since = ..., forRemoval = true)`), which keeps its column and warns every client that still uses it at compile time; only a later breaking version removes it. The client must fix every use of a deprecated element before the version that removes it: the build records in the deployed model which deprecated elements the client still uses, and fails a version that removes an element the deployed version still used, as it fails a removal, rename, or type change of an element that the deployed model has not deprecated.
+  The build must compare the compiled semantic model with the model of the application's last earlier release and write a Flyway migration with only the difference, which the application applies through its data source, so through the gateway. A change is safe in steps, like a deprecation in a programming language: an addition is compatible; an element to be removed or replaced is first deprecated (Java's `@Deprecated(since = ..., forRemoval = true)`), which keeps its column, marks it `owl:deprecated`, and warns every client that still uses it at compile time; only a later release removes it, as a new major model version. The build refuses a removal, rename, or type change of an element the released model has not deprecated, and an addition the stored rows cannot satisfy, each with an error code that names the element and what to do instead; it refuses a released migration that changed. The client must fix every use of a deprecated element before the release that removes it, and the build fails a release that removes an element the deployed release still used, naming the client code to fix.
 
   @id:scn~translation.migration-generator-write-only-the-difference-as-the-next-migration~1
   # Covers: req~generate-the-migration-from-the-change-of-the-semantic-model~1
+  # Needs: at
   Scenario: Write only the difference as the next migration
-    Given the deployed semantic model version 3 in which "Customer" has the attribute "name"
+    Given release "1" released the semantic model version "1.0" in which "Customer" has the attribute "name"
     And the compiled semantic model adds the attribute "email" to "Customer"
-    When the build generates the migration
-    Then the next migration adds the column "email" to the table of "Customer"
-    And the change is classified compatible
+    When the build releases the compiled semantic model as release "2"
+    Then the migration "V2__semantic_graph_1_1.sql" is written
+    And it adds the column "email" to the table "customer" and nothing else
+    And the change is classified compatible as version "1.1"
 
   @id:scn~translation.migration-generator-deprecate-an-element-before-removing-it~1
   # Covers: req~generate-the-migration-from-the-change-of-the-semantic-model~1
+  # Needs: at
   Scenario: Deprecate an element before removing it
-    Given the deployed semantic model version 3 in which "Customer" has the attribute "name"
-    And the compiled semantic model adds "fullName" and deprecates "name" for removal since version 4
-    When the build generates the migration
-    Then the next migration adds the column "full_name" and keeps the column "name"
+    Given release "1" released the semantic model version "1.0" in which "Customer" has the attribute "name"
+    And the compiled semantic model adds "fullName" and deprecates "name" for removal since "2", replaced by "fullName"
+    When the build releases the compiled semantic model as release "2"
+    Then the migration "V2__semantic_graph_1_1.sql" adds the column "full_name", keeps the column "name", and copies its values
     And the ontology marks "Customer.name" owl:deprecated
     And a client that still uses "name" compiles with a deprecation warning
 
   @id:scn~translation.migration-generator-remove-a-deprecated-element-in-a-breaking-version~1
   # Covers: req~generate-the-migration-from-the-change-of-the-semantic-model~1
+  # Needs: at
   Scenario: Remove a deprecated element in a breaking version
-    Given the deployed semantic model version 4 in which "Customer.name" is deprecated for removal and no longer used by the client
-    And the compiled semantic model version 5 removes "name"
-    When the build generates the migration
-    Then the next migration drops the column "name"
-    And the change is classified breaking
+    Given release "2" released the semantic model version "1.1" in which "Customer.name" is deprecated for removal
+    And the compiled semantic model removes "name"
+    When the build releases the compiled semantic model as release "3"
+    Then the migration "V2__semantic_graph_2_0.sql" drops the column "name"
+    And the change is classified breaking as version "2.0"
 
   @id:scn~translation.migration-generator-refuse-removing-an-element-that-was-not-deprecated~1
   # Covers: req~generate-the-migration-from-the-change-of-the-semantic-model~1
+  # Needs: at
   Scenario: Refuse removing an element that was not deprecated
-    Given the deployed semantic model in which "Customer" has the attribute "name" without a deprecation
-    And the compiled semantic model removes or renames "name"
-    When the build generates the migration
-    Then the build fails with an error that names "Customer.name" and asks to deprecate it in a version first
+    Given release "1" released the semantic model version "1.0" in which "Customer" has the attribute "name"
+    And the compiled semantic model removes "name"
+    When the build releases the compiled semantic model as release "2"
+    Then the build fails with "E-SGR-MIG-1" naming "Customer.name" and asking to deprecate it first
+    And no migration is written
 
+  @id:scn~translation.migration-generator-refuse-a-required-attribute-the-stored-rows-lack~1
+  # Covers: req~generate-the-migration-from-the-change-of-the-semantic-model~1
+  # Needs: at
+  Scenario: Refuse a required attribute the stored rows lack
+    Given release "1" released the semantic model version "1.0" in which "Customer" has the attribute "name"
+    And the compiled semantic model adds the required attribute "email" to "Customer"
+    When the build releases the compiled semantic model as release "2"
+    Then the build fails with "E-SGR-MIG-4" naming "Customer.email" and asking to add it as optional
+    And no migration is written
+
+  @id:scn~translation.migration-generator-refuse-a-released-migration-that-changed~1
+  # Covers: req~generate-the-migration-from-the-change-of-the-semantic-model~1
+  # Needs: at
+  Scenario: Refuse a released migration that changed
+    Given release "1" released the semantic model version "1.0" in which "Customer" has the attribute "name"
+    And somebody edited line 3 of the released migration "V1__semantic_graph_1_0.sql"
+    When the build releases the compiled semantic model as release "2"
+    Then the build fails with "E-SGR-MIG-6" naming "V1__semantic_graph_1_0.sql" at "line 3"
+
+  @gateway
+  @id:scn~translation.migration-generator-keep-the-data-through-every-migration-through-the-gateway~1
+  # Covers: req~generate-the-migration-from-the-change-of-the-semantic-model~1
+  # Needs: at
+  Scenario: Keep the data through every migration through the gateway
+    Given release "1" released the semantic model version "1.0" in which "Customer" has the attribute "name"
+    And release "2" released the semantic model version "1.1" that adds "fullName" and deprecates "name", replaced by "fullName"
+    And the application wrote the customer "c-1" named "Ada" at version "1.0" through the gateway
+    When the application starts with version "1.1" through the gateway
+    Then the customer "c-1" has the name "Ada" and the full name "Ada"
+    And every migration replayed from an empty schema and from every earlier version gives the schema of version "1.1" and keeps the rows
+
+  # Implemented by: refuse-removing-a-deprecated-element-the-client-still-uses
+  @pending
   @id:scn~translation.migration-generator-fail-the-build-while-the-deployed-version-still-uses-a-deprecated-element~1
   # Covers: req~generate-the-migration-from-the-change-of-the-semantic-model~1
   Scenario: Fail the build while the deployed version still uses a deprecated element

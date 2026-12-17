@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import net.skycomposer.semanticgraph.model.SemanticModel;
+import net.skycomposer.semanticgraph.model.change.ModelChange;
 import net.skycomposer.semanticgraph.model.query.GraphQuery;
 import net.skycomposer.semanticgraph.model.query.SemanticQuery;
 import net.skycomposer.semanticgraph.sql.spi.GraphSqlQuery;
@@ -29,6 +30,11 @@ public final class PostgresqlDatabase implements SqlDatabase {
     // [impl -> dsn~sql-generated-by-a-module-per-database~1]
     public List<String> relationalSchema(final SemanticModel model, final Optional<String> schema) {
         return new RelationalSchemaTranslator(this.dialect, schema).translate(model);
+    }
+
+    @Override
+    public List<String> schemaChange(final ModelChange change, final Optional<String> schema) {
+        return new RelationalSchemaTranslator(this.dialect, schema).change(change);
     }
 
     @Override

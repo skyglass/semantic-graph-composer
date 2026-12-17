@@ -23,8 +23,10 @@ Read by the delivery pipeline skills (`deliver-a-request` and the steps it runs)
   `scn~<context>.<use-case>-<title>~<n>`; not yet implemented: `@pending` on the feature
 * Skills of this project for the steps: `derive-scenarios-from-acceptance-criteria`,
   `derive-the-semantic-model-from-scenarios`, `annotate-the-semantic-model`, `implement-issue`, `naming`
-* Model version: *not yet available* (`generate-the-migration-from-the-change-of-the-semantic-model`, which keeps the
-  deployed model as `META-INF/semanticgraph/model-<version>.json`); versioning: minor = compatible or deprecating,
+* Model version: computed by the plugin goal `migration` (GH-15, ADR-23), which keeps every released model as
+  `src/main/resources/META-INF/semantic-graph/releases/model-<major>.<minor>.json` and its migration as
+  `src/main/resources/db/migration/semanticgraph/V<n>__semantic_graph_<major>_<minor>.sql`; the release is
+  `semanticGraph.release`, the project's version by default; versioning: minor = compatible or deprecating,
   major = removes deprecated elements (maintainer, 2026-12-16)
 
 ## Build

@@ -13,7 +13,7 @@ Feature: add-a-beneficial-owner
     When version 2 adds the beneficial owner and deprecates the owner name
     Then no transfer is lost while version 2 rolls out
 
-  # Implemented by: generate-the-migration-from-the-change-of-the-semantic-model
+  # Implemented by: refuse-removing-a-deprecated-element-the-client-still-uses
   @pending
   @id:scn~add-a-beneficial-owner.refuses-an-early-removal~1
   # Covers: req~add-a-beneficial-owner~1

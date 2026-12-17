@@ -15,3 +15,4 @@ translated into SQL and into Apache AGE's property graph, with Hibernate and Spr
 * GH-9: Derive Scenarios from Backlog Acceptance Criteria
 * GH-11: Generate the Semantic Model from the Specification
 * GH-13: Apply the Relational Schema through the Gateway
+* GH-15: Generate the Migration from the Change of the Semantic Model

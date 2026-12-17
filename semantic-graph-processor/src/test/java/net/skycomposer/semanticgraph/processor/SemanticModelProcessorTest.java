@@ -84,4 +84,34 @@ class SemanticModelProcessorTest {
         assertThat(result.succeeded()).isTrue();
         assertThat(result.model()).isEmpty();
     }
+
+    // [utest -> dsn~migrations-from-the-difference-of-two-semantic-models~1]
+    @Test
+    void readsMembersDeprecatedForRemovalWithTheirSuccessorIntoTheModelAndTheOntology() {
+        final ProcessorCompilation.Result result = ProcessorCompilation.compile(Map.of(
+                "com.example.shop.Customer", "package com.example.shop;\n" + IMPORTS
+                        + "@Aggregate public class Customer {\n  @Identity String customerId;\n"
+                        + "  @Deprecated(since = \"2\", forRemoval = true) @Attribute(replacedBy = \"fullName\") String name;\n"
+                        + "  @Attribute String fullName;\n  @Deprecated @Attribute String nickname;\n"
+                        + "  @Deprecated(forRemoval = true) @Relation(replacedBy = \"contacts\") Set<Customer> friends;\n"
+                        + "  @Relation Set<Customer> contacts;\n}\n"));
+
+        assertThat(result.errors()).isEmpty();
+        final String json = result.model().orElseThrow();
+        final Concept customer = SemanticModelJson.read(json).requireConcept("Customer");
+        assertThat(customer.attribute("name").orElseThrow()).satisfies(name -> {
+            assertThat(name.deprecated()).isTrue();
+            assertThat(name.deprecatedSince()).isEqualTo("2");
+            assertThat(name.replacedBy()).isEqualTo("fullName");
+        });
+        assertThat(customer.attribute("nickname").orElseThrow().deprecated()).isFalse();
+        assertThat(customer.attribute("fullName").orElseThrow().deprecated()).isFalse();
+        assertThat(customer.relation("friends").orElseThrow()).satisfies(friends -> {
+            assertThat(friends.deprecatedSince()).isEqualTo("unspecified");
+            assertThat(friends.replacedBy()).isEqualTo("contacts");
+        });
+        assertThat(customer.relation("contacts").orElseThrow().deprecated()).isFalse();
+        assertThat(json.split("deprecatedSince", -1)).hasSize(3);
+        assertThat(result.ontology().orElseThrow()).contains("owl:deprecated true");
+    }
 }

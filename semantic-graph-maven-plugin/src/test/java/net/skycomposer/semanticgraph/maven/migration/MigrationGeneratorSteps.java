@@ -1,0 +1,253 @@
+package net.skycomposer.semanticgraph.maven.migration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
+
+import java.io.IOException;
+import java.io.StringWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.stream.Stream;
+
+import javax.tools.Diagnostic;
+import javax.tools.DiagnosticCollector;
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileObject;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.ToolProvider;
+
+import io.cucumber.java.After;
+import io.cucumber.java.Before;
+import io.cucumber.java.en.Given;
+import io.cucumber.java.en.Then;
+import io.cucumber.java.en.When;
+import net.skycomposer.semanticgraph.annotation.Datatype;
+import net.skycomposer.semanticgraph.maven.ModelReleaseException;
+import net.skycomposer.semanticgraph.maven.ModelReleases;
+import net.skycomposer.semanticgraph.model.Attribute;
+import net.skycomposer.semanticgraph.model.Concept;
+import net.skycomposer.semanticgraph.model.ConceptKind;
+import net.skycomposer.semanticgraph.model.SemanticModel;
+import net.skycomposer.semanticgraph.model.change.ChangeKind;
+import net.skycomposer.semanticgraph.model.owl.TurtleWriter;
+
+/**
+ * The build's steps of {@code migration-generator}: a temporary project whose sources keep the released models and
+ * migrations, released again with a compiled semantic model built in the steps.
+ */
+public class MigrationGeneratorSteps {
+    private static final Attribute IDENTITY = new Attribute("customerId", Datatype.TEXT, true);
+    private static final String MIGRATIONS = "db/migration/semanticgraph/";
+
+    private Path project;
+    private List<Attribute> attributes = new ArrayList<>();
+    private ModelReleases.Outcome outcome;
+    private ModelReleaseException refused;
+
+    @Before
+    public void aTemporaryProject() throws IOException {
+        this.project = Files.createTempDirectory("project");
+    }
+
+    @After
+    public void deleteTheProject() throws IOException {
+        try (Stream<Path> files = Files.walk(this.project)) {
+            for (final Path file : files.sorted(Comparator.reverseOrder()).toList()) {
+                Files.delete(file);
+            }
+        }
+    }
+
+    @Given("release {string} released the semantic model version {string} in which {string} has the attribute {string}")
+    public void released(final String release, final String version, final String concept, final String attribute) {
+        this.attributes = new ArrayList<>(List.of(new Attribute(attribute, Datatype.TEXT, false)));
+        assertThat(releases(release).release(model()).version()).hasValueSatisfying(
+                released -> assertThat(released).hasToString(version));
+    }
+
+    @Given("release {string} released the semantic model version {string} in which {string} is deprecated for removal")
+    public void releasedDeprecated(final String release, final String version, final String member) {
+        released(String.valueOf(Integer.parseInt(release) - 1), "1.0", "Customer", member.split("\\.")[1]);
+        this.attributes = new ArrayList<>(List.of(new Attribute("name", Datatype.TEXT, false, release, "")));
+        assertThat(releases(release).release(model()).version()).hasValueSatisfying(
+                released -> assertThat(released).hasToString(version));
+    }
+
+    @Given("the compiled semantic model adds the attribute {string} to {string}")
+    public void addsAnAttribute(final String attribute, final String concept) {
+        this.attributes.add(new Attribute(attribute, Datatype.TEXT, false));
+    }
+
+    @Given("the compiled semantic model adds the required attribute {string} to {string}")
+    public void addsARequiredAttribute(final String attribute, final String concept) {
+        this.attributes.add(new Attribute(attribute, Datatype.TEXT, true));
+    }
+
+    @Given("the compiled semantic model adds {string} and deprecates {string} for removal since {string}, replaced by {string}")
+    public void deprecates(final String successor, final String member, final String since, final String replacedBy) {
+        this.attributes = new ArrayList<>(List.of(new Attribute(member, Datatype.TEXT, false, since, replacedBy),
+                new Attribute(successor, Datatype.TEXT, false)));
+    }
+
+    @Given("the compiled semantic model removes {string}")
+    public void removes(final String member) {
+        this.attributes.removeIf(attribute -> attribute.name().equals(member));
+    }
+
+    @Given("somebody edited line {int} of the released migration {string}")
+    public void edited(final int line, final String migration) throws IOException {
+        final Path file = resources().resolve(MIGRATIONS + migration);
+        final List<String> lines = new ArrayList<>(Files.readAllLines(file));
+        lines.set(line - 1, lines.get(line - 1) + " -- edited");
+        Files.write(file, lines);
+    }
+
+    // [at -> scn~translation.migration-generator-write-only-the-difference-as-the-next-migration~1]
+    // [at -> scn~translation.migration-generator-deprecate-an-element-before-removing-it~1]
+    // [at -> scn~translation.migration-generator-remove-a-deprecated-element-in-a-breaking-version~1]
+    // [at -> scn~translation.migration-generator-refuse-removing-an-element-that-was-not-deprecated~1]
+    // [at -> scn~translation.migration-generator-refuse-a-required-attribute-the-stored-rows-lack~1]
+    // [at -> scn~translation.migration-generator-refuse-a-released-migration-that-changed~1]
+    @When("the build releases the compiled semantic model as release {string}")
+    public void release(final String release) {
+        this.refused = catchThrowableOfType(ModelReleaseException.class, () -> this.outcome = releases(release)
+                .release(model()));
+    }
+
+    @Then("the migration {string} is written")
+    public void written(final String migration) {
+        assertThat(this.refused).isNull();
+        assertThat(this.outcome.migration()).contains(resources().resolve(MIGRATIONS + migration));
+        assertThat(classes().resolve(MIGRATIONS + migration)).exists();
+    }
+
+    @Then("it adds the column {string} to the table {string} and nothing else")
+    public void addsTheColumn(final String column, final String table) throws IOException {
+        assertThat(statements()).containsExactly("ALTER TABLE \"" + table + "\" ADD COLUMN IF NOT EXISTS \"" + column
+                + "\" TEXT");
+    }
+
+    @Then("the change is classified compatible as version {string}")
+    public void compatible(final String version) {
+        assertThat(this.outcome.kind()).isEqualTo(ChangeKind.COMPATIBLE);
+        assertThat(this.outcome.version()).hasValueSatisfying(next -> assertThat(next).hasToString(version));
+    }
+
+    @Then("the change is classified breaking as version {string}")
+    public void breaking(final String version) {
+        assertThat(this.outcome.kind()).isEqualTo(ChangeKind.BREAKING);
+        assertThat(this.outcome.version()).hasValueSatisfying(next -> assertThat(next).hasToString(version));
+    }
+
+    @Then("the migration {string} adds the column {string}, keeps the column {string}, and copies its values")
+    public void addsKeepsAndCopies(final String migration, final String added, final String kept) throws IOException {
+        written(migration);
+        assertThat(statements()).containsExactly(
+                "ALTER TABLE \"customer\" ADD COLUMN IF NOT EXISTS \"" + added + "\" TEXT",
+                "UPDATE \"customer\" SET \"" + added + "\" = \"" + kept + "\" WHERE \"" + added + "\" IS NULL");
+    }
+
+    @Then("the migration {string} drops the column {string}")
+    public void drops(final String migration, final String column) throws IOException {
+        written(migration);
+        assertThat(statements()).containsExactly("ALTER TABLE \"customer\" DROP COLUMN IF EXISTS \"" + column + "\"");
+    }
+
+    @Then("the ontology marks {string} owl:deprecated")
+    public void deprecatedInTheOntology(final String member) {
+        assertThat(TurtleWriter.write(model())).contains("ex:" + member + " a owl:DatatypeProperty ;")
+                .contains("owl:deprecated true", "sg:replacedBy ex:Customer.fullName");
+    }
+
+    @Then("a client that still uses {string} compiles with a deprecation warning")
+    public void clientWarned(final String member) throws IOException {
+        final Path sources = Files.createDirectories(this.project.resolve("client/com/example"));
+        Files.writeString(sources.resolve("CustomerBase.java"), """
+                package com.example;
+
+                public abstract class CustomerBase {
+                    @Deprecated(since = "2", forRemoval = true)
+                    @net.skycomposer.semanticgraph.annotation.Attribute(replacedBy = "fullName")
+                    protected String %s;
+                }
+                """.formatted(member));
+        Files.writeString(sources.resolve("Report.java"), """
+                package com.example;
+
+                public class Report {
+                    public String owner(final CustomerBase customer) {
+                        return customer.%s;
+                    }
+                }
+                """.formatted(member));
+        final JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+        final DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
+        try (StandardJavaFileManager files = compiler.getStandardFileManager(diagnostics, Locale.ROOT, null)) {
+            final boolean compiled = compiler.getTask(new StringWriter(), files, diagnostics, List.of("-proc:none",
+                    "-classpath", System.getProperty("java.class.path"), "-d", Files.createDirectories(this.project
+                            .resolve("client-classes")).toString()), null, files.getJavaFileObjects(
+                                    sources.resolve("CustomerBase.java"), sources.resolve("Report.java"))).call();
+            assertThat(compiled).isTrue();
+        }
+        assertThat(diagnostics.getDiagnostics()).anySatisfy(diagnostic -> {
+            assertThat(diagnostic.getKind()).isEqualTo(Diagnostic.Kind.MANDATORY_WARNING);
+            assertThat(diagnostic.getMessage(Locale.ROOT)).contains(member, "marked for removal");
+            assertThat(diagnostic.getSource().getName()).endsWith("Report.java");
+        });
+    }
+
+    @Then("the build fails with {string} naming {string} and asking to deprecate it first")
+    public void failsAskingToDeprecate(final String code, final String member) {
+        assertThat(this.refused).isNotNull();
+        assertThat(this.refused.problems()).singleElement().asString().startsWith(code + ":").contains(member,
+                "@Deprecated(since = ..., forRemoval = true)");
+    }
+
+    @Then("the build fails with {string} naming {string} and asking to add it as optional")
+    public void failsAskingForOptional(final String code, final String member) {
+        assertThat(this.refused).isNotNull();
+        assertThat(this.refused.problems()).singleElement().asString().startsWith(code + ":").contains(member,
+                "Add it as optional");
+    }
+
+    @Then("the build fails with {string} naming {string} at {string}")
+    public void fails(final String code, final String file, final String where) {
+        assertThat(this.refused).isNotNull();
+        assertThat(this.refused.problems()).singleElement().asString().startsWith(code + ":").contains(file, where);
+    }
+
+    @Then("no migration is written")
+    public void noMigration() throws IOException {
+        try (Stream<Path> files = Files.list(resources().resolve(MIGRATIONS))) {
+            assertThat(files.map(file -> file.getFileName().toString())).containsExactly(
+                    "V1__semantic_graph_1_0.sql");
+        }
+    }
+
+    private ModelReleases releases(final String release) {
+        return new ModelReleases(resources(), classes(), release);
+    }
+
+    private Path resources() {
+        return this.project.resolve("src/main/resources");
+    }
+
+    private Path classes() {
+        return this.project.resolve("target/classes");
+    }
+
+    private List<String> statements() throws IOException {
+        final String script = Files.readString(this.outcome.migration().orElseThrow()).replaceAll("(?m)^--.*$", "");
+        return Stream.of(script.split(";\n")).map(String::strip).filter(statement -> !statement.isEmpty()).toList();
+    }
+
+    private SemanticModel model() {
+        return new SemanticModel("urn:example#", "ex", List.of(new Concept("Customer", "com.example.Customer",
+                ConceptKind.AGGREGATE, "", "", List.of(), IDENTITY, this.attributes, List.of(), List.of(), false)),
+                List.of());
+    }
+}

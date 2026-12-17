@@ -10,8 +10,8 @@ Renamed on 2026-12-16 (maintainer): SG-1 became OS-1 (the first MVP) and OS-2, S
   applies them through the gateway; writes go through the gateway synchronously or asynchronously with idempotency
   keys; a new model version rolls out without a pause. **The OS-1 demo** is the reference project's demo with a
   client application generated from the acceptance criteria of its own backlog
-  (`demonstrate-a-client-application-generated-from-its-backlog`). Issues: done GH-1, GH-3, GH-5, GH-7, GH-9, GH-11, GH-13;
-  `generate-the-migration-from-the-change-of-the-semantic-model`,
+  (`demonstrate-a-client-application-generated-from-its-backlog`). Issues: done GH-1, GH-3, GH-5, GH-7, GH-9, GH-11, GH-13, GH-15;
+  `refuse-removing-a-deprecated-element-the-client-still-uses`,
   `write-aggregates-asynchronously-with-idempotency-keys`,
   `switch-a-client-application-to-a-new-model-version-through-the-gateway`,
   `demonstrate-a-client-application-generated-from-its-backlog`. Measured by: the driving example runs

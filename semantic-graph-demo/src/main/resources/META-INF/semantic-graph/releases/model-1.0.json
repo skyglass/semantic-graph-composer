@@ -1,0 +1,158 @@
+{
+  "release" : "1",
+  "version" : "1.0",
+  "model" : {
+    "namespace" : "https://money-trail.example/ontology#",
+    "prefix" : "mt",
+    "concepts" : [ {
+      "name" : "Account",
+      "javaType" : "net.skycomposer.moneytrail.AccountBase",
+      "kind" : "AGGREGATE",
+      "label" : "Account",
+      "definition" : "An account at the bank that holds money and sends and receives transfers.",
+      "broader" : [ ],
+      "identity" : {
+        "name" : "accountNumber",
+        "type" : "TEXT",
+        "required" : true
+      },
+      "attributes" : [ {
+        "name" : "kind",
+        "type" : "TEXT",
+        "required" : true
+      }, {
+        "name" : "ownerName",
+        "type" : "TEXT",
+        "required" : false
+      }, {
+        "name" : "balance",
+        "type" : "DECIMAL",
+        "required" : false
+      } ],
+      "relations" : [ {
+        "name" : "paidTo",
+        "target" : "Account",
+        "cardinality" : "MANY",
+        "inverse" : "",
+        "transitive" : false,
+        "symmetric" : false
+      } ],
+      "rules" : [ ],
+      "asynchronousWrites" : false
+    }, {
+      "name" : "Customer",
+      "javaType" : "net.skycomposer.moneytrail.CustomerBase",
+      "kind" : "AGGREGATE",
+      "label" : "Customer",
+      "definition" : "A person or company that owns accounts at the bank.",
+      "broader" : [ ],
+      "identity" : {
+        "name" : "customerId",
+        "type" : "TEXT",
+        "required" : true
+      },
+      "attributes" : [ {
+        "name" : "fullName",
+        "type" : "TEXT",
+        "required" : true
+      } ],
+      "relations" : [ {
+        "name" : "owns",
+        "target" : "Account",
+        "cardinality" : "MANY",
+        "inverse" : "",
+        "transitive" : false,
+        "symmetric" : false
+      }, {
+        "name" : "coOwnerOf",
+        "target" : "Customer",
+        "cardinality" : "MANY",
+        "inverse" : "",
+        "transitive" : false,
+        "symmetric" : true
+      } ],
+      "rules" : [ ],
+      "asynchronousWrites" : false
+    }, {
+      "name" : "Transfer",
+      "javaType" : "net.skycomposer.moneytrail.TransferBase",
+      "kind" : "AGGREGATE",
+      "label" : "Transfer",
+      "definition" : "An amount of money sent from one account to another at a moment.",
+      "broader" : [ ],
+      "identity" : {
+        "name" : "transferId",
+        "type" : "UUID",
+        "required" : true
+      },
+      "attributes" : [ {
+        "name" : "amount",
+        "type" : "DECIMAL",
+        "required" : true
+      }, {
+        "name" : "bookedAt",
+        "type" : "TIMESTAMP",
+        "required" : true
+      } ],
+      "relations" : [ {
+        "name" : "source",
+        "target" : "Account",
+        "cardinality" : "ONE",
+        "inverse" : "",
+        "transitive" : false,
+        "symmetric" : false
+      }, {
+        "name" : "target",
+        "target" : "Account",
+        "cardinality" : "ONE",
+        "inverse" : "",
+        "transitive" : false,
+        "symmetric" : false
+      } ],
+      "rules" : [ {
+        "id" : "dom~money-trail.transfer-ring~1",
+        "statement" : "Transfers that come back to the account they started from within 30 days form a ring, and every account of the ring is flagged."
+      } ],
+      "asynchronousWrites" : true
+    }, {
+      "name" : "BusinessAccount",
+      "javaType" : "net.skycomposer.moneytrail.BusinessAccountBase",
+      "kind" : "CONCEPT",
+      "label" : "BusinessAccount",
+      "definition" : "An account held by a company.",
+      "broader" : [ "Account" ],
+      "identity" : null,
+      "attributes" : [ ],
+      "relations" : [ ],
+      "rules" : [ ],
+      "asynchronousWrites" : false
+    } ],
+    "events" : [ {
+      "name" : "MoneyTransferred",
+      "javaType" : "net.skycomposer.moneytrail.MoneyTransferred",
+      "aggregate" : "Transfer",
+      "version" : 1,
+      "fields" : [ {
+        "name" : "transferId",
+        "type" : "UUID",
+        "required" : false
+      }, {
+        "name" : "source",
+        "type" : "TEXT",
+        "required" : false
+      }, {
+        "name" : "target",
+        "type" : "TEXT",
+        "required" : false
+      }, {
+        "name" : "amount",
+        "type" : "DECIMAL",
+        "required" : false
+      }, {
+        "name" : "bookedAt",
+        "type" : "TIMESTAMP",
+        "required" : false
+      } ]
+    } ]
+  }
+}

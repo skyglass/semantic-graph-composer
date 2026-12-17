@@ -13,9 +13,19 @@ import net.skycomposer.semanticgraph.annotation.Datatype;
 import net.skycomposer.semanticgraph.model.Attribute;
 import net.skycomposer.semanticgraph.model.Concept;
 import net.skycomposer.semanticgraph.model.ConceptKind;
+import net.skycomposer.semanticgraph.model.Names;
 import net.skycomposer.semanticgraph.model.Relationship;
 import net.skycomposer.semanticgraph.model.SemanticModel;
-import net.skycomposer.semanticgraph.model.Names;
+import net.skycomposer.semanticgraph.model.change.ModelChange;
+import net.skycomposer.semanticgraph.model.change.ModelChangeStep;
+import net.skycomposer.semanticgraph.model.change.ModelChangeStep.AddAttribute;
+import net.skycomposer.semanticgraph.model.change.ModelChangeStep.AddConcept;
+import net.skycomposer.semanticgraph.model.change.ModelChangeStep.AddRelationship;
+import net.skycomposer.semanticgraph.model.change.ModelChangeStep.CopyValues;
+import net.skycomposer.semanticgraph.model.change.ModelChangeStep.Deprecate;
+import net.skycomposer.semanticgraph.model.change.ModelChangeStep.MakeOptional;
+import net.skycomposer.semanticgraph.model.change.ModelChangeStep.RemoveAttribute;
+import net.skycomposer.semanticgraph.model.change.ModelChangeStep.RemoveRelationship;
 import net.skycomposer.semanticgraph.sql.spi.SqlDialect;
 
 /**
@@ -85,6 +95,73 @@ public final class RelationalSchemaTranslator {
             tables.put(Names.table(concept), columns);
         }
         return tables;
+    }
+
+    /**
+     * @param change a safe change of a released model
+     * @return the statements that change the released model's tables into the compiled model's, in order
+     */
+    // [impl -> dsn~migrations-from-the-difference-of-two-semantic-models~1]
+    public List<String> change(final ModelChange change) {
+        final List<String> statements = new ArrayList<>();
+        for (final ModelChangeStep step : change.steps()) {
+            final Concept concept = step.concept();
+            if (!concept.stored()) {
+                continue;
+            }
+            final String table = qualified(Names.table(concept));
+            switch (step) {
+                case AddConcept add -> table(change.next(), add.concept(), statements);
+                case AddAttribute add -> statements.add("ALTER TABLE " + table + " ADD COLUMN IF NOT EXISTS "
+                        + q(Names.column(add.attribute())) + " " + type(add.attribute()));
+                case AddRelationship add -> addRelation(change.next(), concept, add.relation(), statements);
+                case MakeOptional optional -> statements.add("ALTER TABLE " + table + " ALTER COLUMN "
+                        + q(Names.column(optional.attribute())) + " DROP NOT NULL");
+                case Deprecate deprecate -> {
+                    // The column stays until a later version removes the member.
+                }
+                case CopyValues copy -> statements.add("UPDATE " + table + " SET " + q(Names.column(copy.successor()))
+                        + " = " + copied(copy) + " WHERE " + q(Names.column(copy.successor())) + " IS NULL");
+                case RemoveAttribute remove -> statements.add("ALTER TABLE " + table + " DROP COLUMN IF EXISTS "
+                        + q(Names.column(remove.attribute())));
+                case RemoveRelationship remove -> statements.add(removeRelation(change.previous(), concept,
+                        remove.relation()));
+            }
+        }
+        return List.copyOf(statements);
+    }
+
+    private String copied(final CopyValues copy) {
+        final String column = q(Names.column(copy.from()));
+        return copy.from().type() == copy.successor().type() ? column
+                : "CAST(" + column + " AS " + type(copy.successor()) + ")";
+    }
+
+    private void addRelation(final SemanticModel model, final Concept concept, final Relationship relation,
+            final List<String> statements) {
+        final Concept target = model.requireConcept(relation.target());
+        final String table = Names.table(concept);
+        if (target.kind() == ConceptKind.VALUE_OBJECT) {
+            statements.add("ALTER TABLE " + qualified(table) + " ADD COLUMN IF NOT EXISTS "
+                    + q(Names.valueColumn(relation)) + " " + this.dialect.columnType(Datatype.JSON));
+        } else if (relation.cardinality() == Cardinality.MANY) {
+            statements.addAll(linkTable(concept, relation, target));
+        } else {
+            final String column = Names.referenceColumn(relation);
+            statements.add("ALTER TABLE " + qualified(table) + " ADD COLUMN IF NOT EXISTS " + q(column) + " "
+                    + type(target.identity()));
+            statements.add(index(table, column));
+        }
+    }
+
+    private String removeRelation(final SemanticModel model, final Concept concept, final Relationship relation) {
+        final Concept target = model.requireConcept(relation.target());
+        if (target.kind() != ConceptKind.VALUE_OBJECT && relation.cardinality() == Cardinality.MANY) {
+            return "DROP TABLE IF EXISTS " + qualified(Names.linkTable(concept, relation));
+        }
+        final String column = target.kind() == ConceptKind.VALUE_OBJECT ? Names.valueColumn(relation)
+                : Names.referenceColumn(relation);
+        return "ALTER TABLE " + qualified(Names.table(concept)) + " DROP COLUMN IF EXISTS " + q(column);
     }
 
     private void table(final SemanticModel model, final Concept concept, final List<String> statements) {
