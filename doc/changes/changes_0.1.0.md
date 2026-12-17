@@ -13,3 +13,4 @@ translated into SQL and into Apache AGE's property graph, with Hibernate and Spr
 * GH-5: Give Client Applications the Test Kit of the Library
 * GH-7: Specify the Driving Example from the Book
 * GH-9: Derive Scenarios from Backlog Acceptance Criteria
+* GH-11: Generate the Semantic Model from the Specification

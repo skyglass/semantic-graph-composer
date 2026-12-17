@@ -1,26 +1,32 @@
 # Money Trail Model
 
-The domain model of the bank, derived from the scenarios in [`specification/`](specification/). The annotated model
-in `src/main/java/net/skycomposer/moneytrail` is its code; the ontology's namespace is
-`https://money-trail.example/ontology`, prefix `mt`.
+The domain model of the bank, derived from the scenarios in [`specification/`](specification/). It is written in the
+format of a domain model of the semantic graph composer: `semantic-graph-maven-plugin` generates the annotated
+`*Base` classes from it, and the classes in `src/main/java/net/skycomposer/moneytrail` extend them.
+
+Ontology: `https://money-trail.example/ontology`, prefix `mt`
 
 ## Concepts
 
-| Concept | Kind | Identity | Attributes | Relationships |
-|---|---|---|---|---|
-| Customer | aggregate | `customerId` | `fullName` (required) | `owns` many Account; `coOwnerOf` many Customer, symmetric |
-| Account | aggregate | `accountNumber` | `kind` (required: personal or business), `ownerName` (deprecated in version 2), `balance` | `paidTo` many Account (direct transfers) |
-| BusinessAccount | concept, narrower than Account | none | none | none |
-| Transfer | aggregate, asynchronous writes | `transferId` | `amount` (required), `bookedAt` (required) | `source` one Account; `target` one Account |
+| Concept | Kind | Identity | Attributes | Relationships | Broader | Definition |
+|---|---|---|---|---|---|---|
+| Customer | aggregate | `customerId`: TEXT | `fullName`: TEXT, required | `owns` many Account; `coOwnerOf` many Customer, symmetric | none | A person or company that owns accounts at the bank. |
+| Account | aggregate | `accountNumber`: TEXT | `kind`: TEXT, required; `ownerName`: TEXT; `balance`: DECIMAL | `paidTo` many Account | none | An account at the bank that holds money and sends and receives transfers. |
+| BusinessAccount | concept | none | none | none | Account | An account held by a company. |
+| Transfer | aggregate, asynchronous writes | `transferId`: UUID | `amount`: DECIMAL, required; `bookedAt`: TIMESTAMP, required | `source` one Account; `target` one Account | none | An amount of money sent from one account to another at a moment. |
+
+An account's `kind` is `personal` or `business`; `ownerName` is replaced by the beneficial owner in version 2;
+`paidTo` holds the accounts an account sent money to directly.
 
 ## Rules
 
-* `dom~money-trail.transfer-ring~1`: transfers that come back to the account they started from within 30 days form a
-  ring, and every account of the ring is flagged (`flag-suspicious-transfers`).
+* `dom~money-trail.transfer-ring~1` on Transfer: Transfers that come back to the account they started from within 30 days form a ring, and every account of the ring is flagged.
 
 ## Events
 
-* `MoneyTransferred` (version 1) of Transfer: `transferId`, `source`, `target`, `amount`, `bookedAt`.
+| Event | Aggregate | Version | Fields |
+|---|---|---|---|
+| MoneyTransferred | Transfer | 1 | `transferId`: UUID; `source`: TEXT; `target`: TEXT; `amount`: DECIMAL; `bookedAt`: TIMESTAMP |
 
 ## Questions
 

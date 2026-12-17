@@ -127,10 +127,17 @@ generator writes an annotated `<Concept>Base` per concept and never the develope
 <Concept>Base`, which holds the behaviour. A generated file is never edited; the specification is changed and the
 build generates again.
 
-Status: proposed
+Evidence (GH-11): `semantic-graph-maven-plugin`'s `generate` goal writes the abstract, annotated `*Base` classes,
+the domain events, and the package's `@Ontology` from `model.md` into `target/generated-sources/semantic-graph`;
+`ModelGeneratorTest` and the scenarios of `semantic-model-generator` prove it, and Money Trail's generated model equals
+its reviewed golden files.
+
+Status: draft
 
 Covers:
 - `constr~spec-driven-development~1`
+
+Needs: impl, utest
 
 
 #### ADR-22: The generated ontology stays within the OWL 2 RL profile

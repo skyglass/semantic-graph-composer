@@ -137,19 +137,41 @@ A Cucumber run takes the same kit through its lease: `GatewayEnvironment.acquire
 `isolated(prefix)` for each scenario's schema, and `GatewayEnvironment.release()` in an `@AfterAll` hook
 (`semantic-graph-demo/src/it/java/net/skycomposer/moneytrail/gateway/FollowTheMoneySteps.java`).
 
-## Checking a specification
+## Generating the model and checking the specification
 
-A client application checks that its scenarios are derived from its backlog in the words of its model with one test
-of `semantic-graph-test` (`semantic-graph-demo/src/test/java/net/skycomposer/moneytrail/MoneyTrailSpecificationTest.java`):
+A client application generates its annotated model from its `model.md` and checks its specification with
+`semantic-graph-maven-plugin` (ADR-20), as `semantic-graph-demo/pom.xml` does:
 
-```java
-SpecificationCheck.of(Path.of("doc/backlog"), Path.of("doc/specification"), Path.of("doc/model.md")).verify();
+```xml
+<plugin>
+    <groupId>net.skycomposer.semanticgraph</groupId>
+    <artifactId>semantic-graph-maven-plugin</artifactId>
+    <version>${semantic-graph.version}</version>
+    <executions>
+        <execution>
+            <goals>
+                <goal>check</goal>
+                <goal>generate</goal>
+            </goals>
+            <configuration>
+                <packageName>com.example.bank</packageName>
+            </configuration>
+        </execution>
+    </executions>
+</plugin>
 ```
 
-Each scenario names its links in comments above `Scenario:`: `# Criterion: follow-the-money/1`,
-`# Question: follow-the-money/1`, and `# Uses: Customer.owns, Account.paidTo`
-(`doc/design/domain/specification/model.md`, "Links of a scenario"). The library checks its own layout with
-`SpecificationLayout` (ADR-12, ADR-13).
+* `generate` writes an abstract, annotated `<Concept>Base` per concept, the domain events, and the package's
+  `@Ontology` into `target/generated-sources/semantic-graph`; the developer writes `<Concept> extends <Concept>Base`
+  with the behaviour. The format of `model.md` is in `doc/design/domain/semantic-model/model.md` ("The format of a
+  domain model"); a row outside it fails the build with `E-SGR-GEN-n`, naming the file and the line.
+* `check` refuses an acceptance criterion or competency question without a scenario, and a scenario that uses a
+  concept the model lacks. Each scenario names its links in comments above `Scenario:`: `# Criterion: follow-the-money/1`,
+  `# Question: follow-the-money/1`, and `# Uses: Customer.owns, Account.paidTo`
+  (`doc/design/domain/specification/model.md`, "Links of a scenario"). Without the plugin, a test can call
+  `SpecificationCheck.of(backlog, scenarios, model).verify()` of `semantic-graph-test`.
+
+The library checks its own layout with `SpecificationLayout` (ADR-12, ADR-13).
 
 ## The driving example: Money Trail
 
@@ -164,8 +186,8 @@ source scripts/testcontainers-env.sh
 ```
 
 Its scenarios are `@pending` until the library issue named in each scenario's comment makes them work. CI builds it in
-both workflows. Its hand-written annotated model is the expected output of
-`generate-the-semantic-model-from-the-specification`.
+both workflows. Its annotated `*Base` classes are generated from `doc/model.md`, and
+`GeneratedModelGoldenTest` compares them with the reviewed golden files in `src/test/resources/golden`.
 
 ## Error codes
 
@@ -182,6 +204,7 @@ Highest number in use:
 | `E-SGR-SPR` | `semantic-graph-spring` | 0 |
 | `E-SGR-TEST` | `semantic-graph-test-gateway` | 1 |
 | `E-SGR-SPEC` | `semantic-graph-test` (specification checks) | 10 |
+| `E-SGR-GEN` | `semantic-graph-maven-plugin` | 7 |
 
 ## The reference project
 
