@@ -27,6 +27,10 @@
             </dependency>
             <dependency>
                 <groupId>net.skycomposer.semanticgraph</groupId>
+                <artifactId>semantic-graph-sql-postgresql</artifactId>
+            </dependency>
+            <dependency>
+                <groupId>net.skycomposer.semanticgraph</groupId>
                 <artifactId>semantic-graph-hibernate</artifactId>
             </dependency>
             <dependency>
@@ -37,6 +41,12 @@
                 <groupId>org.springframework</groupId>
                 <artifactId>spring-jdbc</artifactId>
             </dependency>
+        <dependency>
+            <!-- Optional: the library's migrations run when the application uses Spring Boot's Flyway (ADR-23). -->
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-flyway</artifactId>
+            <optional>true</optional>
+        </dependency>
         <dependency>
             <!-- Optional: the Hibernate settings apply only when the application uses Hibernate with Spring Boot. -->
             <groupId>org.springframework.boot</groupId>

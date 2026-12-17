@@ -1,4 +1,4 @@
-package net.skycomposer.semanticgraph.translator.sql;
+package net.skycomposer.semanticgraph.sql.spi;
 
 import net.skycomposer.semanticgraph.annotation.Datatype;
 

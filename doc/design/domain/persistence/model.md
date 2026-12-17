@@ -1,6 +1,6 @@
 # Persistence Model
 
-Persistence runs the client application's object-relational mapping through SQL Gateway Composer: Hibernate (and later other ORMs) with the gateway's JDBC driver and the dialect of the database behind it, asynchronous writes for the aggregates that ask for them, Spring Boot auto-configuration and Spring Data JPA repositories, and a property graph that stays in step with the committed aggregates.
+Persistence runs the client application's object-relational mapping through SQL Gateway Composer, and applies the relational schema the library generates as Flyway migrations: Hibernate (and later other ORMs) with the gateway's JDBC driver and the dialect of the database behind it, asynchronous writes for the aggregates that ask for them, Spring Boot auto-configuration and Spring Data JPA repositories, and a property graph that stays in step with the committed aggregates.
 
 The terms are defined in the [glossary](../glossary.md); the requirements are listed in the [feature](feature.md).
 
@@ -13,4 +13,6 @@ The terms are defined in the [glossary](../glossary.md); the requirements are li
 | Spring Boot configuration | `SemanticGraphAutoConfiguration`, `SemanticGraphTemplate` | semantic-graph-spring | IMPLEMENTED |
 | Semantic repository method | none yet | semantic-graph-spring | PLANNED |
 | Graph projector | none yet | semantic-graph-hibernate | PLANNED |
+| Relational schema migrator | `SqlArtifacts`, `MigrationMojo` (semantic-graph-maven-plugin), `SemanticGraphMigrations` | semantic-graph-spring | IMPLEMENTED |
+| Native analytical query | `NativeQueryCheck` (semantic-graph-sql-postgresql), `CheckMojo`, `SemanticGraphTemplate.nativeQuery` | semantic-graph-spring | IMPLEMENTED |
 | Test gateway provider | `@SemanticGraphTest`, `GatewayEnvironment` | semantic-graph-test-gateway | PLANNED |

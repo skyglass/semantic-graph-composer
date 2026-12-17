@@ -14,9 +14,9 @@ import net.skycomposer.semanticgraph.spring.SemanticGraphTemplate;
 import net.skycomposer.semanticgraph.test.RandomModels;
 import net.skycomposer.semanticgraph.test.gateway.GatewayEnvironment.TestSchema;
 import net.skycomposer.semanticgraph.test.gateway.SemanticGraphTest;
-import net.skycomposer.semanticgraph.translator.Names;
+import net.skycomposer.semanticgraph.model.Names;
 import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
-import net.skycomposer.semanticgraph.translator.sql.PostgresqlDialect;
+import net.skycomposer.semanticgraph.sql.postgresql.PostgresqlDatabase;
 
 /**
  * Fifty random semantic models through the real gateway (ADR-32): the relational schema and the property graph of each
@@ -36,7 +36,7 @@ class RandomSchemasThroughTheGatewayIT {
             final SemanticModel model = models.get(i);
             dropTheTablesOfThePreviousModel(jdbc, random.schema());
             final SemanticGraphTemplate template = new SemanticGraphTemplate(jdbc, new SemanticGraphTranslator(model,
-                    new PostgresqlDialect(), Optional.of(random.schema()), random.graph() + "_" + i));
+                    new PostgresqlDatabase(), Optional.of(random.schema()), random.graph() + "_" + i));
             template.createRelationalSchema();
             template.createGraphSchema();
             template.createRelationalSchema();

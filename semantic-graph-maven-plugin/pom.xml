@@ -27,6 +27,10 @@
             <artifactId>semantic-graph-test</artifactId>
         </dependency>
         <dependency>
+            <groupId>net.skycomposer.semanticgraph</groupId>
+            <artifactId>semantic-graph-sql-postgresql</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.apache.maven</groupId>
             <artifactId>maven-plugin-api</artifactId>
             <version>${maven-plugin-api.version}</version>

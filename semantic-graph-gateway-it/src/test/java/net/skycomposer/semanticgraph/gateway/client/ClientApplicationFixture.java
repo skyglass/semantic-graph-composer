@@ -12,8 +12,8 @@ import net.skycomposer.semanticgraph.gateway.ShopModel;
 import net.skycomposer.semanticgraph.spring.SemanticGraphTemplate;
 import net.skycomposer.semanticgraph.test.gateway.GatewayEnvironment.TestSchema;
 import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
-import net.skycomposer.semanticgraph.translator.query.SemanticQuery;
-import net.skycomposer.semanticgraph.translator.sql.PostgresqlDialect;
+import net.skycomposer.semanticgraph.model.query.SemanticQuery;
+import net.skycomposer.semanticgraph.sql.postgresql.PostgresqlDatabase;
 
 /**
  * The test of a client application, run by the scenarios of {@code test-gateway-provider} through JUnit's test kit,
@@ -41,7 +41,7 @@ public abstract class ClientApplicationFixture {
     void savesAndReadsACustomer(final TestSchema schema) {
         final JdbcTemplate jdbc = new JdbcTemplate(schema.dataSource());
         final SemanticGraphTemplate template = new SemanticGraphTemplate(jdbc, new SemanticGraphTranslator(
-                ShopModel.MODEL, new PostgresqlDialect(), Optional.of(schema.schema()), schema.graph()));
+                ShopModel.MODEL, new PostgresqlDatabase(), Optional.of(schema.schema()), schema.graph()));
         template.createRelationalSchema();
         final SemanticQuery customer = SemanticQuery.from("Customer").where("customerId", customerId);
         final int before = template.query(customer).size();

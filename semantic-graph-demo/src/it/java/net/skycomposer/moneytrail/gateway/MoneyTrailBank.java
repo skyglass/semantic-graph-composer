@@ -10,11 +10,13 @@ import org.springframework.jdbc.core.SqlParameterValue;
 
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.SemanticModels;
+import net.skycomposer.semanticgraph.spring.SemanticGraphMigrations;
 import net.skycomposer.semanticgraph.spring.SemanticGraphTemplate;
 import net.skycomposer.semanticgraph.test.gateway.GatewayEnvironment.TestSchema;
 import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
-import net.skycomposer.semanticgraph.translator.query.SemanticQuery;
-import net.skycomposer.semanticgraph.translator.sql.PostgresqlDialect;
+import net.skycomposer.semanticgraph.model.query.SemanticQuery;
+import net.skycomposer.semanticgraph.sql.postgresql.PostgresqlDatabase;
+import net.skycomposer.semanticgraph.model.Names;
 
 /**
  * Money Trail on a test schema of the gateway: its tables and graph from the demo's compiled semantic model, the seed
@@ -41,14 +43,30 @@ public final class MoneyTrailBank {
     }
 
     private SemanticGraphTranslator translator() {
-        return new SemanticGraphTranslator(MODEL, new PostgresqlDialect(), Optional.of(this.schema.schema()),
+        return new SemanticGraphTranslator(MODEL, new PostgresqlDatabase(), Optional.of(this.schema.schema()),
                 this.schema.graph());
     }
 
-    /** Creates the bank's tables and property graph; applying them again changes nothing. */
-    public void open() {
-        this.overSql.createRelationalSchema();
+    /**
+     * Applies the migration the build generated from the bank's semantic model with Flyway, through the gateway, and
+     * creates the property graph; opening it again changes nothing.
+     *
+     * @return the number of migrations applied
+     */
+    public int open() {
+        final int applied = SemanticGraphMigrations.apply(this.schema.dataSource(), Optional.of(this.schema.schema()),
+                MoneyTrailBank.class.getClassLoader()).migrationsExecuted;
         this.overGraph.createGraphSchema();
+        return applied;
+    }
+
+    /**
+     * @param customer the customer's identity
+     * @return the accounts the customer's accounts paid directly, from the native query {@code accounts-paid-by}
+     */
+    public List<String> paidByNatively(final String customer) {
+        return this.overSql.nativeQuery("accounts-paid-by", Map.of("customer", customer)).stream()
+                .map(row -> String.valueOf(row.get("account_number"))).toList();
     }
 
     /** @return the bank's tables */

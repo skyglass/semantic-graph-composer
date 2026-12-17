@@ -8,8 +8,8 @@ The terms are defined in the [glossary](../glossary.md); the requirements are li
 
 | Domain element | Java | Module | Status |
 |---|---|---|---|
-| Relational schema | `sql.RelationalSchemaTranslator`, `sql.SqlDialect` | semantic-graph-translator | IMPLEMENTED |
+| Relational schema | `RelationalSchemaTranslator`, `PostgresqlDialect` (`SqlDatabase`, `SqlDialect` of the SPI) | semantic-graph-sql-postgresql | IMPLEMENTED |
 | Property graph | `graph.GraphSchemaTranslator` | semantic-graph-translator | IMPLEMENTED |
-| Semantic query | `query.SemanticQuery` | semantic-graph-translator | IMPLEMENTED |
-| SQL query | `query.SqlQueryTranslator`, `query.SqlQuery` | semantic-graph-translator | IMPLEMENTED |
-| Graph query | `query.CypherQueryTranslator`, `graph.AgeQueryTranslator` | semantic-graph-translator | IMPLEMENTED |
+| Semantic query | `query.SemanticQuery`, `query.QueryPath` | semantic-graph-model | IMPLEMENTED |
+| SQL query | `SqlQueryTranslator` (`SqlQuery` of the SPI) | semantic-graph-sql-postgresql | IMPLEMENTED |
+| Graph query | `query.CypherQueryTranslator` (semantic-graph-translator), `AgeQueryTranslator` (`GraphSqlQuery` of the SPI) | semantic-graph-sql-postgresql | IMPLEMENTED |

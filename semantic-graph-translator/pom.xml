@@ -11,7 +11,7 @@
     </parent>
     <artifactId>semantic-graph-translator</artifactId>
     <name>Semantic graph translator</name>
-    <description>Translates the semantic model and semantic queries into SQL of a dialect and into openCypher, run on PostgreSQL through Apache AGE (ADR-5 to ADR-8)</description>
+    <description>Translates the semantic model and semantic queries into the SQL of a database module and into openCypher (ADR-5 to ADR-8, ADR-33)</description>
     <dependencies>
             <dependency>
                 <groupId>net.skycomposer.semanticgraph</groupId>
@@ -20,6 +20,15 @@
             <dependency>
                 <groupId>net.skycomposer.semanticgraph</groupId>
                 <artifactId>semantic-graph-model</artifactId>
+            </dependency>
+            <dependency>
+                <groupId>net.skycomposer.semanticgraph</groupId>
+                <artifactId>semantic-graph-sql-spi</artifactId>
+            </dependency>
+            <dependency>
+                <groupId>net.skycomposer.semanticgraph</groupId>
+                <artifactId>semantic-graph-sql-postgresql</artifactId>
+                <scope>test</scope>
             </dependency>
             <dependency>
                 <groupId>tools.jackson.core</groupId>

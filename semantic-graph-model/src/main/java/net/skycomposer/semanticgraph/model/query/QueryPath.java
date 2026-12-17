@@ -1,4 +1,4 @@
-package net.skycomposer.semanticgraph.translator.query;
+package net.skycomposer.semanticgraph.model.query;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,23 +17,29 @@ import net.skycomposer.semanticgraph.model.SemanticModel;
  * @param steps    the resolved steps
  * @param selected the selected attributes of the last step's concept
  */
-record QueryPath(List<ResolvedStep> steps, List<Attribute> selected) {
+public record QueryPath(List<ResolvedStep> steps, List<Attribute> selected) {
     /**
      * @param concept the concept the step reaches
      * @param via     the relationship it follows; {@code null} for the first step
      * @param filters its filters, each with its attribute
      */
-    record ResolvedStep(Concept concept, Relationship via, List<ResolvedFilter> filters) {
+    public record ResolvedStep(Concept concept, Relationship via, List<ResolvedFilter> filters) {
     }
 
     /**
      * @param attribute the filtered attribute
      * @param value     the value it must equal
      */
-    record ResolvedFilter(Attribute attribute, Object value) {
+    public record ResolvedFilter(Attribute attribute, Object value) {
     }
 
-    static QueryPath resolve(final SemanticModel model, final SemanticQuery query) {
+    /**
+     * @param model the semantic model
+     * @param query a semantic query
+     * @return the query resolved against the model
+     * @throws SemanticGraphException when the query names a concept, relationship, or attribute the model lacks
+     */
+    public static QueryPath resolve(final SemanticModel model, final SemanticQuery query) {
         final List<ResolvedStep> steps = new ArrayList<>();
         Concept current = null;
         for (final SemanticQuery.Step step : query.steps()) {
@@ -82,7 +88,13 @@ record QueryPath(List<ResolvedStep> steps, List<Attribute> selected) {
         return concept.relations().stream().map(Relationship::name).toList().toString();
     }
 
-    static SemanticGraphException refusal(final String code, final String message, final String mitigation) {
+    /**
+     * @param code       the error code
+     * @param message    what happened
+     * @param mitigation what to do
+     * @return the refusal of a query
+     */
+    public static SemanticGraphException refusal(final String code, final String message, final String mitigation) {
         return new SemanticGraphException(ErrorMessage.of(code, message, mitigation));
     }
 }

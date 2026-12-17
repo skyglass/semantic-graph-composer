@@ -7,7 +7,10 @@ import java.util.Map;
 
 import net.skycomposer.semanticgraph.model.Attribute;
 import net.skycomposer.semanticgraph.model.SemanticModel;
-import net.skycomposer.semanticgraph.translator.Names;
+import net.skycomposer.semanticgraph.model.Names;
+import net.skycomposer.semanticgraph.model.query.SemanticQuery;
+import net.skycomposer.semanticgraph.model.query.QueryPath;
+import net.skycomposer.semanticgraph.model.query.GraphQuery;
 
 /**
  * Translates a semantic query into openCypher over the property graph (ADR-8): the path is one pattern of vertex and edge

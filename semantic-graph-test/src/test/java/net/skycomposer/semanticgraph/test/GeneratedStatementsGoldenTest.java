@@ -15,11 +15,11 @@ import net.skycomposer.semanticgraph.model.Relationship;
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.owl.TurtleWriter;
 import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
-import net.skycomposer.semanticgraph.translator.graph.AgeQuery;
-import net.skycomposer.semanticgraph.translator.query.GraphQuery;
-import net.skycomposer.semanticgraph.translator.query.SemanticQuery;
-import net.skycomposer.semanticgraph.translator.query.SqlQuery;
-import net.skycomposer.semanticgraph.translator.sql.PostgresqlDialect;
+import net.skycomposer.semanticgraph.sql.spi.GraphSqlQuery;
+import net.skycomposer.semanticgraph.model.query.GraphQuery;
+import net.skycomposer.semanticgraph.model.query.SemanticQuery;
+import net.skycomposer.semanticgraph.sql.spi.SqlQuery;
+import net.skycomposer.semanticgraph.sql.postgresql.PostgresqlDatabase;
 
 /**
  * The generated DDL, Cypher, and OWL of the shop model against their reviewed golden files in
@@ -41,7 +41,7 @@ class GeneratedStatementsGoldenTest {
                     List.of(new Relationship("partOf", "Category", Cardinality.OPTIONAL, "", true, false)), false)),
             List.of());
     private static final SemanticGraphTranslator TRANSLATOR = new SemanticGraphTranslator(SHOP,
-            new PostgresqlDialect(), Optional.of("shop"), "shop_graph");
+            new PostgresqlDatabase(), Optional.of("shop"), "shop_graph");
     private static final SemanticQuery PATH = SemanticQuery.from("Customer").where("fullName", "Ada")
             .follow("placed").follow("contains").select("title");
 
@@ -66,7 +66,7 @@ class GeneratedStatementsGoldenTest {
     @Test
     void theCypherOfAPathQueryMatchesItsGoldenFile() {
         final GraphQuery cypher = TRANSLATOR.toCypher(PATH);
-        final AgeQuery age = TRANSLATOR.toAgeSql(PATH);
+        final GraphSqlQuery age = TRANSLATOR.toGraphSql(PATH);
         GoldenFile.assertMatches(GOLDEN.resolve("path-query.cypher"), cypher.cypher() + "\n// parameters: "
                 + cypher.parameters() + "\n// columns: " + cypher.columns() + "\n// through Apache AGE:\n"
                 + age.sql() + "\n// parameter map: " + age.parameters().orElse(""));

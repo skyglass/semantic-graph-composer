@@ -14,11 +14,10 @@ import net.skycomposer.semanticgraph.model.SemanticGraphException;
 import net.skycomposer.semanticgraph.translator.ModelBuilder;
 import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
 import net.skycomposer.semanticgraph.translator.graph.GraphSchemaTranslator;
-import net.skycomposer.semanticgraph.translator.query.GraphQuery;
-import net.skycomposer.semanticgraph.translator.query.SemanticQuery;
-import net.skycomposer.semanticgraph.translator.query.SqlQuery;
-import net.skycomposer.semanticgraph.translator.sql.PostgresqlDialect;
-import net.skycomposer.semanticgraph.translator.sql.RelationalSchemaTranslator;
+import net.skycomposer.semanticgraph.model.query.GraphQuery;
+import net.skycomposer.semanticgraph.model.query.SemanticQuery;
+import net.skycomposer.semanticgraph.sql.spi.SqlQuery;
+import net.skycomposer.semanticgraph.sql.postgresql.PostgresqlDatabase;
 
 /**
  * The glue of {@code relational-schema-translator}, {@code graph-schema-translator}, and
@@ -88,15 +87,14 @@ public class TranslationSteps {
     // [at -> scn~translation.relational-schema-translator-keeps-a-value-object-in-a-json-column~1]
     @When("the semantic model is translated into relational tables")
     public void translateIntoTables() {
-        this.statements = new RelationalSchemaTranslator(new PostgresqlDialect(), Optional.empty())
-                .translate(this.model.build());
+        this.statements = new PostgresqlDatabase().relationalSchema(this.model.build(), Optional.empty());
     }
 
     // [at -> scn~translation.graph-schema-translator-translates-concepts-into-vertex-and-edge-labels~1]
     @When("the semantic model is translated into the property graph {string}")
     public void translateIntoTheGraph(final String graphName) {
         this.graph = graphName;
-        this.statements = new GraphSchemaTranslator(new PostgresqlDialect(), graphName).translate(this.model.build());
+        this.statements = new GraphSchemaTranslator(new PostgresqlDatabase().dialect(), graphName).translate(this.model.build());
     }
 
     // [at -> scn~translation.semantic-query-translator-translates-a-path-query-into-sql-joins~1]
@@ -196,7 +194,7 @@ public class TranslationSteps {
     }
 
     private SemanticGraphTranslator translator() {
-        return new SemanticGraphTranslator(this.model.build(), new PostgresqlDialect(), Optional.empty(), "shop_graph");
+        return new SemanticGraphTranslator(this.model.build(), new PostgresqlDatabase(), Optional.empty(), "shop_graph");
     }
 
     private String createTable(final String table) {

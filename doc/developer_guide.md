@@ -16,8 +16,9 @@
 * `pom.xml`: the root aggregator, with the module list and the OpenFastTrace trace over `doc/` and every module.
 * `parent/pom.xml`: `semantic-graph-parent`, with the version (`revision`), every library and plugin version (the
   Spring Boot and Cucumber BOMs), and the test configuration.
-* `semantic-graph-annotations/`, `semantic-graph-model/`, `semantic-graph-processor/`, `semantic-graph-translator/`,
-  `semantic-graph-hibernate/`, `semantic-graph-spring/`: see the [building block view](design/building_block_view.md).
+* `semantic-graph-annotations/`, `semantic-graph-model/`, `semantic-graph-processor/`, `semantic-graph-sql-spi/`,
+  `semantic-graph-sql-postgresql/`, `semantic-graph-translator/`, `semantic-graph-hibernate/`, `semantic-graph-spring/`,
+  `semantic-graph-maven-plugin/`: see the [building block view](design/building_block_view.md).
 * `doc/design/domain/`: the domain model of each bounded context, with its requirements and executable scenarios.
 * `doc/backlog/`, `doc/changesets/`, `doc/changes/`: planned, completed, and released work.
 * `doc/reference-material/`: the log of the book's chapters and what each changed.
@@ -152,6 +153,7 @@ A client application generates its annotated model from its `model.md` and check
             <goals>
                 <goal>check</goal>
                 <goal>generate</goal>
+                <goal>migration</goal>
             </goals>
             <configuration>
                 <packageName>com.example.bank</packageName>
@@ -170,6 +172,19 @@ A client application generates its annotated model from its `model.md` and check
   `# Question: follow-the-money/1`, and `# Uses: Customer.owns, Account.paidTo`
   (`doc/design/domain/specification/model.md`, "Links of a scenario"). Without the plugin, a test can call
   `SpecificationCheck.of(backlog, scenarios, model).verify()` of `semantic-graph-test`.
+
+* `check` also refuses, after compiling, a native analytical query in `src/main/resources/semanticgraph/queries/<name>.sql`
+  that is not one `SELECT`, names a table or column the compiled semantic model lacks, or has a value written into its
+  SQL (`E-SGR-SQL-1` to `-5`, naming the query, its line, and the table, column, or value). The application runs it
+  with `SemanticGraphTemplate.nativeQuery(name, parameters)`, every value bound to its named parameter (`:account`).
+* `migration` writes the Flyway migration of the relational schema, `db/migration/semanticgraph/V1__semantic_graph.sql`,
+  into the compiled classes, with the SQL module of the database (`semantic-graph-sql-postgresql`, no ORM, ADR-33).
+  With Spring Boot's Flyway on the class path (`spring-boot-starter-flyway` and `flyway-database-postgresql`),
+  `semantic-graph-spring` applies it at start through the application's data source, so through the gateway, after
+  the application's own migrations and with a history table of its own, `semantic_graph_schema_history` (ADR-23);
+  `semantic-graph.migrations.enabled=false` turns it off. Without Spring Boot, `SemanticGraphMigrations.apply` does
+  the same. Until `generate-the-migration-from-the-change-of-the-semantic-model`, `V1` is regenerated from the whole
+  model, so a model change needs a fresh schema.
 
 The library checks its own layout with `SpecificationLayout` (ADR-12, ADR-13).
 
@@ -199,12 +214,13 @@ Highest number in use:
 |---|---|---|
 | `E-SGR-MOD` | `semantic-graph-model` | 10 |
 | `E-SGR-PROC` | `semantic-graph-processor` | 10 |
-| `E-SGR-TRN` | `semantic-graph-translator` | 5 |
+| `E-SGR-TRN` | `semantic-graph-model` and `semantic-graph-sql-postgresql` (semantic queries) | 5 |
 | `E-SGR-HIB` | `semantic-graph-hibernate` | 2 |
-| `E-SGR-SPR` | `semantic-graph-spring` | 0 |
+| `E-SGR-SPR` | `semantic-graph-spring` | 1 |
 | `E-SGR-TEST` | `semantic-graph-test-gateway` | 1 |
 | `E-SGR-SPEC` | `semantic-graph-test` (specification checks) | 10 |
 | `E-SGR-GEN` | `semantic-graph-maven-plugin` | 7 |
+| `E-SGR-SQL` | `semantic-graph-sql-postgresql` (native queries) | 5 |
 
 ## The reference project
 
