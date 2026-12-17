@@ -1,6 +1,6 @@
 # Record the Domain Events of Every Aggregate
 
-**Milestone:** OS-2
+**Milestone:** OS-1
 
 ## Goal
 
@@ -9,8 +9,11 @@ Record the domain events of every change of an aggregate in the same transaction
 ## Design (proposed, to be confirmed with the maintainer)
 
 * An event table per aggregate, generated from the semantic model's `@DomainEvent` types, append-only, with the event's version and JSON payload.
-* The library's own aggregate repository collects the events an aggregate registered (jMolecules `@DomainEvent` style) and writes them with the change, with SQL from the database's module (ADR-33); the optional Hibernate adapter does the same.
-* Moved to OS-2 (maintainer, 2026-12-16): the applications of one account work together through these events (`run-several-applications-of-one-account-together-in-a-business-process`).
+* **One source of truth (handoff of SQL Gateway Composer, maintainer, 2026-12-17):** the event table is the source of truth, written in the same SQL transaction as the state
+  rows and under the transaction's idempotency key; the gateway's transaction log carries both, so a replay or a new
+  analytical database starts from a checkpoint plus the log, and the event table stays queryable as plain SQL.
+* The library's own aggregate repository collects the events an aggregate registered (jMolecules `@DomainEvent` style) and writes them with the change, with SQL from the database's module (ADR-33).
+* Moved to OS-1 (handoff of SQL Gateway Composer, maintainer, 2026-12-17), so the gateway's OS-1 demo of time travel and replay runs on the library's annotations; it was in OS-2 for `run-several-applications-of-one-account-together-in-a-business-process` (maintainer, 2026-12-16), which still uses it. Time travel and replay themselves are `replay-from-event-sourcing-checkpoints` and `query-current-state-and-history-in-the-analytical-database` (OS-3); time partitions are `partition-the-event-tables-by-recording-time`.
 * The ontology publishes each event type (already done by ADR-4); the graph gets an edge from the event to its aggregate later, when the book asks for it.
 * Each recorded event is also provenance (book, chapters 10 and 13): a `prov:Activity` associated with the gateway login as `prov:Agent`, that generated the aggregate's new state; `separate-schema-instances-and-provenance-into-named-graphs` puts it in a named graph.
 * **Security:** none beyond the data source's own login.
