@@ -1,0 +1,106 @@
+package net.skycomposer.semanticgraph.maven;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * The machine-read parts of a {@code model.md}: its ontology, its concept table, its rules, and its events
+ * ({@code doc/design/domain/semantic-model/model.md}, "The format of a domain model").
+ *
+ * @param file      the file it was read from
+ * @param namespace the ontology's namespace, when the file names it
+ * @param prefix    the ontology's prefix, possibly empty
+ * @param concepts  the rows of the concept table, in file order
+ * @param rules     the rules, in file order
+ * @param events    the events, in file order
+ */
+public record DomainModel(Path file, Optional<String> namespace, String prefix, List<ConceptRow> concepts,
+        List<RuleRow> rules, List<EventRow> events) {
+    /** The kind of a concept. */
+    public enum Kind {
+        /** An aggregate root. */
+        AGGREGATE,
+        /** An entity inside an aggregate. */
+        ENTITY,
+        /** A value object. */
+        VALUE_OBJECT,
+        /** A concept of the taxonomy, without storage. */
+        CONCEPT
+    }
+
+    /** How many targets a relationship has. */
+    public enum Multiplicity {
+        /** Exactly one. */
+        ONE,
+        /** None or one. */
+        OPTIONAL,
+        /** Any number. */
+        MANY
+    }
+
+    /**
+     * A row of the concept table.
+     *
+     * @param name                the concept
+     * @param kind                its kind
+     * @param asynchronousWrites  whether its writes are asynchronous
+     * @param identity            its identity
+     * @param attributes          its attributes
+     * @param relationships       its relationships
+     * @param broader             its broader concepts
+     * @param definition          its definition, possibly empty
+     * @param line                the row's line in the file
+     */
+    public record ConceptRow(String name, Kind kind, boolean asynchronousWrites, Optional<Field> identity,
+            List<Field> attributes, List<RelationshipCell> relationships, List<String> broader, String definition,
+            int line) {
+    }
+
+    /**
+     * An identity, attribute, or event field.
+     *
+     * @param name     its name
+     * @param datatype its datatype, one of the names of {@code Datatype}
+     * @param required whether it is required
+     */
+    public record Field(String name, String datatype, boolean required) {
+    }
+
+    /**
+     * A relationship of a concept.
+     *
+     * @param name         its name
+     * @param multiplicity how many targets it has
+     * @param target       the target concept
+     * @param inverse      its inverse's name, possibly empty
+     * @param symmetric    whether it holds both ways
+     * @param transitive   whether it is transitive
+     */
+    public record RelationshipCell(String name, Multiplicity multiplicity, String target, String inverse,
+            boolean symmetric, boolean transitive) {
+    }
+
+    /**
+     * A business rule.
+     *
+     * @param id        its OpenFastTrace domain item
+     * @param concept   the concept it belongs to
+     * @param statement what it says
+     * @param line      its line in the file
+     */
+    public record RuleRow(String id, String concept, String statement, int line) {
+    }
+
+    /**
+     * A domain event.
+     *
+     * @param name      the event
+     * @param aggregate its aggregate
+     * @param version   its version
+     * @param fields    its fields
+     * @param line      its line in the file
+     */
+    public record EventRow(String name, String aggregate, int version, List<Field> fields, int line) {
+    }
+}

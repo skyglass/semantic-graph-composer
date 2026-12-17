@@ -18,6 +18,10 @@ Read the issue's scenarios in time order and derive:
 5. **Rules:** each decision is a business rule with a `dom~` trace ID.
 6. **Events:** each fact a scenario makes true is a past-tense domain event of an aggregate, with its version.
 
+Write the Concepts table, the rules, and the events in the format of a domain model
+(`doc/design/domain/semantic-model/model.md`, "The format of a domain model"): `semantic-graph-maven-plugin` generates
+the annotated `<Concept>Base` classes from it (ADR-20), so a cell outside the grammar fails the build.
+
 Reuse an existing element before adding one; name with `naming`. Write the elements into the context's `model.md`
 (Concepts table and Code Mapping, `PLANNED`) and the glossary. Report the elements per scenario and the open
 questions, then stop for the maintainer.

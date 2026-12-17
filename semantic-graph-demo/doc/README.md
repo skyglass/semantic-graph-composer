@@ -7,8 +7,9 @@ past". It is laid out as a client application of the library:
 * [`specification/`](specification/) holds a requirement and its scenarios per issue, traced by the demo's own
   OpenFastTrace run;
 * [`model.md`](model.md) is the domain model derived from the scenarios;
-* `src/main/java` is the annotated model, written by hand and reviewed as the expected output that
-  `generate-the-semantic-model-from-the-specification` must reproduce from the backlog and the model.
+* `semantic-graph-maven-plugin` generates the annotated `*Base` classes from `model.md` and checks the
+  specification; `src/main/java` holds only the subclasses with the behaviour, and the golden files in
+  `src/test/resources/golden` are the reviewed output of the generator.
 
 Every scenario is `@pending` until the library issue named in its comment makes it work; the story of the demo
 script is in the library's backlog issue `demonstrate-a-client-application-generated-from-its-backlog`. All names

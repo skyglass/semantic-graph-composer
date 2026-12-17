@@ -51,6 +51,23 @@
     <build>
         <plugins>
             <plugin>
+                <!-- The annotated *Base classes come from doc/model.md, and the specification is checked (ADR-20). -->
+                <groupId>net.skycomposer.semanticgraph</groupId>
+                <artifactId>semantic-graph-maven-plugin</artifactId>
+                <version>${project.version}</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>check</goal>
+                            <goal>generate</goal>
+                        </goals>
+                        <configuration>
+                            <packageName>net.skycomposer.moneytrail</packageName>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
                 <!-- The tests through the gateway: always traced, compiled only with the profile below. -->
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>build-helper-maven-plugin</artifactId>
