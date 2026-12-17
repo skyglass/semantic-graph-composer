@@ -23,7 +23,8 @@ Let a Spring Data JPA repository declare semantic queries as methods, answered f
 ## Dependencies
 
 * `create-the-property-graph-through-the-gateway`
-* `give-hibernate-writes-their-idempotency-keys` (deferred), or the maintainer's decision to bring JPA back into the product
+* `run-an-existing-jpa-application-through-the-gateway-unchanged` (deferred), which brings Spring Data JPA back into the
+  product
 
 ## Demo Slice (the driving example)
 
