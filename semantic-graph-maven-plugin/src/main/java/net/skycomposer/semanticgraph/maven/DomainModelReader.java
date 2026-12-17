@@ -28,9 +28,11 @@ final class DomainModelReader {
             "TIMESTAMP", "UUID", "JSON");
     private static final Pattern ONTOLOGY = Pattern.compile("Ontology: `([^`]+)`(?:, prefix `([^`]*)`)?.*");
     private static final Pattern NAME = Pattern.compile("[A-Z][A-Za-z0-9]*");
-    private static final Pattern FIELD = Pattern.compile("`([a-z][A-Za-z0-9]*)`: ([A-Za-z]+)(, required)?");
+    private static final String DEPRECATION = "(?:, deprecated since ([0-9][0-9A-Za-z.]*)(?:, replaced by ([a-z][A-Za-z0-9]*))?)?";
+    private static final Pattern FIELD = Pattern.compile("`([a-z][A-Za-z0-9]*)`: ([A-Za-z]+)(, required)?" + DEPRECATION);
     private static final Pattern RELATIONSHIP = Pattern.compile(
-            "`([a-z][A-Za-z0-9]*)` (one|optional|many) ([A-Za-z0-9]+)((?:, (?:inverse [a-z][A-Za-z0-9]*|symmetric|transitive))*)");
+            "`([a-z][A-Za-z0-9]*)` (one|optional|many) ([A-Za-z0-9]+)((?:, (?:inverse [a-z][A-Za-z0-9]*|symmetric|transitive))*)"
+                    + DEPRECATION);
     private static final Pattern RULE = Pattern.compile("\\* `(dom~[^`]+)` on ([A-Za-z0-9]+): (.+)");
 
     private final Path file;
@@ -165,7 +167,8 @@ final class DomainModelReader {
         final Matcher field = FIELD.matcher(cell.strip());
         if (!field.matches()) {
             problem("E-SGR-GEN-1", line, row, "has the cell '" + cell.strip() + "', which is not `name`: DATATYPE.",
-                    "Write it as `name`: DATATYPE, with ', required' when it is required.");
+                    "Write it as `name`: DATATYPE, with ', required' when it is required, and ', deprecated since 2,"
+                            + " replaced by other' when it is deprecated.");
             return Optional.empty();
         }
         if (!DATATYPES.contains(field.group(2))) {
@@ -173,7 +176,8 @@ final class DomainModelReader {
                     "Use one of " + DATATYPES.stream().sorted().toList() + ".");
             return Optional.empty();
         }
-        return Optional.of(new Field(field.group(1), field.group(2), field.group(3) != null));
+        return Optional.of(new Field(field.group(1), field.group(2), field.group(3) != null, field.group(4),
+                field.group(5)));
     }
 
     private Optional<RelationshipCell> relationship(final String cell, final int line, final String row) {
@@ -181,14 +185,16 @@ final class DomainModelReader {
         if (!relationship.matches()) {
             problem("E-SGR-GEN-1", line, row, "has the relationship '" + cell.strip() + "', which is not `name` one|optional|many"
                     + " Target.", "Write it as `name` many Target, with ', inverse name', ', symmetric', or"
-                            + " ', transitive' when they hold.");
+                            + " ', transitive' when they hold, and ', deprecated since 2, replaced by other' when it is"
+                            + " deprecated.");
             return Optional.empty();
         }
         final String modifiers = relationship.group(4);
         final Matcher inverse = Pattern.compile("inverse ([a-z][A-Za-z0-9]*)").matcher(modifiers);
         return Optional.of(new RelationshipCell(relationship.group(1), Multiplicity.valueOf(relationship.group(2)
                 .toUpperCase(java.util.Locale.ROOT)), relationship.group(3), inverse.find() ? inverse.group(1) : "",
-                modifiers.contains("symmetric"), modifiers.contains("transitive")));
+                modifiers.contains("symmetric"), modifiers.contains("transitive"), relationship.group(5),
+                relationship.group(6)));
     }
 
     private void problem(final String code, final int line, final String row, final String what,

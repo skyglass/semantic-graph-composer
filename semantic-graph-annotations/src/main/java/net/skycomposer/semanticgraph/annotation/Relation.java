@@ -28,4 +28,10 @@ public @interface Relation {
 
     /** @return whether the relationship holds in both directions */
     boolean symmetric() default false;
+
+    /**
+     * @return the relationship or attribute that replaces this one, when it is {@link Deprecated deprecated for
+     *         removal}; empty when it has no successor
+     */
+    String replacedBy() default "";
 }

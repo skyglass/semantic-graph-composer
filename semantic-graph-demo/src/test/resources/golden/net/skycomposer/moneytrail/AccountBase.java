@@ -20,7 +20,8 @@ public abstract class AccountBase {
     @Attribute(required = true)
     protected String kind;
 
-    @Attribute
+    @Deprecated(since = "2", forRemoval = true)
+    @Attribute(replacedBy = "beneficialOwner")
     protected String ownerName;
 
     @Attribute
@@ -28,4 +29,7 @@ public abstract class AccountBase {
 
     @Relation
     protected Set<AccountBase> paidTo;
+
+    @Relation
+    protected CustomerBase beneficialOwner;
 }

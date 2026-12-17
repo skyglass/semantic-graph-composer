@@ -63,8 +63,15 @@ public record DomainModel(Path file, Optional<String> namespace, String prefix, 
      * @param name     its name
      * @param datatype its datatype, one of the names of {@code Datatype}
      * @param required whether it is required
+     * @param deprecatedSince the version since which it is deprecated for removal; empty when it is not
+     * @param replacedBy      the member that replaces it; empty when it has none
      */
-    public record Field(String name, String datatype, boolean required) {
+    public record Field(String name, String datatype, boolean required, String deprecatedSince, String replacedBy) {
+        /** Replaces a missing deprecation with empty strings. */
+        public Field {
+            deprecatedSince = deprecatedSince == null ? "" : deprecatedSince;
+            replacedBy = replacedBy == null ? "" : replacedBy;
+        }
     }
 
     /**
@@ -76,9 +83,16 @@ public record DomainModel(Path file, Optional<String> namespace, String prefix, 
      * @param inverse      its inverse's name, possibly empty
      * @param symmetric    whether it holds both ways
      * @param transitive   whether it is transitive
+     * @param deprecatedSince the version since which it is deprecated for removal; empty when it is not
+     * @param replacedBy   the member that replaces it; empty when it has none
      */
     public record RelationshipCell(String name, Multiplicity multiplicity, String target, String inverse,
-            boolean symmetric, boolean transitive) {
+            boolean symmetric, boolean transitive, String deprecatedSince, String replacedBy) {
+        /** Replaces a missing deprecation with empty strings. */
+        public RelationshipCell {
+            deprecatedSince = deprecatedSince == null ? "" : deprecatedSince;
+            replacedBy = replacedBy == null ? "" : replacedBy;
+        }
     }
 
     /**

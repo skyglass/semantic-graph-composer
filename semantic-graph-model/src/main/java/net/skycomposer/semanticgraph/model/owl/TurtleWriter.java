@@ -95,6 +95,7 @@ public final class TurtleWriter {
         } else if (attribute.required()) {
             lines.add("sg:required true");
         }
+        deprecation(lines, p, concept, attribute.deprecatedSince(), attribute.replacedBy());
         subject(out, p + concept.name() + "." + attribute.name() + " a owl:DatatypeProperty"
                 + (identity ? ", owl:FunctionalProperty" : ""), lines);
     }
@@ -117,11 +118,26 @@ public final class TurtleWriter {
         lines.add("rdfs:domain " + p + concept.name());
         lines.add("rdfs:range " + p + relation.target());
         lines.add("sg:cardinality sg:" + relation.cardinality().name());
+        deprecation(lines, p, concept, relation.deprecatedSince(), relation.replacedBy());
         subject(out, iri + " a " + String.join(", ", types), lines);
         if (relation.hasInverse()) {
             subject(out, p + relation.target() + "." + relation.inverse() + " a owl:ObjectProperty",
                     List.of("rdfs:label " + literal(relation.inverse()), "owl:inverseOf " + iri,
                             "rdfs:domain " + p + relation.target(), "rdfs:range " + p + concept.name()));
+        }
+    }
+
+    /** A member deprecated for removal is {@code owl:deprecated}, with the version and its successor (ADR-23). */
+    // [impl -> dsn~migrations-from-the-difference-of-two-semantic-models~1]
+    private static void deprecation(final List<String> lines, final String p, final Concept concept,
+            final String since, final String replacedBy) {
+        if (since.isEmpty()) {
+            return;
+        }
+        lines.add("owl:deprecated true");
+        lines.add("sg:deprecatedSince " + literal(since));
+        if (!replacedBy.isEmpty()) {
+            lines.add("sg:replacedBy " + p + concept.name() + "." + replacedBy);
         }
     }
 

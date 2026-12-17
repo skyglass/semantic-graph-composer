@@ -12,6 +12,11 @@
     <artifactId>semantic-graph-model</artifactId>
     <name>Semantic model</name>
     <description>The semantic model of a subject area (concepts, attributes, relationships, rules, and events), its validation, its JSON form, and its OWL ontology in Turtle (ADR-3, ADR-4)</description>
+    <properties>
+        <!-- Mutation testing of the comparison of two semantic models (profile mutation, ADR-32). -->
+        <mutation.skip>false</mutation.skip>
+        <mutation.targets>net.skycomposer.semanticgraph.model.change.*</mutation.targets>
+    </properties>
     <dependencies>
             <dependency>
                 <groupId>net.skycomposer.semanticgraph</groupId>

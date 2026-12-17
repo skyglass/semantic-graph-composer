@@ -19,4 +19,10 @@ public @interface Attribute {
 
     /** @return whether every instance of the concept has a value */
     boolean required() default false;
+
+    /**
+     * @return the attribute that replaces this one, when it is {@link Deprecated deprecated for removal}: the migration
+     *         copies its values into the successor's column; empty when it has no successor
+     */
+    String replacedBy() default "";
 }

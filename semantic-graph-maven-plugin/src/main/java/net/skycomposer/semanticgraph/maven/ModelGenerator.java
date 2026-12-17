@@ -175,7 +175,10 @@ public final class ModelGenerator {
             if (attribute.required()) {
                 arguments.add("required = true");
             }
-            members.add("    " + annotation(imports, "Attribute") + (arguments.isEmpty() ? ""
+            if (!attribute.replacedBy().isEmpty()) {
+                arguments.add("replacedBy = " + literal(attribute.replacedBy()));
+            }
+            members.add("    " + deprecation(attribute.deprecatedSince()) + annotation(imports, "Attribute") + (arguments.isEmpty() ? ""
                     : "(" + String.join(", ", arguments) + ")") + "\n    protected " + type(imports,
                             attribute.datatype()) + " " + attribute.name() + ";\n");
         }
@@ -193,17 +196,26 @@ public final class ModelGenerator {
             if (relationship.symmetric()) {
                 arguments.add("symmetric = true");
             }
+            if (!relationship.replacedBy().isEmpty()) {
+                arguments.add("replacedBy = " + literal(relationship.replacedBy()));
+            }
             String target = relationship.target() + "Base";
             if (relationship.multiplicity() == Multiplicity.MANY) {
                 imports.add("java.util.Set");
                 target = "Set<" + target + ">";
             }
-            members.add("    " + annotation(imports, "Relation") + (arguments.isEmpty() ? ""
+            members.add("    " + deprecation(relationship.deprecatedSince()) + annotation(imports, "Relation") + (arguments.isEmpty() ? ""
                     : "(" + String.join(", ", arguments) + ")") + "\n    protected " + target + " "
                     + relationship.name() + ";\n");
         }
         body.append(String.join("\n", members)).append("}\n");
         return header(model) + "package " + this.packageName + ";\n\n" + imports(imports) + body;
+    }
+
+    /** A member deprecated in the domain model is deprecated for removal in Java, so javac warns its users. */
+    // [impl -> dsn~migrations-from-the-difference-of-two-semantic-models~1]
+    private static String deprecation(final String since) {
+        return since.isEmpty() ? "" : "@Deprecated(since = " + literal(since) + ", forRemoval = true)\n    ";
     }
 
     private String event(final DomainModel model, final EventRow event) {

@@ -153,7 +153,8 @@ final class ModelReader {
             } else if (attribute != null) {
                 final String name = attribute.value().isEmpty() ? field.getSimpleName().toString() : attribute.value();
                 datatype(field, attribute.type()).ifPresent(datatype -> attributes
-                        .add(new net.skycomposer.semanticgraph.model.Attribute(name, datatype, attribute.required())));
+                        .add(new net.skycomposer.semanticgraph.model.Attribute(name, datatype, attribute.required(),
+                                deprecatedSince(field), attribute.replacedBy())));
             } else if (relation != null) {
                 relation(type, field, relation).ifPresent(relations::add);
             }
@@ -212,7 +213,20 @@ final class ModelReader {
         }
         final String name = relation.value().isEmpty() ? field.getSimpleName().toString() : relation.value();
         return Optional.of(new Relationship(name, targetName.get(), cardinality, relation.inverse(),
-                relation.transitive(), relation.symmetric()));
+                relation.transitive(), relation.symmetric(), deprecatedSince(field), relation.replacedBy()));
+    }
+
+    /**
+     * @return the version since which a field is {@code @Deprecated(forRemoval = true)}, {@code unspecified} without
+     *         {@code since}; empty when it is not deprecated for removal
+     */
+    // [impl -> dsn~migrations-from-the-difference-of-two-semantic-models~1]
+    private static String deprecatedSince(final VariableElement field) {
+        final Deprecated deprecated = field.getAnnotation(Deprecated.class);
+        if (deprecated == null || !deprecated.forRemoval()) {
+            return "";
+        }
+        return deprecated.since().isBlank() ? "unspecified" : deprecated.since();
     }
 
     private boolean isCollection(final TypeMirror type) {

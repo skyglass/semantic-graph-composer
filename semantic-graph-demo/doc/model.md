@@ -11,11 +11,12 @@ Ontology: `https://money-trail.example/ontology`, prefix `mt`
 | Concept | Kind | Identity | Attributes | Relationships | Broader | Definition |
 |---|---|---|---|---|---|---|
 | Customer | aggregate | `customerId`: TEXT | `fullName`: TEXT, required | `owns` many Account; `coOwnerOf` many Customer, symmetric | none | A person or company that owns accounts at the bank. |
-| Account | aggregate | `accountNumber`: TEXT | `kind`: TEXT, required; `ownerName`: TEXT; `balance`: DECIMAL | `paidTo` many Account | none | An account at the bank that holds money and sends and receives transfers. |
+| Account | aggregate | `accountNumber`: TEXT | `kind`: TEXT, required; `ownerName`: TEXT, deprecated since 2, replaced by beneficialOwner; `balance`: DECIMAL | `paidTo` many Account; `beneficialOwner` optional Customer | none | An account at the bank that holds money and sends and receives transfers. |
 | BusinessAccount | concept | none | none | none | Account | An account held by a company. |
 | Transfer | aggregate, asynchronous writes | `transferId`: UUID | `amount`: DECIMAL, required; `bookedAt`: TIMESTAMP, required | `source` one Account; `target` one Account | none | An amount of money sent from one account to another at a moment. |
 
-An account's `kind` is `personal` or `business`; `ownerName` is replaced by the beneficial owner in version 2;
+An account's `kind` is `personal` or `business`; release 2 deprecates `ownerName` for the `beneficialOwner`, a later
+release removes it;
 `paidTo` holds the accounts an account sent money to directly.
 
 ## Rules
@@ -37,6 +38,8 @@ An account's `kind` is `personal` or `business`; `ownerName` is replaced by the 
 
 ## Planned changes
 
-* Version 2 adds the beneficial owner and deprecates `ownerName` (`add-a-beneficial-owner`).
+* Release 2 adds the beneficial owner and deprecates `ownerName` (`add-a-beneficial-owner`): semantic model version 1.1.
+* A later release removes `ownerName`, once no deployed release uses it
+  (`refuse-removing-a-deprecated-element-the-client-still-uses`).
 * "Client" becomes a synonym of Customer once the library describes synonyms
   (`describe-concepts-with-synonyms-in-several-languages`).

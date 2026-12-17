@@ -1,4 +1,4 @@
-# Mutation testing of the translators with PIT (ADR-32): once a week and on demand. It reports the mutation score and
+# Mutation testing of the translators and the migration generator with PIT (ADR-32): once a week and on demand. It reports the mutation score and
 # uploads the report; it fails no build yet, a threshold follows once the score is known. It needs no secret.
 name: Mutation testing
 on:
@@ -35,16 +35,20 @@ jobs:
             sleep 60
           done
           exit 1
-      - name: Mutation testing of the translators
+      - name: Mutation testing of the translators and the migration generator
         # bash with pipefail, so a failed build is not hidden by tee.
         shell: bash
         run: |
-          ./mvnw -B -ntp verify -Pmutation -pl semantic-graph-translator -am | tee mutation.log
+          ./mvnw -B -ntp verify -Pmutation -pl semantic-graph-model,semantic-graph-sql-postgresql,semantic-graph-translator,semantic-graph-maven-plugin -am | tee mutation.log
           grep -E '^>> (Generated|Line Coverage|Mutations with no coverage)' mutation.log >> "$GITHUB_STEP_SUMMARY"
       - name: Keep the mutation report
         if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: mutation-report
-          path: semantic-graph-translator/target/pit-reports/
+          path: |
+            semantic-graph-model/target/pit-reports/
+            semantic-graph-sql-postgresql/target/pit-reports/
+            semantic-graph-translator/target/pit-reports/
+            semantic-graph-maven-plugin/target/pit-reports/
           retention-days: 30

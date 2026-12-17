@@ -48,7 +48,7 @@ public final class MoneyTrailBank {
     }
 
     /**
-     * Applies the migration the build generated from the bank's semantic model with Flyway, through the gateway, and
+     * Applies the migrations of the bank's released semantic models with Flyway, through the gateway, and
      * creates the property graph; opening it again changes nothing.
      *
      * @return the number of migrations applied

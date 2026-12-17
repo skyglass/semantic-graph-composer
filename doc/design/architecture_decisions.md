@@ -270,30 +270,56 @@ its data source, which names the gateway (maintainer, 2026-12-16). The scripts a
 2026-12-17, option A of the gap review of `apply-the-relational-schema-through-the-gateway`).
 `semantic-graph-spring` runs them after the application's own Flyway migrations: Flyway refuses a schema that is not
 empty and has no history table of its own, so the generated scripts baseline such a schema at version 0, and the
-application's first migration still finds an empty schema. `V1` is the whole relational schema of the model
-(`apply-the-relational-schema-through-the-gateway`). The build keeps the deployed semantic model
-(`META-INF/semanticgraph/model-<version>.json`, the last one the database has) and compares the compiled model with
-it; only the difference becomes the next migration (`generate-the-migration-from-the-change-of-the-semantic-model`).
+application's first migration still finds an empty schema.
+
+**Released models (maintainer, 2026-12-17, G2 and G3 of the gap review of
+`generate-the-migration-from-the-change-of-the-semantic-model`).** The plugin goal `migration` keeps every released
+model in the application's sources, `META-INF/semantic-graph/releases/model-<major>.<minor>.json`, with the
+application release that released it, and its migration beside the others,
+`db/migration/semanticgraph/V<n>__semantic_graph_<major>_<minor>.sql`; the developer commits both. It compares the
+compiled model with the model of the last earlier application release and writes only the difference: `V1` is the
+whole relational schema, a later version only the statements of the change, and a version that leaves the tables as
+they are gets a model file but no migration. The files of the current release (`semanticGraph.release`, the
+project's version without `-SNAPSHOT` by default) are written again on every build while the release is the same, so
+the development of a release ends in one migration; the files of an earlier release are never written again, and the
+build fails (`E-SGR-MIG-6`) when they differ from what their models give, because Flyway refuses a migration that
+changed after it ran. The model version is computed, never written by the developer: `1.0` first, a new major
+version for a change that removes something, otherwise a new minor version, so the version tells a client whether
+it can keep running.
 
 A model changes safely in steps, like a deprecation in a programming language (maintainer, 2026-12-16):
 
-1. **Compatible:** an added concept, attribute, relationship, or nullable column.
-2. **Deprecating:** an element to be removed or replaced is marked with Java's own `@Deprecated(since = "<version>",
-   forRemoval = true)`. Its column stays; the ontology marks it `owl:deprecated true`; every client that still uses it
-   compiles with javac's deprecation warning. A rename or a type change is an addition plus the deprecation of the old
-   element, with the migration copying the data.
-3. **Breaking:** a later version removes only elements that an earlier deployed version deprecated.
+1. **Compatible:** an added concept, an added optional attribute or relationship, a required attribute made optional.
+2. **Deprecating:** an attribute or relationship to be removed or replaced is marked with Java's own
+   `@Deprecated(since = "<release>", forRemoval = true)`, and `@Attribute(replacedBy = ...)` or
+   `@Relation(replacedBy = ...)` names its successor; in `model.md`, `deprecated since <release>` and `replaced by
+   <member>`. Its column stays; the ontology marks it `owl:deprecated true` with `sg:deprecatedSince` and
+   `sg:replacedBy`; every client that still uses it compiles with javac's removal warning. When an attribute replaces
+   an attribute, the migration copies the values into the successor's column, cast when the datatype differs.
+3. **Breaking:** a later release removes only members that the released model deprecated; their columns and link
+   tables are dropped.
 
-A removal, rename, or type change of an element the deployed model has not deprecated fails the build, with an error
-code whose mitigation is to deprecate it first. Fixing the deprecations before the next version is the client's
-responsibility (maintainer, 2026-12-16): the build records in the deployed model which deprecated elements the client
-still uses, and fails a version that removes one of them, naming the client code to fix first. A model version that removes something is a new major version, any
-other a new minor version (maintainer, 2026-12-16), so the version tells a client whether it can keep running.
+The build refuses, each with an `E-SGR-MIG` error naming the element and the mitigation: a removal or rename of a
+member the released model has not deprecated (1), a removal of a concept (2), a change of a concept's kind, an
+identity, a datatype, or a relationship's target or cardinality (3), a required attribute or a relationship to exactly
+one target added to a stored concept, or an attribute made required (4), a successor the concept does not have (5),
+and a released migration that changed (6). Fixing the deprecations before the release that removes them is the
+client's responsibility (maintainer, 2026-12-16); the build that records which deprecated elements the client's code
+still uses, and refuses their removal, is `refuse-removing-a-deprecated-element-the-client-still-uses`. The property
+graph is still created at start (backlog 008). The test kit's `MigrationHistory` replays the migrations through the
+gateway from an empty schema and from every earlier version, with a row in every table, and checks that they give
+the newest model's relational schema and keep the rows.
 
-Status: proposed
+Evidence (GH-15): `ModelChangeTest`, `SchemaChangeTest`, `ModelReleasesTest`, `TurtleWriterTest`,
+`SemanticModelProcessorTest`, `ModelGeneratorTest`, the scenarios of `migration-generator`, and Money Trail's
+`MoneyTrailSchemaIT` through the gateway.
+
+Status: draft
 
 Covers:
 - `constr~one-semantic-model-for-every-store~1`
+
+Needs: impl, utest
 
 ## SQL Gateway Composer
 

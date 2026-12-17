@@ -108,6 +108,25 @@ class ModelGeneratorTest {
                 .anySatisfy(problem -> assertThat(problem).startsWith("E-SGR-GEN-5:").contains("BasketFilled"));
     }
 
+    // [utest -> dsn~migrations-from-the-difference-of-two-semantic-models~1]
+    @Test
+    void writesADeprecatedMemberDeprecatedForRemovalWithItsSuccessor() throws IOException {
+        final ModelGenerator.Generated generated = generate(HEADER
+                + "| Account | aggregate | `accountNumber`: TEXT | `ownerName`: TEXT, deprecated since 2, replaced by"
+                + " beneficialOwner; `nickname`: TEXT, required, deprecated since 3 | `beneficialOwner` optional"
+                + " Account; `paidTo` many Account, inverse paidBy, deprecated since 2.1 | none | An account. |\n");
+
+        assertThat(generated.problems()).isEmpty();
+        assertThat(generated.sources().get("com/example/AccountBase.java")).contains(
+                "    @Deprecated(since = \"2\", forRemoval = true)\n    @Attribute(replacedBy = \"beneficialOwner\")\n"
+                        + "    protected String ownerName;",
+                "    @Deprecated(since = \"3\", forRemoval = true)\n    @Attribute(required = true)\n"
+                        + "    protected String nickname;",
+                "@Deprecated(since = \"2.1\", forRemoval = true)\n"
+                        + "    @Relation(inverse = \"paidBy\")\n    protected Set<AccountBase> paidTo;",
+                "    @Relation\n    protected AccountBase beneficialOwner;");
+    }
+
     private ModelGenerator.Generated generate(final String model) throws IOException {
         final Path file = Files.createDirectories(this.project.resolve("doc")).resolve("model.md");
         Files.writeString(file, model);

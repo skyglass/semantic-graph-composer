@@ -12,6 +12,11 @@
     <artifactId>semantic-graph-translator</artifactId>
     <name>Semantic graph translator</name>
     <description>Translates the semantic model and semantic queries into the SQL of a database module and into openCypher (ADR-5 to ADR-8, ADR-33)</description>
+    <properties>
+        <!-- Mutation testing of the translators (profile mutation, ADR-32). -->
+        <mutation.skip>false</mutation.skip>
+        <mutation.targets>net.skycomposer.semanticgraph.translator.*</mutation.targets>
+    </properties>
     <dependencies>
             <dependency>
                 <groupId>net.skycomposer.semanticgraph</groupId>
@@ -60,50 +65,4 @@
                 <scope>test</scope>
             </dependency>
     </dependencies>
-    <profiles>
-        <profile>
-            <!-- Mutation testing of the translators (ADR-32): ./mvnw verify -Pmutation -pl semantic-graph-translator -am,
-                 weekly in mutation.yml; the report is target/pit-reports/index.html. -->
-            <id>mutation</id>
-            <build>
-                <plugins>
-                    <plugin>
-                        <groupId>org.pitest</groupId>
-                        <artifactId>pitest-maven</artifactId>
-                        <version>${pitest.version}</version>
-                        <dependencies>
-                            <dependency>
-                                <groupId>org.pitest</groupId>
-                                <artifactId>pitest-junit5-plugin</artifactId>
-                                <version>${pitest-junit5-plugin.version}</version>
-                            </dependency>
-                        </dependencies>
-                        <configuration>
-                            <targetClasses>
-                                <param>net.skycomposer.semanticgraph.translator.*</param>
-                            </targetClasses>
-                            <targetTests>
-                                <param>net.skycomposer.semanticgraph.translator.*</param>
-                            </targetTests>
-                            <outputFormats>
-                                <param>HTML</param>
-                                <param>XML</param>
-                            </outputFormats>
-                            <timestampedReports>false</timestampedReports>
-                            <threads>2</threads>
-                        </configuration>
-                        <executions>
-                            <execution>
-                                <id>mutation-coverage</id>
-                                <phase>verify</phase>
-                                <goals>
-                                    <goal>mutationCoverage</goal>
-                                </goals>
-                            </execution>
-                        </executions>
-                    </plugin>
-                </plugins>
-            </build>
-        </profile>
-    </profiles>
 </project>
