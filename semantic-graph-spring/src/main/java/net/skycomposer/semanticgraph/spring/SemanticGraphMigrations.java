@@ -1,5 +1,10 @@
 package net.skycomposer.semanticgraph.spring;
 
+import net.skycomposer.semanticgraph.model.SemanticGraphException;
+import net.skycomposer.semanticgraph.model.ErrorMessage;
+import org.flywaydb.core.api.MigrationInfo;
+import java.util.List;
+import java.util.ArrayList;
 import java.util.Optional;
 
 import javax.sql.DataSource;
@@ -52,6 +57,36 @@ public final class SemanticGraphMigrations {
                 .failOnMissingLocations(false);
         schema.ifPresent(configuration::schemas);
         target.ifPresent(configuration::target);
-        return configuration.load().migrate();
+        final Flyway flyway = configuration.load();
+        final List<String> known = new ArrayList<>();
+        final List<String> ahead = new ArrayList<>();
+        for (final MigrationInfo migration : flyway.info().all()) {
+            if (migration.getVersion() == null) {
+                continue;
+            }
+            (migration.getState().name().startsWith("FUTURE") ? ahead : known).add(migration.getVersion().getVersion());
+        }
+        refuseADatabaseTooFarAhead(schema.orElse("of the connection"), known, ahead);
+        return flyway.migrate();
+    }
+
+    /**
+     * A client starts against a database of its own release or the next one, an old instance during a rollout, and
+     * refuses one two or more releases ahead (ADR-24): their migrations may have dropped what it still uses.
+     *
+     * @param schema the schema of the tables
+     * @param known  the releases the client has migrations for
+     * @param ahead  the releases the database has and the client does not know
+     * @throws SemanticGraphException {@code E-SGR-SPR-6} when the database is two or more releases ahead
+     */
+    // [impl -> dsn~every-model-version-switches-without-a-pause~1]
+    static void refuseADatabaseTooFarAhead(final String schema, final List<String> known, final List<String> ahead) {
+        if (ahead.size() >= 2) {
+            final String client = known.isEmpty() ? "none" : known.get(known.size() - 1);
+            throw new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-6", "The database of the schema " + schema
+                    + " is at release " + ahead.get(ahead.size() - 1) + ", " + ahead.size()
+                    + " releases ahead of this client's release " + client + ", whose statements may name what they"
+                    + " removed.", "Deploy a client of release " + ahead.get(ahead.size() - 2) + " or later."));
+        }
     }
 }

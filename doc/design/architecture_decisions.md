@@ -520,7 +520,19 @@ asynchronous ones included, is valid under the new schema. Idempotency keys (ADR
 client starts against a database of its own version or the next one (an old instance during a rollout), and refuses a
 database two or more versions ahead (maintainer, 2026-12-16).
 
-Status: proposed
+A version counts as a release, a Flyway version of `semantic_graph_schema_history`: `SemanticGraphMigrations` refuses a
+database two or more releases ahead of the client's migrations with `E-SGR-SPR-6` before it migrates (G1). A
+release's statements name no attribute deprecated for removal that its client no longer uses, by the uses file of its
+release (`ReleaseUses`), so a next release may drop the column while it still runs (G9). Evidence, through a real
+gateway at `0a4ef5e` (`switch-a-client-application-to-a-new-model-version-through-the-gateway`, maintainer,
+2026-12-17): a breaking release drops a column while two clients of the previous release write 200 asynchronous (every
+tenth resent) and 200 synchronous writes, each applied once, and the gateway orders the buffered writes before the
+migration's DDL (OI-6); two clients that start together migrate once (Flyway's lock holds through the gateway); Money
+Trail switches from release 1 to 2 under writes, and a client of release 1 answers its question on release 2.
+
+Status: draft
+
+Needs: impl, utest, itest
 
 Covers:
 - `constr~sql-gateway-composer-as-the-database~1`

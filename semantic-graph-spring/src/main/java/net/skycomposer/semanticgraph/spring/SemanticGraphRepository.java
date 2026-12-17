@@ -74,7 +74,7 @@ public final class SemanticGraphRepository<T, I> {
         this.type = type;
         this.concept = concept(repositories, type);
         this.statements = repositories.database().aggregateStatements(repositories.model(), this.concept.name(),
-                repositories.schema());
+                repositories.schema(), repositories.leftOut(this.concept));
         if (!this.statements.unmapped().isEmpty()) {
             throw unmappable("its relationships " + this.statements.unmapped()
                     + " to value objects, which the repository does not save yet");

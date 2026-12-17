@@ -37,11 +37,6 @@
   schema configuration and maps an OpenID client's tokens to a database role limited to that schema, without a
   restart, and refuses a statement of one workspace's login on another workspace's schema.
 
-* Model version switches (ADR-23, ADR-24, OI-6) need no pause and no new marker: a version removes only elements the
-  deployed client no longer uses. The gateway only has to apply buffered asynchronous writes and a migration's DDL in
-  the order of its transaction log, which the integration test of
-  `switch-a-client-application-to-a-new-model-version-through-the-gateway` proves.
-
 * A policy enforcement point: the gateway could read the ODRL policies the library publishes with the ontology
   (`attach-governance-policies-to-concepts-and-attributes`) and refuse or mask a statement that reads governed data
   without the right grant, the way the book's governance sidecar runs beside a data product (chapter 11).

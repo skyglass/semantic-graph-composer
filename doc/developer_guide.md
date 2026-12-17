@@ -224,6 +224,10 @@ application's data source:
   on its first write (ADR-35), so a resend after a lost answer is applied once. In a Spring transaction the first save
   gives the key; saving an aggregate with the other write mode in it fails with `E-SGR-SPR-3`.
 * **Conflicts:** a synchronous save of a version another instance changed fails with `E-SGR-SPR-2`.
+* **Switching releases (ADR-24):** the statements leave out every attribute deprecated for removal that the release's
+  uses file (`uses-<release>.json`) says the client no longer uses, so the next release may drop its column while this
+  one runs; without a uses file every attribute stays in. A client refuses to start against a database two or more
+  releases ahead of its migrations (`E-SGR-SPR-6`).
 * **Driver:** aggregates with asynchronous writes go through the gateway's PostgreSQL protocol (RI-10). A read in the
   same session does not wait for the apply on the test gateway yet (note for SQL Gateway Composer), so tests wait for it.
 * **Not yet:** relationships to value objects (`E-SGR-SPR-4`). Hibernate is an experiment outside the product in this
@@ -257,7 +261,7 @@ Highest number in use:
 | `E-SGR-PROC` | `semantic-graph-processor` | 12 |
 | `E-SGR-TRN` | `semantic-graph-model` and `semantic-graph-sql-postgresql` (semantic queries) | 5 |
 | `E-SGR-HIB` | `semantic-graph-hibernate` | 2 |
-| `E-SGR-SPR` | `semantic-graph-spring` (native queries, the aggregate repository) | 5 |
+| `E-SGR-SPR` | `semantic-graph-spring` (native queries, the aggregate repository, the migrations) | 6 |
 | `E-SGR-TEST` | `semantic-graph-test-gateway` | 1 |
 | `E-SGR-SPEC` | `semantic-graph-test` (specification checks) | 10 |
 | `E-SGR-GEN` | `semantic-graph-maven-plugin` | 7 |

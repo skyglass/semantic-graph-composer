@@ -12,6 +12,7 @@
 | RI-9 | G2: Apache AGE 1.8.0 has an image for PostgreSQL 18, the version the gateway supports, so the tests run the same PostgreSQL version as the reference project; no mismatch. | `GatewayEnvironment` |
 | RI-10 | OI-12: the gateway reads the `sgc:` markers only on its PostgreSQL protocol, not on the WebSocket protocol of `sgc-jdbc`. Until the reference project routes WebSocket statements too, an application with `@AsynchronousWrites` aggregates connects with PostgreSQL's driver to the gateway's PostgreSQL port, and the library warns at startup when it finds them behind an `sgc-jdbc` URL (`W-SGR-HIB-1`); the note for SQL Gateway Composer asks for the route (maintainer, 2026-12-16). | `SemanticGraphHibernateProperties`, user guide |
 | RI-1 | Annotation processor options cannot contain hyphens; the options are `semanticgraph.namespace` and `semanticgraph.prefix`. | `SemanticModelProcessor` |
+| RI-2 | OI-6 proven: at `0a4ef5e` the gateway applies a client's buffered asynchronous writes before another client's migration DDL, so a breaking release drops a column while the previous release writes, each write applied once; Flyway's lock holds through the gateway, so clients that start together migrate once. | `switch-a-client-application-to-a-new-model-version-through-the-gateway` |
 
 ## Handed over to backlog issues
 

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -68,6 +69,26 @@ class AggregateStatementTranslatorTest {
         assertThat(branch.version()).isEmpty();
         assertThat(branch.update()).isEqualTo("UPDATE \"branch\" SET \"city\" = ? WHERE \"branch_id\" = ?");
         assertThat(branch.delete()).isEqualTo("DELETE FROM \"branch\" WHERE \"branch_id\" = ?");
+    }
+
+    // [utest -> dsn~every-model-version-switches-without-a-pause~1]
+    @Test
+    void namesNoDeprecatedAttributeTheClientNoLongerUsesAndKeepsTheOthers() {
+        final Concept customer = new Concept("Customer", "x.Customer", ConceptKind.AGGREGATE, "", "", List.of(),
+                new Attribute("customerId", Datatype.TEXT, true), List.of(new Attribute("fullName", Datatype.TEXT,
+                        false), new Attribute("nickname", Datatype.TEXT, false, "2", "fullName"),
+                        new Attribute("title", Datatype.TEXT, false, "2", "")), List.of(), List.of(), false);
+        final SemanticModel model = new SemanticModel("urn:x#", "x", List.of(customer), List.of());
+
+        final AggregateStatements statements = new PostgresqlDatabase().aggregateStatements(model, "Customer",
+                Optional.empty(), Set.of("nickname", "fullName"));
+
+        assertThat(statements.columns()).extracting(Column::member).containsExactly("customerId", "fullName",
+                "title");
+        assertThat(statements.insert()).isEqualTo("INSERT INTO \"customer\" (\"customer_id\", \"full_name\", "
+                + "\"title\") VALUES (?, ?, ?)");
+        assertThat(statements.select()).doesNotContain("nickname");
+        assertThat(statements.update()).doesNotContain("nickname");
     }
 
     @Test
