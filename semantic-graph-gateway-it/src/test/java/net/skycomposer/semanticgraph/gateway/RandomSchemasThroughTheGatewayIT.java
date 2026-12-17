@@ -34,6 +34,7 @@ class RandomSchemasThroughTheGatewayIT {
         final List<SemanticModel> models = RandomModels.models().sampleStream().limit(MODELS).toList();
         for (int i = 0; i < models.size(); i++) {
             final SemanticModel model = models.get(i);
+            dropTheTablesOfThePreviousModel(jdbc, random.schema());
             final SemanticGraphTemplate template = new SemanticGraphTemplate(jdbc, new SemanticGraphTranslator(model,
                     new PostgresqlDialect(), Optional.of(random.schema()), random.graph() + "_" + i));
             template.createRelationalSchema();
@@ -45,6 +46,14 @@ class RandomSchemasThroughTheGatewayIT {
                         + " AND table_name = ?", Integer.class, random.schema(), Names.table(concept)))
                         .as("the table of %s in model %d: %s", concept.name(), i, model).isEqualTo(1);
             }
+        }
+    }
+
+    /** Two models may name a concept alike with other members, so each model starts in an empty schema. */
+    private static void dropTheTablesOfThePreviousModel(final JdbcTemplate jdbc, final String schema) {
+        for (final String table : jdbc.queryForList("SELECT table_name FROM information_schema.tables"
+                + " WHERE table_schema = ?", String.class, schema)) {
+            jdbc.execute("DROP TABLE IF EXISTS \"" + schema + "\".\"" + table + "\"");
         }
     }
 }
