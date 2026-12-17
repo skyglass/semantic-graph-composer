@@ -226,8 +226,8 @@ application's data source:
 * **Conflicts:** a synchronous save of a version another instance changed fails with `E-SGR-SPR-2`.
 * **Driver:** aggregates with asynchronous writes go through the gateway's PostgreSQL protocol (RI-10). A read in the
   same session does not wait for the apply on the test gateway yet (note for SQL Gateway Composer), so tests wait for it.
-* **Not yet:** relationships to value objects (`E-SGR-SPR-4`); Hibernate's key is
-  `give-hibernate-writes-their-idempotency-keys`.
+* **Not yet:** relationships to value objects (`E-SGR-SPR-4`). Hibernate is an experiment outside the product in this
+  phase; its key is deferred (`give-hibernate-writes-their-idempotency-keys`).
 
 ## The driving example: Money Trail
 

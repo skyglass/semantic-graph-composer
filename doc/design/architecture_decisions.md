@@ -598,7 +598,7 @@ Covers:
 #### ADR-17: ORM adapters in modules of their own
 `dsn~orm-adapters-in-modules-of-their-own~1`
 
-Hibernate is an optional ORM adapter, in `semantic-graph-hibernate`, for applications that already use JPA; it never generates the library's SQL (ADR-33). Another ORM (EclipseLink, jOOQ, MyBatis) gets a module of
+Hibernate is an ORM adapter, in `semantic-graph-hibernate`, for applications that already use JPA; it never generates the library's SQL (ADR-33). In this phase it is an experiment outside the product, used in tests only, and its idempotency keys are deferred (`give-hibernate-writes-their-idempotency-keys`, maintainer, 2026-12-17). Another ORM (EclipseLink, jOOQ, MyBatis) gets a module of
 its own on the same model and translator. Nothing in `annotations`, `model`, `processor`, or `translator` imports
 an ORM or a framework; `define-an-orm-neutral-persistence-port-and-a-second-orm-adapter` adds the ArchUnit test.
 

@@ -16,8 +16,9 @@ In practice:
   build with errors that say what to change, and puts the model (JSON) and its OWL ontology (Turtle) into your jar.
 * **One question, two stores.** The model becomes a relational schema and a property graph (Apache AGE) on the
   PostgreSQL behind SQL Gateway Composer. A `SemanticQuery` becomes SQL joins or an openCypher pattern.
-* **Your ORM, through the gateway.** Hibernate and Spring Data JPA run through `sgc-jdbc`. Aggregates marked
-  `@AsynchronousWrites` are written with the gateway's `/* sgc: async */` marker, buffered, and applied in batches.
+* **No ORM needed.** The library's own repository saves and finds the annotated aggregates through the gateway.
+  Aggregates marked `@AsynchronousWrites` are written with the gateway's `/* sgc: async */` marker and an idempotency
+  key, buffered, and applied in batches.
 * **Spec-driven.** Backlog acceptance criteria become Gherkin scenarios, Cucumber proves them, and OpenFastTrace
   traces every requirement, decision, and scenario to the code.
 
@@ -53,7 +54,7 @@ build it from the reference project ([user guide](doc/user-guide/README.md#use-t
 | `semantic-graph-sql-postgresql` | the SQL of PostgreSQL and Apache AGE, generated without an ORM |
 | `semantic-graph-translator` | SQL and openCypher from the model and from semantic queries |
 | `semantic-graph-maven-plugin` | the annotated model from `model.md`, the specification check, and the Flyway migration |
-| `semantic-graph-hibernate` | Hibernate through the gateway |
+| `semantic-graph-hibernate` | an experiment, not part of the product in this phase: Hibernate through the gateway |
 | `semantic-graph-spring` | Spring Boot auto-configuration and the `SemanticGraphTemplate` |
 
 ## Further Information

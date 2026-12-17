@@ -63,8 +63,9 @@ Needs: dsn
 #### An ORM-neutral core
 `constr~orm-neutral-core~1`
 
-The annotations, the semantic model, the processor, and the translators depend on no object-relational mapper. An ORM
-(Hibernate first) and a framework (Spring Boot first) are adapters in modules of their own.
+The annotations, the semantic model, the processor, and the translators depend on no object-relational mapper. A
+framework (Spring Boot first) is an adapter in a module of its own, and so is an ORM; the product persists aggregates
+with its own repository, and Hibernate is an experiment outside the product in this phase (maintainer, 2026-12-17).
 
 Status: proposed
 
