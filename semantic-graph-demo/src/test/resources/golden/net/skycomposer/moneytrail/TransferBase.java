@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 import net.skycomposer.semanticgraph.annotation.Aggregate;
+import net.skycomposer.semanticgraph.annotation.AggregateVersion;
 import net.skycomposer.semanticgraph.annotation.AsynchronousWrites;
 import net.skycomposer.semanticgraph.annotation.Attribute;
 import net.skycomposer.semanticgraph.annotation.Cardinality;
@@ -28,6 +29,9 @@ public abstract class TransferBase {
 
     @Attribute(required = true)
     protected Instant bookedAt;
+
+    @AggregateVersion
+    protected long version;
 
     @Relation(cardinality = Cardinality.ONE)
     protected AccountBase source;

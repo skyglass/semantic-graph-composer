@@ -439,12 +439,35 @@ Covers:
 `dsn~asynchronous-writes-by-the-gateways-leading-marker~1`
 
 An aggregate annotated `@AsynchronousWrites` has every `INSERT`, `UPDATE`, `DELETE`, and `MERGE` of its table and
-link tables prefixed with SQL Gateway Composer's leading comment `/* sgc: async */`. The Hibernate
-`StatementInspector` `SemanticGraphStatementInspector` does this, and it puts the marker ahead of Hibernate's own SQL
-comments, because the gateway reads only a leading `sgc:` comment. A statement that already leads with an `sgc:`
+link tables prefixed with SQL Gateway Composer's leading comment `/* sgc: async */`. The writes the library generates
+itself, from the SQL module of the database (ADR-33), are sent by `SemanticGraphRepository`, whose first write of a
+transaction carries the idempotency key (ADR-35) and the later ones the plain marker (maintainer, 2026-12-16, P4). For
+the optional Hibernate adapter the `StatementInspector` `SemanticGraphStatementInspector` does the same, and it puts the
+marker ahead of Hibernate's own SQL comments, because the gateway reads only a leading `sgc:` comment. A statement that already leads with an `sgc:`
 comment keeps it. The gateway answers once the write is durable in its write log and applies the buffered writes in
 batches. The marker chooses the write mode of the statement's transaction, so a transaction that writes an
 asynchronous and a synchronous aggregate is an open question (OI-3).
+
+Status: draft
+
+Needs: impl, utest, itest
+
+Covers:
+- `constr~sql-gateway-composer-as-the-database~1`
+
+#### ADR-35: Idempotency keys from the aggregate's identity and version
+`dsn~idempotency-keys-from-the-aggregates-identity-and-version~1`
+
+A save of an aggregate writes the version it loaded plus one, in the field annotated `@AggregateVersion` (a `BIGINT`
+column, `NOT NULL DEFAULT 0`), and a transaction of asynchronous writes is sent with the key
+`<Aggregate>:<identity>:<version>` of the first aggregate it saves, the identity percent-encoded, because the gateway
+reads a key only without spaces and quotes. A resend after a lost answer has the same key and the gateway applies it
+once; the next change has the next version and so a new key. The annotation processor refuses an aggregate with
+asynchronous writes and no version (`E-SGR-PROC-11`). A synchronous save changes the row only at the loaded version
+and is refused when another instance changed it (`E-SGR-SPR-2`); an asynchronous save has no row count, so a stale one
+changes nothing at apply, and two instances that change one version send one key, which the gateway takes as a resend
+until it compares the statements (note for SQL Gateway Composer). Hibernate's statements carry no values, so its key is
+`give-hibernate-writes-their-idempotency-keys` (maintainer, 2026-12-17, GH-19).
 
 Status: draft
 

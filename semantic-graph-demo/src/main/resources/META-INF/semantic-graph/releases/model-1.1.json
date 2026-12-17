@@ -30,6 +30,10 @@
         "name" : "balance",
         "type" : "DECIMAL",
         "required" : false
+      }, {
+        "name" : "version",
+        "type" : "BIGINT",
+        "required" : true
       } ],
       "relations" : [ {
         "name" : "paidTo",
@@ -47,7 +51,8 @@
         "symmetric" : false
       } ],
       "rules" : [ ],
-      "asynchronousWrites" : false
+      "asynchronousWrites" : true,
+      "version" : "version"
     }, {
       "name" : "Customer",
       "javaType" : "net.skycomposer.moneytrail.CustomerBase",
@@ -102,6 +107,10 @@
         "name" : "bookedAt",
         "type" : "TIMESTAMP",
         "required" : true
+      }, {
+        "name" : "version",
+        "type" : "BIGINT",
+        "required" : true
       } ],
       "relations" : [ {
         "name" : "source",
@@ -122,7 +131,8 @@
         "id" : "dom~money-trail.transfer-ring~1",
         "statement" : "Transfers that come back to the account they started from within 30 days form a ring, and every account of the ring is flagged."
       } ],
-      "asynchronousWrites" : true
+      "asynchronousWrites" : true,
+      "version" : "version"
     }, {
       "name" : "BusinessAccount",
       "javaType" : "net.skycomposer.moneytrail.BusinessAccountBase",

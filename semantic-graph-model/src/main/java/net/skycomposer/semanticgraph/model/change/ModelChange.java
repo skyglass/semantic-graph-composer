@@ -128,7 +128,8 @@ public record ModelChange(SemanticModel previous, SemanticModel next, ChangeKind
         }
 
         private void added(final Concept concept, final Attribute attribute) {
-            if (attribute.required() && concept.stored()) {
+            // The version of an aggregate has the default 0 (ADR-35), so the rows stored before get it.
+            if (attribute.required() && concept.stored() && !attribute.name().equals(concept.version())) {
                 this.refused.add(ErrorMessage.of("E-SGR-MIG-4", "The compiled semantic model adds the required "
                         + "attribute " + member(concept, attribute.name()) + ", which the rows stored before do not "
                         + "have.", "Add it as optional, fill it, and make it required in a later version."));

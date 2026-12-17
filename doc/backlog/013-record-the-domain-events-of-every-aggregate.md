@@ -28,6 +28,8 @@ Every change of a demo aggregate records its domain event. The example is chosen
 * The scenarios of `domain-event-recorder` pass against the gateway.
 * The scenario "Record each event as a provenance activity" passes.
 * An event written outside its change's transaction is impossible through the library.
+* Money Trail records the fact "money transferred" once for a booked transfer, also when the booking is resent (moved
+  from `write-aggregates-asynchronously-with-idempotency-keys`, G8, maintainer, 2026-12-17).
 
 ## Tasks
 

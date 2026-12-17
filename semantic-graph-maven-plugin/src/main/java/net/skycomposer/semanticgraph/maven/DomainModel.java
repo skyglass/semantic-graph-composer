@@ -65,12 +65,28 @@ public record DomainModel(Path file, Optional<String> namespace, String prefix, 
      * @param required whether it is required
      * @param deprecatedSince the version since which it is deprecated for removal; empty when it is not
      * @param replacedBy      the member that replaces it; empty when it has none
+     * @param aggregateVersion whether it is the aggregate's version ({@code , aggregate version})
      */
-    public record Field(String name, String datatype, boolean required, String deprecatedSince, String replacedBy) {
+    public record Field(String name, String datatype, boolean required, String deprecatedSince, String replacedBy,
+            boolean aggregateVersion) {
         /** Replaces a missing deprecation with empty strings. */
         public Field {
             deprecatedSince = deprecatedSince == null ? "" : deprecatedSince;
             replacedBy = replacedBy == null ? "" : replacedBy;
+        }
+
+        /**
+         * A field that is no version.
+         *
+         * @param name            its name
+         * @param datatype        its datatype
+         * @param required        whether it is required
+         * @param deprecatedSince the version since which it is deprecated for removal
+         * @param replacedBy      the member that replaces it
+         */
+        public Field(final String name, final String datatype, final boolean required, final String deprecatedSince,
+                final String replacedBy) {
+            this(name, datatype, required, deprecatedSince, replacedBy, false);
         }
     }
 

@@ -1,0 +1,87 @@
+package net.skycomposer.semanticgraph.sql.postgresql;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
+import net.skycomposer.semanticgraph.annotation.Cardinality;
+import net.skycomposer.semanticgraph.annotation.Datatype;
+import net.skycomposer.semanticgraph.model.Attribute;
+import net.skycomposer.semanticgraph.model.Concept;
+import net.skycomposer.semanticgraph.model.ConceptKind;
+import net.skycomposer.semanticgraph.model.Relationship;
+import net.skycomposer.semanticgraph.model.SemanticModel;
+import net.skycomposer.semanticgraph.sql.spi.AggregateStatements;
+import net.skycomposer.semanticgraph.sql.spi.AggregateStatements.Column;
+import net.skycomposer.semanticgraph.sql.spi.AggregateStatements.Link;
+import net.skycomposer.semanticgraph.sql.spi.WriteMarker;
+
+class AggregateStatementTranslatorTest {
+    private static final Concept ACCOUNT = new Concept("Account", "x.Account", ConceptKind.AGGREGATE, "", "",
+            List.of(), new Attribute("accountNumber", Datatype.TEXT, true), List.of(new Attribute("balance",
+                    Datatype.DECIMAL, false), new Attribute("version", Datatype.BIGINT, true)), List.of(
+                            new Relationship("paidTo", "Account", Cardinality.MANY, "", false, false),
+                            new Relationship("branch", "Branch", Cardinality.OPTIONAL, "", false, false),
+                            new Relationship("address", "Address", Cardinality.OPTIONAL, "", false, false)),
+            List.of(), true, "version");
+    private static final Concept BRANCH = new Concept("Branch", "x.Branch", ConceptKind.AGGREGATE, "", "", List.of(),
+            new Attribute("branchId", Datatype.UUID, true), List.of(new Attribute("city", Datatype.TEXT, false)),
+            List.of(), List.of(), false);
+    private static final Concept ADDRESS = new Concept("Address", "x.Address", ConceptKind.VALUE_OBJECT, "", "",
+            List.of(), null, List.of(new Attribute("city", Datatype.TEXT, false)), List.of(), List.of(), false);
+    private static final SemanticModel MODEL = new SemanticModel("urn:x#", "x", List.of(ACCOUNT, BRANCH, ADDRESS),
+            List.of());
+
+    // [utest -> dsn~sql-generated-by-a-module-per-database~1]
+    @Test
+    void generatesTheStatementsOfAVersionedAggregateWithItsReferencesAndLinkTables() {
+        final AggregateStatements account = new PostgresqlDatabase().aggregateStatements(MODEL, "Account",
+                Optional.of("bank"));
+
+        assertThat(account.columns()).containsExactly(new Column("accountNumber", "account_number", false),
+                new Column("balance", "balance", false), new Column("version", "version", false),
+                new Column("branch", "branch_id", true));
+        assertThat(account.version()).contains("version");
+        assertThat(account.select()).isEqualTo("SELECT \"account_number\", \"balance\", \"version\", \"branch_id\" "
+                + "FROM \"bank\".\"account\" WHERE \"account_number\" = ?");
+        assertThat(account.insert()).isEqualTo("INSERT INTO \"bank\".\"account\" (\"account_number\", \"balance\", "
+                + "\"version\", \"branch_id\") VALUES (?, ?, ?, ?)");
+        assertThat(account.update()).isEqualTo("UPDATE \"bank\".\"account\" SET \"balance\" = ?, \"version\" = ?, "
+                + "\"branch_id\" = ? WHERE \"account_number\" = ? AND \"version\" = ?");
+        assertThat(account.delete()).isEqualTo("DELETE FROM \"bank\".\"account\" WHERE \"account_number\" = ? "
+                + "AND \"version\" = ?");
+        assertThat(account.links()).containsExactly(new Link("paidTo",
+                "SELECT \"target_id\" FROM \"bank\".\"account_paid_to\" WHERE \"source_id\" = ? ORDER BY \"target_id\"",
+                "INSERT INTO \"bank\".\"account_paid_to\" (\"source_id\", \"target_id\") VALUES (?, ?)",
+                "DELETE FROM \"bank\".\"account_paid_to\" WHERE \"source_id\" = ?"));
+        assertThat(account.unmapped()).containsExactly("address");
+    }
+
+    @Test
+    void changesAnAggregateWithoutAVersionByItsIdentityOnly() {
+        final AggregateStatements branch = new PostgresqlDatabase().aggregateStatements(MODEL, "Branch",
+                Optional.empty());
+
+        assertThat(branch.version()).isEmpty();
+        assertThat(branch.update()).isEqualTo("UPDATE \"branch\" SET \"city\" = ? WHERE \"branch_id\" = ?");
+        assertThat(branch.delete()).isEqualTo("DELETE FROM \"branch\" WHERE \"branch_id\" = ?");
+    }
+
+    @Test
+    void createsAndAddsTheVersionColumnWithTheDefaultZero() {
+        assertThat(new PostgresqlDatabase().relationalSchema(MODEL, Optional.empty()).getFirst())
+                .contains("\"version\" BIGINT NOT NULL DEFAULT 0");
+    }
+
+    // [utest -> dsn~idempotency-keys-from-the-aggregates-identity-and-version~1]
+    @Test
+    void keysAnAsynchronousWriteByTheAggregateItsEncodedIdentityAndTheVersionItWrites() {
+        assertThat(WriteMarker.idempotencyKey("Payment", "p 1'x", 3)).isEqualTo("Payment:p+1%27x:3");
+        assertThat(WriteMarker.asynchronous(Optional.of("Payment:p-1:1")))
+                .isEqualTo("/* sgc: async key='Payment:p-1:1' */ ");
+        assertThat(WriteMarker.asynchronous(Optional.empty())).isEqualTo("/* sgc: async */ ");
+    }
+}

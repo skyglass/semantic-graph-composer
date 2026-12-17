@@ -11,6 +11,9 @@ The terms are defined in the [glossary](../glossary.md); the requirements are li
 | Statement inspector | `SemanticGraphStatementInspector` | semantic-graph-hibernate | IMPLEMENTED |
 | Hibernate settings | `SemanticGraphHibernateProperties` | semantic-graph-hibernate | IMPLEMENTED |
 | Spring Boot configuration | `SemanticGraphAutoConfiguration`, `SemanticGraphTemplate` | semantic-graph-spring | IMPLEMENTED |
+| Aggregate repository | `SemanticGraphRepositories`, `SemanticGraphRepository` | semantic-graph-spring | IMPLEMENTED |
+| Aggregate statements | `AggregateStatements`, `AggregateStatementTranslator` (semantic-graph-sql-postgresql) | semantic-graph-sql-spi | IMPLEMENTED |
+| Idempotent asynchronous writer | `WriteMarker`, `SemanticGraphRepository.save` | semantic-graph-sql-spi | IMPLEMENTED |
 | Semantic repository method | none yet | semantic-graph-spring | PLANNED |
 | Graph projector | none yet | semantic-graph-hibernate | PLANNED |
 | Relational schema migrator | `SqlArtifacts`, `MigrationMojo` (semantic-graph-maven-plugin), `SemanticGraphMigrations` | semantic-graph-spring | IMPLEMENTED |

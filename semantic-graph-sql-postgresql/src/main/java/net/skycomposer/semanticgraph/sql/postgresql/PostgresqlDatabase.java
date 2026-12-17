@@ -7,6 +7,7 @@ import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.change.ModelChange;
 import net.skycomposer.semanticgraph.model.query.GraphQuery;
 import net.skycomposer.semanticgraph.model.query.SemanticQuery;
+import net.skycomposer.semanticgraph.sql.spi.AggregateStatements;
 import net.skycomposer.semanticgraph.sql.spi.GraphSqlQuery;
 import net.skycomposer.semanticgraph.sql.spi.SqlDatabase;
 import net.skycomposer.semanticgraph.sql.spi.SqlDialect;
@@ -35,6 +36,12 @@ public final class PostgresqlDatabase implements SqlDatabase {
     @Override
     public List<String> schemaChange(final ModelChange change, final Optional<String> schema) {
         return new RelationalSchemaTranslator(this.dialect, schema).change(change);
+    }
+
+    @Override
+    public AggregateStatements aggregateStatements(final SemanticModel model, final String concept,
+            final Optional<String> schema) {
+        return new AggregateStatementTranslator(dialect(), schema).translate(model, model.requireConcept(concept));
     }
 
     @Override

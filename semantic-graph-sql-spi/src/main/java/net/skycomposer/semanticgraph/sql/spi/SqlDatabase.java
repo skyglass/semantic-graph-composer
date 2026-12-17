@@ -28,6 +28,14 @@ public interface SqlDatabase {
     List<String> relationalSchema(SemanticModel model, Optional<String> schema);
 
     /**
+     * @param model   a valid semantic model
+     * @param concept the name of an aggregate of it
+     * @param schema  the schema of the tables; the connection's search path when empty
+     * @return the statements that save, find, and delete one instance of the aggregate
+     */
+    AggregateStatements aggregateStatements(SemanticModel model, String concept, Optional<String> schema);
+
+    /**
      * @param model a valid semantic model
      * @param query a semantic query in its words
      * @return the query's SQL, every value a bound parameter

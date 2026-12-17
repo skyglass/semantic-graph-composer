@@ -21,6 +21,7 @@ import javax.lang.model.util.ElementFilter;
 import javax.lang.model.util.Types;
 
 import net.skycomposer.semanticgraph.annotation.Aggregate;
+import net.skycomposer.semanticgraph.annotation.AggregateVersion;
 import net.skycomposer.semanticgraph.annotation.AsynchronousWrites;
 import net.skycomposer.semanticgraph.annotation.Attribute;
 import net.skycomposer.semanticgraph.annotation.Cardinality;
@@ -91,10 +92,22 @@ final class ModelReader {
             }
         }
         final Members members = members(type);
-        if (type.getAnnotation(AsynchronousWrites.class) != null && kind != ConceptKind.AGGREGATE) {
+        final boolean asynchronous = type.getAnnotation(AsynchronousWrites.class) != null;
+        if (asynchronous && kind != ConceptKind.AGGREGATE) {
             this.diagnostics.error(type, ErrorMessage.of("E-SGR-PROC-4", "The class " + type.getQualifiedName()
                     + " has asynchronous writes but is no aggregate.",
                     "Write asynchronously only aggregates: move @AsynchronousWrites to the aggregate's root."));
+        } else if (asynchronous && members.version().isEmpty()) {
+            // [impl -> dsn~idempotency-keys-from-the-aggregates-identity-and-version~1]
+            this.diagnostics.error(type, ErrorMessage.of("E-SGR-PROC-11", "The aggregate " + type.getQualifiedName()
+                    + " has asynchronous writes but no version, which its idempotency key needs.",
+                    "Add a field 'protected long version;' annotated with @AggregateVersion; every save writes the "
+                            + "version it loaded plus one."));
+        }
+        if (!members.version().isEmpty() && kind != ConceptKind.AGGREGATE) {
+            this.diagnostics.error(type, ErrorMessage.of("E-SGR-PROC-12", "The class " + type.getQualifiedName()
+                    + " has a field annotated with @AggregateVersion but is no aggregate.",
+                    "Annotate the version of the aggregate's root only."));
         }
         final List<BusinessRule> rules = new ArrayList<>();
         for (final Rule rule : type.getAnnotationsByType(Rule.class)) {
@@ -103,7 +116,7 @@ final class ModelReader {
         return new net.skycomposer.semanticgraph.model.Concept(conceptName(type).orElseThrow(),
                 type.getQualifiedName().toString(), kind, description == null ? "" : description.label(),
                 description == null ? "" : description.definition(), broader, members.identity(),
-                members.attributes(), members.relations(), rules, type.getAnnotation(AsynchronousWrites.class) != null);
+                members.attributes(), members.relations(), rules, asynchronous, members.version());
     }
 
     EventType event(final TypeElement type) {
@@ -129,13 +142,15 @@ final class ModelReader {
     }
 
     private record Members(net.skycomposer.semanticgraph.model.Attribute identity,
-            List<net.skycomposer.semanticgraph.model.Attribute> attributes, List<Relationship> relations) {
+            List<net.skycomposer.semanticgraph.model.Attribute> attributes, List<Relationship> relations,
+            String version) {
     }
 
     private Members members(final TypeElement type) {
         net.skycomposer.semanticgraph.model.Attribute identity = null;
         final List<net.skycomposer.semanticgraph.model.Attribute> attributes = new ArrayList<>();
         final List<Relationship> relations = new ArrayList<>();
+        String version = "";
         for (final VariableElement field : fields(type)) {
             final Identity id = field.getAnnotation(Identity.class);
             final Attribute attribute = field.getAnnotation(Attribute.class);
@@ -157,9 +172,21 @@ final class ModelReader {
                                 deprecatedSince(field), attribute.replacedBy())));
             } else if (relation != null) {
                 relation(type, field, relation).ifPresent(relations::add);
+            } else if (field.getAnnotation(AggregateVersion.class) != null) {
+                // [impl -> dsn~idempotency-keys-from-the-aggregates-identity-and-version~1]
+                final String kind = field.asType().toString();
+                if (!version.isEmpty() || !"long".equals(kind) && !"java.lang.Long".equals(kind)) {
+                    this.diagnostics.error(field, ErrorMessage.of("E-SGR-PROC-12", "The field " + type
+                            .getQualifiedName() + "." + field.getSimpleName() + " is annotated with @AggregateVersion"
+                            + " but is " + (version.isEmpty() ? "no long" : "the second version of the class") + ".",
+                            "Annotate one long field of the aggregate with @AggregateVersion."));
+                } else {
+                    version = field.getSimpleName().toString();
+                    attributes.add(new net.skycomposer.semanticgraph.model.Attribute(version, Datatype.BIGINT, true));
+                }
             }
         }
-        return new Members(identity, attributes, relations);
+        return new Members(identity, attributes, relations, version);
     }
 
     private List<VariableElement> fields(final TypeElement type) {

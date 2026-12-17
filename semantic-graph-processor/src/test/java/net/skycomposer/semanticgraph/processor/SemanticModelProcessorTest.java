@@ -24,7 +24,7 @@ class SemanticModelProcessorTest {
                         + "namespace = \"https://shop.example/ontology\", prefix = \"shop\")\npackage com.example.shop;\n",
                 "com.example.shop.OrderBase", "package com.example.shop;\n" + IMPORTS
                         + "public abstract class OrderBase {\n  @Identity java.util.UUID orderId;\n"
-                        + "  @Attribute(required = true) java.time.Instant placedAt;\n}\n",
+                        + "  @Attribute(required = true) java.time.Instant placedAt;\n  @AggregateVersion long version;\n}\n",
                 "com.example.shop.Order", "package com.example.shop;\n" + IMPORTS
                         + "@Aggregate @AsynchronousWrites @Rule(id = \"dom~order-total~1\", statement = \"A total is positive\")\n"
                         + "public class Order extends OrderBase {\n  @Relation(cardinality = Cardinality.ONE) Address shipTo;\n"
@@ -48,6 +48,8 @@ class SemanticModelProcessorTest {
         assertThat(order.relation("shipTo").orElseThrow().cardinality()).isEqualTo(Cardinality.ONE);
         assertThat(order.relation("lines").orElseThrow().cardinality()).isEqualTo(Cardinality.MANY);
         assertThat(order.asynchronousWrites()).isTrue();
+        assertThat(order.version()).isEqualTo("version");
+        assertThat(order.versionAttribute().orElseThrow().type()).isEqualTo(Datatype.BIGINT);
         assertThat(order.rules()).singleElement().satisfies(rule -> assertThat(rule.id()).isEqualTo("dom~order-total~1"));
         assertThat(model.requireConcept("Line").kind()).isEqualTo(ConceptKind.ENTITY);
         assertThat(model.requireConcept("PostalAddress").kind()).isEqualTo(ConceptKind.VALUE_OBJECT);
@@ -113,5 +115,31 @@ class SemanticModelProcessorTest {
         assertThat(customer.relation("contacts").orElseThrow().deprecated()).isFalse();
         assertThat(json.split("deprecatedSince", -1)).hasSize(3);
         assertThat(result.ontology().orElseThrow()).contains("owl:deprecated true");
+    }
+
+    // [utest -> dsn~idempotency-keys-from-the-aggregates-identity-and-version~1]
+    @Test
+    void refusesAnAsynchronousAggregateWithoutAVersionAndAVersionThatIsNoLongOrNoAggregates() {
+        final ProcessorCompilation.Result result = ProcessorCompilation.compile(Map.of(
+                "com.example.Payment", "package com.example;\n" + IMPORTS
+                        + "@Aggregate @AsynchronousWrites public class Payment {\n  @Identity String paymentId;\n}\n",
+                "com.example.Refund", "package com.example;\n" + IMPORTS
+                        + "@Aggregate public class Refund {\n  @Identity String refundId;\n"
+                        + "  @AggregateVersion int version;\n}\n",
+                "com.example.Twice", "package com.example;\n" + IMPORTS
+                        + "@Aggregate public class Twice {\n  @Identity String twiceId;\n"
+                        + "  @AggregateVersion long version;\n  @AggregateVersion Long other;\n}\n",
+                "com.example.Line", "package com.example;\n" + IMPORTS
+                        + "@DomainEntity public class Line {\n  @Identity String lineId;\n"
+                        + "  @AggregateVersion long version;\n}\n"));
+
+        assertThat(result.errors()).anySatisfy(error -> assertThat(error).startsWith("E-SGR-PROC-11: ")
+                .contains("com.example.Payment", "@AggregateVersion"))
+                .anySatisfy(error -> assertThat(error).startsWith("E-SGR-PROC-12: ").contains("Refund.version",
+                        "no long"))
+                .anySatisfy(error -> assertThat(error).startsWith("E-SGR-PROC-12: ").contains("Twice.other",
+                        "second version"))
+                .anySatisfy(error -> assertThat(error).startsWith("E-SGR-PROC-12: ").contains("com.example.Line",
+                        "no aggregate"));
     }
 }

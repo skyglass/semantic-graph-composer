@@ -1,7 +1,11 @@
 package net.skycomposer.moneytrail.gateway;
 
-import static org.assertj.core.api.Assertions.assertThat;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+
+import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.List;
 
 import io.cucumber.java.AfterAll;
@@ -10,12 +14,13 @@ import io.cucumber.java.BeforeAll;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
+import net.skycomposer.moneytrail.Booking;
 import net.skycomposer.semanticgraph.test.gateway.GatewayEnvironment;
 import net.skycomposer.semanticgraph.test.gateway.SemanticGraphExtension;
 import net.skycomposer.semanticgraph.model.query.SemanticQuery;
 
 /**
- * The steps of {@code follow-the-money} on a real gateway. A Cucumber run takes the library's test kit through its
+ * The steps of {@code follow-the-money} and {@code transfer-money} on a real gateway. A Cucumber run takes the library's test kit through its
  * lease, as {@code @SemanticGraphTest} does for a JUnit class, and gives each scenario a schema of its own.
  */
 public class FollowTheMoneySteps {
@@ -23,6 +28,7 @@ public class FollowTheMoneySteps {
 
     private MoneyTrailBank bank;
     private SemanticQuery question;
+    private Booking booking;
 
     @BeforeAll
     public static void leaseTheGateway() {
@@ -70,5 +76,39 @@ public class FollowTheMoneySteps {
     public void cypherAnswersTheSame() {
         final List<String> fromSql = this.bank.fromSql(this.question);
         assertThat(this.bank.fromGraph(this.question)).isNotEmpty().isEqualTo(fromSql);
+    }
+
+    @Given("the account {string} holds {int} and {string} holds {int}")
+    public void holds(final String first, final int firstBalance, final String second, final int secondBalance) {
+        this.bank.open(first, firstBalance);
+        this.bank.open(second, secondBalance);
+        assertThat(this.bank.balance(first)).isEqualByComparingTo(BigDecimal.valueOf(firstBalance));
+        assertThat(this.bank.balance(second)).isEqualByComparingTo(BigDecimal.valueOf(secondBalance));
+    }
+
+    // [at -> scn~transfer-money.books-a-transfer~1]
+    @When("{int} are transferred from {string} to {string}")
+    public void transferred(final int amount, final String source, final String target) {
+        this.bank.send(this.bank.booking(source, target, amount));
+    }
+
+    @Given("the transfer of {int} from {string} to {string} was sent and its answer was lost")
+    public void sentAndLost(final int amount, final String source, final String target) {
+        this.booking = this.bank.booking(source, target, amount);
+        this.bank.send(this.booking);
+    }
+
+    // [at -> scn~transfer-money.takes-a-resent-transfer-once~1]
+    @When("the client sends it again")
+    public void sendsAgain() {
+        this.bank.send(this.booking);
+    }
+
+    @Then("{string} holds {int} and {string} holds {int}")
+    public void holdsAfter(final String first, final int firstBalance, final String second, final int secondBalance) {
+        await("the booking's apply").atMost(Duration.ofSeconds(30)).untilAsserted(() -> {
+            assertThat(this.bank.balance(first)).isEqualByComparingTo(BigDecimal.valueOf(firstBalance));
+            assertThat(this.bank.balance(second)).isEqualByComparingTo(BigDecimal.valueOf(secondBalance));
+        });
     }
 }

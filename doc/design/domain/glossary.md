@@ -18,6 +18,9 @@
 | Semantic query | a question in the words of the semantic model: start at a concept, filter, follow relationships, select (`SemanticQuery`) |
 | Property graph | vertices and edges with properties; here Apache AGE on PostgreSQL |
 | Asynchronous write | a write that SQL Gateway Composer answers once it is durable in its write log and applies later in a batch |
+| Aggregate version | the number of saves of an aggregate, 1 after its first; every save writes the version it loaded plus one (`@AggregateVersion`) |
+| Idempotency key | the key a transaction of asynchronous writes is sent with, `<Aggregate>:<identity>:<version>`; the gateway applies a resend with the same key once |
+| Aggregate repository | the library's own way to save, find, and delete an aggregate without an ORM (`SemanticGraphRepository`) |
 | SQL Gateway Composer | the reference project: a scalable SQL gateway with buffered asynchronous writes, Raft, and a transaction log in S3-compatible storage |
 | `sgc-jdbc` | the JDBC driver of SQL Gateway Composer (`jdbc:sgc:`) |
 | Checkpoint | the current state of the analytical database at a position of the gateway's transaction log |
