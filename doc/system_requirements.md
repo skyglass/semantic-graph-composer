@@ -17,7 +17,7 @@ The library is the client side of SQL Gateway Composer:
 * Developers mark the domain-driven design classes of their application with the composer's annotations.
 * The build compiles them into a semantic model and publishes it as an OWL ontology.
 * The library translates the model and its queries into SQL and into graph statements and sends them through the
-  gateway's JDBC driver, `sgc-jdbc`. Hibernate and Spring Data JPA work as usual.
+  gateway's JDBC driver, `sgc-jdbc`, and save and find the aggregates with the library's own repository, without an ORM.
 * SQL Gateway Composer makes the database replicable and replayable. It buffers asynchronous transactions on scalable
   instances, orders them with Raft, and keeps them in S3-compatible storage. That transaction log feeds an analytical
   PostgreSQL database with event-sourcing checkpoints and current state.

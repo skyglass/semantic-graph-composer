@@ -2,6 +2,7 @@ package net.skycomposer.semanticgraph.sql.spi;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.change.ModelChange;
@@ -33,7 +34,22 @@ public interface SqlDatabase {
      * @param schema  the schema of the tables; the connection's search path when empty
      * @return the statements that save, find, and delete one instance of the aggregate
      */
-    AggregateStatements aggregateStatements(SemanticModel model, String concept, Optional<String> schema);
+    default AggregateStatements aggregateStatements(final SemanticModel model, final String concept,
+            final Optional<String> schema) {
+        return aggregateStatements(model, concept, schema, Set.of());
+    }
+
+    /**
+     * @param model   a valid semantic model
+     * @param concept the name of an aggregate of it
+     * @param schema  the schema of the tables; the connection's search path when empty
+     * @param leftOut the attributes of the aggregate, deprecated for removal, that the client no longer uses: its
+     *                statements name none of them, so a next release may drop their columns while this one runs
+     *                (ADR-24); an attribute that is not deprecated stays in the statements
+     * @return the statements that save, find, and delete one instance of the aggregate
+     */
+    AggregateStatements aggregateStatements(SemanticModel model, String concept, Optional<String> schema,
+            Set<String> leftOut);
 
     /**
      * @param model a valid semantic model

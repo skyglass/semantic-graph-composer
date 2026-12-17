@@ -17,5 +17,6 @@ The terms are defined in the [glossary](../glossary.md); the requirements are li
 | Semantic repository method | none yet | semantic-graph-spring | PLANNED |
 | Graph projector | none yet | semantic-graph-hibernate | PLANNED |
 | Relational schema migrator | `SqlArtifacts`, `MigrationMojo` (semantic-graph-maven-plugin), `SemanticGraphMigrations` | semantic-graph-spring | IMPLEMENTED |
+| Model version switcher | `SemanticGraphMigrations.refuseADatabaseTooFarAhead`, `ReleaseUses`, `AggregateStatementTranslator` (leaves out unused deprecated attributes) | semantic-graph-spring | IMPLEMENTED |
 | Native analytical query | `NativeQueryCheck` (semantic-graph-sql-postgresql), `CheckMojo`, `SemanticGraphTemplate.nativeQuery` | semantic-graph-spring | IMPLEMENTED |
 | Test gateway provider | `@SemanticGraphTest`, `GatewayEnvironment` | semantic-graph-test-gateway | PLANNED |

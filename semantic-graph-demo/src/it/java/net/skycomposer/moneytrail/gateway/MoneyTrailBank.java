@@ -43,6 +43,7 @@ public final class MoneyTrailBank {
     public static final SemanticModel MODEL = SemanticModels.load(MoneyTrailBank.class.getClassLoader());
 
     private final TestSchema schema;
+    private final SemanticModel model;
     private final JdbcTemplate rows;
     private final JdbcTemplate graph;
     private final SemanticGraphTemplate overSql;
@@ -52,7 +53,17 @@ public final class MoneyTrailBank {
 
     /** @param schema the test schema of the bank */
     public MoneyTrailBank(final TestSchema schema) {
+        this(schema, MODEL);
+    }
+
+    /**
+     * @param schema the test schema of the bank
+     * @param model  the semantic model its questions are translated from, such as an earlier release's, so a client
+     *               of that release asks them
+     */
+    public MoneyTrailBank(final TestSchema schema, final SemanticModel model) {
         this.schema = schema;
+        this.model = model;
         this.rows = new JdbcTemplate(schema.dataSource());
         this.graph = new JdbcTemplate(schema.postgresqlDataSource());
         this.overSql = new SemanticGraphTemplate(this.rows, translator());
@@ -120,7 +131,7 @@ public final class MoneyTrailBank {
     }
 
     private SemanticGraphTranslator translator() {
-        return new SemanticGraphTranslator(MODEL, new PostgresqlDatabase(), Optional.of(this.schema.schema()),
+        return new SemanticGraphTranslator(this.model, new PostgresqlDatabase(), Optional.of(this.schema.schema()),
                 this.schema.graph());
     }
 

@@ -21,21 +21,21 @@
   transaction whose idempotency key it has as a resend without comparing its statements. Two instances that change the
   same version of an aggregate send the same key, and the second change is dropped without an error. Refuse a resend
   whose statements or parameters differ from the logged transaction's, with an error code the client can act on.
+  The gateway's answer (handoff, 2026-12-17): it refuses a resend with the same key and a different statement digest
+  with SQLSTATE 22023. Resolved once `sql-gateway-composer.commit` includes it; the library maps it in
+  `answer-a-conflicting-asynchronous-save`.
 
 * Read your asynchronous writes on the test gateway (`write-aggregates-asynchronously-with-idempotency-keys`, G7): at
   `0a4ef5e`, a read in the session of an asynchronous commit, prepared or simple, on the PostgreSQL protocol of the
   gateway that `@SemanticGraphTest` starts (one instance), returns at once without the commit's rows and without
   `W-SGC-120`. Check that `StatementForwarderUseCase.awaitOwnWrites` sees the session's commit
-  (`OwnAsynchronousWrites.committed`) on that path; until then the library's tests wait for the apply.
+  (`OwnAsynchronousWrites.committed`) on that path; until then the library's tests wait for the apply. The gateway
+  (handoff, 2026-12-17) says GH-80 waits only for statements that name a table of the schema (its backlog 014.7.4.1
+  for `cypher()`); the probe's read did name the written table (a count on it), so that is not the whole cause.
 
 * Multi-tenant administration for the workspace studio (ADR-27, OI-10): an administration API that adds and removes a
   schema configuration and maps an OpenID client's tokens to a database role limited to that schema, without a
   restart, and refuses a statement of one workspace's login on another workspace's schema.
-
-* Model version switches (ADR-23, ADR-24, OI-6) need no pause and no new marker: a version removes only elements the
-  deployed client no longer uses. The gateway only has to apply buffered asynchronous writes and a migration's DDL in
-  the order of its transaction log, which the integration test of
-  `switch-a-client-application-to-a-new-model-version-through-the-gateway` proves.
 
 * A policy enforcement point: the gateway could read the ODRL policies the library publishes with the ontology
   (`attach-governance-policies-to-concepts-and-attributes`) and refuse or mask a statement that reads governed data

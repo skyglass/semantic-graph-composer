@@ -2,6 +2,7 @@ package net.skycomposer.semanticgraph.sql.postgresql;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.change.ModelChange;
@@ -40,8 +41,9 @@ public final class PostgresqlDatabase implements SqlDatabase {
 
     @Override
     public AggregateStatements aggregateStatements(final SemanticModel model, final String concept,
-            final Optional<String> schema) {
-        return new AggregateStatementTranslator(dialect(), schema).translate(model, model.requireConcept(concept));
+            final Optional<String> schema, final Set<String> leftOut) {
+        return new AggregateStatementTranslator(dialect(), schema).translate(model, model.requireConcept(concept),
+                leftOut);
     }
 
     @Override

@@ -10,6 +10,8 @@ Let an analyst query the current state and the state as of any past time of ever
 
 * History tables with validity periods per aggregate, derived from its events.
 * `SemanticQuery.asOf(Instant)` translates into SQL over the history tables.
+* **Corrections (handoff of SQL Gateway Composer, maintainer, 2026-12-17):** the history shows a correction as the compensating event that made it; nothing in the history is
+  updated in place.
 * **Security:** none beyond the data source's own login.
 
 ## Dependencies

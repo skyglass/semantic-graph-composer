@@ -3,6 +3,7 @@ package net.skycomposer.semanticgraph.sql.postgresql;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import net.skycomposer.semanticgraph.annotation.Cardinality;
@@ -39,12 +40,25 @@ public final class AggregateStatementTranslator {
      * @param concept an aggregate of it
      * @return its statements
      */
-    // [impl -> dsn~sql-generated-by-a-module-per-database~1]
     public AggregateStatements translate(final SemanticModel model, final Concept concept) {
+        return translate(model, concept, Set.of());
+    }
+
+    /**
+     * @param model   a valid semantic model
+     * @param concept an aggregate of it
+     * @param leftOut its attributes deprecated for removal that the client no longer uses, which no statement names
+     * @return its statements
+     */
+    // [impl -> dsn~sql-generated-by-a-module-per-database~1]
+    // [impl -> dsn~every-model-version-switches-without-a-pause~1]
+    public AggregateStatements translate(final SemanticModel model, final Concept concept, final Set<String> leftOut) {
         final List<Column> columns = new ArrayList<>();
         columns.add(new Column(concept.identity().name(), Names.column(concept.identity()), false));
         for (final Attribute attribute : concept.attributes()) {
-            columns.add(new Column(attribute.name(), Names.column(attribute), false));
+            if (!(attribute.deprecated() && leftOut.contains(attribute.name()))) {
+                columns.add(new Column(attribute.name(), Names.column(attribute), false));
+            }
         }
         final List<Link> links = new ArrayList<>();
         final List<String> unmapped = new ArrayList<>();

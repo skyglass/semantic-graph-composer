@@ -101,7 +101,8 @@ spring.datasource.driver-class-name=net.skycomposer.sgc.jdbc.SgcDriver
 semantic-graph.graph=shop_graph
 ```
 
-With an `sgc-jdbc` URL, Hibernate gets the PostgreSQL dialect, and every write of an `@AsynchronousWrites`
+**Experimental, not part of the product in this phase:** the Hibernate settings below are kept for tests and
+experiments; save and find aggregates with `SemanticGraphRepositories` instead. With an `sgc-jdbc` URL, Hibernate gets the PostgreSQL dialect, and every write of an `@AsynchronousWrites`
 aggregate is sent with the gateway's `/* sgc: async */` marker. The gateway reads the marker only on its PostgreSQL
 port for now (RI-10), and warns with `W-SGR-HIB-1` at startup otherwise: an application with `@AsynchronousWrites` aggregates connects with PostgreSQL's driver,
 `jdbc:postgresql://gateway.example:5432/shop?sslmode=verify-full&channelBinding=disable`. Hibernate accepts the
