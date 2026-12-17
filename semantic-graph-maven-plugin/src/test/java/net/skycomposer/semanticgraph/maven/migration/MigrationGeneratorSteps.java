@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import javax.tools.Diagnostic;
@@ -26,6 +27,7 @@ import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import net.skycomposer.semanticgraph.annotation.Datatype;
+import net.skycomposer.semanticgraph.maven.DeprecatedUses;
 import net.skycomposer.semanticgraph.maven.ModelReleaseException;
 import net.skycomposer.semanticgraph.maven.ModelReleases;
 import net.skycomposer.semanticgraph.model.Attribute;
@@ -77,6 +79,45 @@ public class MigrationGeneratorSteps {
                 released -> assertThat(released).hasToString(version));
     }
 
+    @Given("release {string} deprecated {string} for removal and its class {string} still reads it")
+    public void deprecatedAndStillUsed(final String release, final String member, final String client)
+            throws IOException {
+        final String name = member.split("\\.")[1];
+        released("1", "1.0", "Customer", name);
+        this.attributes = new ArrayList<>(List.of(new Attribute(name, Datatype.TEXT, false, release, "")));
+        final String simple = client.substring(client.lastIndexOf('.') + 1);
+        compile(Map.of("Customer", """
+                package com.example;
+
+                public class Customer {
+                    @Deprecated(since = "%s", forRemoval = true)
+                    protected String %s;
+                }
+                """.formatted(release, name), simple, """
+                package com.example;
+
+                public class %s {
+                    @SuppressWarnings("removal")
+                    public String owner(final Customer customer) {
+                        return customer.%s;
+                    }
+                }
+                """.formatted(simple, name)));
+        assertThat(releases(release).release(model(), uses()).version()).hasValueSatisfying(
+                version -> assertThat(version).hasToString("1.1"));
+    }
+
+    @Given("release {string} no longer reads it")
+    public void noLongerUsed(final String release) throws IOException {
+        try (Stream<Path> files = Files.walk(classes())) {
+            for (final Path file : files.filter(path -> path.toString().endsWith("Report.class")).toList()) {
+                Files.delete(file);
+            }
+        }
+        assertThat(uses()).isEmpty();
+        assertThat(releases(release).release(model(), uses()).kind()).isEqualTo(ChangeKind.UNCHANGED);
+    }
+
     @Given("the compiled semantic model adds the attribute {string} to {string}")
     public void addsAnAttribute(final String attribute, final String concept) {
         this.attributes.add(new Attribute(attribute, Datatype.TEXT, false));
@@ -112,6 +153,8 @@ public class MigrationGeneratorSteps {
     // [at -> scn~translation.migration-generator-refuse-removing-an-element-that-was-not-deprecated~1]
     // [at -> scn~translation.migration-generator-refuse-a-required-attribute-the-stored-rows-lack~1]
     // [at -> scn~translation.migration-generator-refuse-a-released-migration-that-changed~1]
+    // [at -> scn~translation.migration-generator-fail-the-build-while-the-deployed-version-still-uses-a-deprecated-element~1]
+    // [at -> scn~translation.migration-generator-remove-an-element-once-no-release-uses-it~1]
     @When("the build releases the compiled semantic model as release {string}")
     public void release(final String release) {
         this.refused = catchThrowableOfType(ModelReleaseException.class, () -> this.outcome = releases(release)
@@ -220,11 +263,46 @@ public class MigrationGeneratorSteps {
         assertThat(this.refused.problems()).singleElement().asString().startsWith(code + ":").contains(file, where);
     }
 
+    @Then("the build fails with {string} naming {string}, release {string}, and {string}")
+    public void failsNamingTheUse(final String code, final String member, final String release, final String use) {
+        assertThat(this.refused).isNotNull();
+        assertThat(this.refused.problems()).singleElement().asString().startsWith(code + ":").contains(member,
+                "release " + release + " still used", use + ":");
+    }
+
+    @Then("no migration is written for release {string}")
+    public void noMigrationForTheRelease(final String release) throws IOException {
+        try (Stream<Path> files = Files.list(resources().resolve(MIGRATIONS))) {
+            assertThat(files.map(file -> file.getFileName().toString())).containsExactly(
+                    "V1__semantic_graph_1_0.sql");
+        }
+        assertThat(resources().resolve("META-INF/semantic-graph/releases/uses-" + release + ".json")).doesNotExist();
+    }
+
     @Then("no migration is written")
     public void noMigration() throws IOException {
         try (Stream<Path> files = Files.list(resources().resolve(MIGRATIONS))) {
             assertThat(files.map(file -> file.getFileName().toString())).containsExactly(
                     "V1__semantic_graph_1_0.sql");
+        }
+    }
+
+    private Map<String, List<String>> uses() {
+        return DeprecatedUses.scan(model(), classes(), classes().resolve("semanticgraph/queries"));
+    }
+
+    private void compile(final Map<String, String> sources) throws IOException {
+        final Path folder = Files.createDirectories(this.project.resolve("src/main/java/com/example"));
+        final List<Path> files = new ArrayList<>();
+        for (final Map.Entry<String, String> source : sources.entrySet()) {
+            files.add(Files.writeString(folder.resolve(source.getKey() + ".java"), source.getValue()));
+        }
+        final JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+        final DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
+        try (StandardJavaFileManager manager = compiler.getStandardFileManager(diagnostics, Locale.ROOT, null)) {
+            assertThat(compiler.getTask(new StringWriter(), manager, diagnostics, List.of("-proc:none", "-d",
+                    Files.createDirectories(classes()).toString()), null, manager.getJavaFileObjectsFromPaths(files))
+                    .call()).as(diagnostics.getDiagnostics().toString()).isTrue();
         }
     }
 

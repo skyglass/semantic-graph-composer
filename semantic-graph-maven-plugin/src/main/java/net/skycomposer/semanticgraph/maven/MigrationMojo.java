@@ -1,12 +1,16 @@
 package net.skycomposer.semanticgraph.maven;
 
 import java.io.File;
+import java.util.List;
+import java.util.Map;
 
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
+
+import net.skycomposer.semanticgraph.model.SemanticModel;
 
 /**
  * Releases the compiled semantic model (ADR-23): compares it with the model of the last earlier release, kept in the
@@ -36,8 +40,12 @@ public class MigrationMojo extends AbstractMojo {
         final ModelReleases releases = new ModelReleases(this.resourcesDirectory.toPath(),
                 this.classesDirectory.toPath(), this.release);
         try {
-            final ModelReleases.Outcome outcome = releases.release(
-                    SqlArtifacts.compiledModel(this.classesDirectory.toPath()));
+            final SemanticModel compiled = SqlArtifacts.compiledModel(this.classesDirectory.toPath());
+            final Map<String, List<String>> uses = DeprecatedUses.scan(compiled, this.classesDirectory.toPath(),
+                    this.classesDirectory.toPath().resolve(SqlArtifacts.QUERIES));
+            uses.forEach((member, found) -> getLog().info("This release still uses the deprecated " + member + ": "
+                    + String.join(", ", found) + "."));
+            final ModelReleases.Outcome outcome = releases.release(compiled, uses);
             outcome.model().ifPresentOrElse(model -> getLog().info("Released the semantic model version "
                     + outcome.version().orElseThrow() + " (" + outcome.kind().name().toLowerCase(java.util.Locale.ROOT)
                     + ") in " + model + "."), () -> getLog().info("The semantic model is the one already released: "

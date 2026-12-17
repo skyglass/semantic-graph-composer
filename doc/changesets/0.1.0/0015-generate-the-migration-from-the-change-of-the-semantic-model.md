@@ -17,7 +17,7 @@ Confirmed in the gap review G1 to G8 (maintainer, 2026-12-17), with option A for
   the model of the last earlier release and writes the difference; the developer commits both files, and the goal
   copies them into the classes of the running build. A released migration that its models no longer give fails the
   build (`E-SGR-MIG-6`, with the first differing line).
-* **Which files are released (implementation detail, to confirm):** a model is released by the application release
+* **Which files are released (confirmed, maintainer, 2026-12-17):** a model is released by the application release
   that wrote it, `semanticGraph.release`, the project's version without `-SNAPSHOT` by default. The files of the
   current release are pending: every build writes them again, or removes them when the model is the last release's
   again, so the development of a release ends in one migration, not one per build. The files of an earlier release
@@ -44,6 +44,13 @@ Confirmed in the gap review G1 to G8 (maintainer, 2026-12-17), with option A for
   when the schema differs from the newest model's relational schema or a row is gone.
 * **Out of scope (G8):** the property graph keeps being created at start (backlog 008); the uses of deprecated
   elements in the client's code are `refuse-removing-a-deprecated-element-the-client-still-uses` (G1).
+* **Further decisions (confirmed, maintainer, 2026-12-17):** the released models are in
+  `META-INF/semantic-graph/releases/`, beside the compiled model in `META-INF/semantic-graph/`; a version that leaves
+  the tables as they are gets a model file but no migration; `SemanticGraphMigrations.apply` takes a target version;
+  `semantic-graph-test-gateway` depends on `semantic-graph-spring` and `semantic-graph-sql-postgresql` for
+  `MigrationHistory`; the PIT profile `mutation` is in `parent/pom.xml`, and a module takes part with
+  `mutation.skip` and `mutation.targets`; the feature `migration-generator` is tagged `@migration`, which the
+  translator's suite excludes.
 * **Security:** none beyond the data source's own login. The released files hold the model only, no data or secret.
 
 ## Dependencies
@@ -100,7 +107,7 @@ scenarios, the model, processor, SQL, plugin, Spring, and test-kit sources, and 
 | acceptance-criteria-traced | REQUIRED | PASS | Each criterion maps to a scenario, a unit test, Money Trail's integration test, or the mutation workflow. | |
 | trace-targets-exist | REQUIRED | PASS | The requirement and ADR-23 exist; the trace passes. | |
 | dependencies-done | REQUIRED | PASS | `apply-the-relational-schema-through-the-gateway` is GH-13. | |
-| open-questions-resolved | REQUIRED | PASS | G1 to G8 confirmed, with option A for G2 (maintainer, 2026-12-17); the release rule of the pending files is reported for confirmation. | |
+| open-questions-resolved | REQUIRED | PASS | G1 to G8 confirmed, with option A for G2, and the four decisions of the implementation (maintainer, 2026-12-17). | |
 | scope-stays-in-bounds | FLAG | PASS | The uses of deprecated elements moved to `007.1.1`; the graph stays with 008. | |
 | failure-paths-tested | FLAG | PASS | Every `E-SGR-MIG` code has a unit test, four of them a scenario. | |
 | one-semantic-model-for-every-store | FLAG | PASS | The migrations, the ontology's deprecations, and the generated classes come from the semantic model. | |

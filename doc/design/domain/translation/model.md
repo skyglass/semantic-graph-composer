@@ -16,4 +16,5 @@ The terms are defined in the [glossary](../glossary.md); the requirements are li
 | Change of the semantic model, model version | `change.ModelChange`, `change.ModelChangeStep`, `change.ModelVersion`, `change.ChangeKind` | semantic-graph-model | IMPLEMENTED |
 | Migration of a change | `RelationalSchemaTranslator.change` (`SqlDatabase.schemaChange`, `SqlDatabase.migration(ModelChange, ModelVersion)`) | semantic-graph-sql-postgresql | IMPLEMENTED |
 | Released models and their migrations | `ModelReleases`, `MigrationMojo` | semantic-graph-maven-plugin | IMPLEMENTED |
+| Uses of deprecated members per release | `DeprecatedUses`, `ModelReleases.ReleasedUses` | semantic-graph-maven-plugin | IMPLEMENTED |
 | History replay | `MigrationHistory` | semantic-graph-test-gateway | IMPLEMENTED |

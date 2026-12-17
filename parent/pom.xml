@@ -29,6 +29,7 @@
         <pitest.version>1.31.0</pitest.version>
         <pitest-junit5-plugin.version>1.2.3</pitest-junit5-plugin.version>
         <!-- Mutation testing: off in every module that does not name its packages (profile mutation). -->
+        <asm.version>9.11.1</asm.version>
         <mutation.skip>true</mutation.skip>
         <mutation.targets>net.skycomposer.semanticgraph.*</mutation.targets>
         <!-- The JDBC driver of SQL Gateway Composer, the reference project; built from its sources until it is
@@ -78,6 +79,12 @@
                 <groupId>net.skycomposer.semanticgraph</groupId>
                 <artifactId>semantic-graph-hibernate</artifactId>
                 <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <!-- Reads the compiled classes for the uses of deprecated members (semantic-graph-maven-plugin). -->
+                <groupId>org.ow2.asm</groupId>
+                <artifactId>asm</artifactId>
+                <version>${asm.version}</version>
             </dependency>
             <dependency>
                 <groupId>net.skycomposer.semanticgraph</groupId>

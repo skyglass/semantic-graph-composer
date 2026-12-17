@@ -1,0 +1,6 @@
+{
+  "release" : "2",
+  "uses" : {
+    "Account.ownerName" : [ "net.skycomposer.moneytrail.OwnerReport.ownerOf:16" ]
+  }
+}

@@ -281,7 +281,7 @@ compiled model with the model of the last earlier application release and writes
 whole relational schema, a later version only the statements of the change, and a version that leaves the tables as
 they are gets a model file but no migration. The files of the current release (`semanticGraph.release`, the
 project's version without `-SNAPSHOT` by default) are written again on every build while the release is the same, so
-the development of a release ends in one migration; the files of an earlier release are never written again, and the
+the development of a release ends in one migration (maintainer, 2026-12-17, confirmed after GH-15); the files of an earlier release are never written again, and the
 build fails (`E-SGR-MIG-6`) when they differ from what their models give, because Flyway refuses a migration that
 changed after it ran. The model version is computed, never written by the developer: `1.0` first, a new major
 version for a change that removes something, otherwise a new minor version, so the version tells a client whether
@@ -303,14 +303,19 @@ The build refuses, each with an `E-SGR-MIG` error naming the element and the mit
 member the released model has not deprecated (1), a removal of a concept (2), a change of a concept's kind, an
 identity, a datatype, or a relationship's target or cardinality (3), a required attribute or a relationship to exactly
 one target added to a stored concept, or an attribute made required (4), a successor the concept does not have (5),
-and a released migration that changed (6). Fixing the deprecations before the release that removes them is the
-client's responsibility (maintainer, 2026-12-16); the build that records which deprecated elements the client's code
-still uses, and refuses their removal, is `refuse-removing-a-deprecated-element-the-client-still-uses`. The property
+a released migration that changed (6), and a removal of a member the last earlier release still used (7). Fixing the deprecations before the release that removes them is the
+client's responsibility (maintainer, 2026-12-16): a release removes a member only when the last earlier release no
+longer used it, because that release's instances still run while the next one rolls out (maintainer, 2026-12-17,
+GH-17). The goal `migration` reads the module's compiled classes with ASM for every read or write of a deprecated
+member's field and every call of its getter or setter outside the declaring class, and the native queries for its
+column or link table; it keeps them per release in `META-INF/semantic-graph/releases/uses-<release>.json`, under the
+same rule as the model files, and refuses the removal with `E-SGR-MIG-7`, naming every use. SQL built at run time is
+not seen. The property
 graph is still created at start (backlog 008). The test kit's `MigrationHistory` replays the migrations through the
 gateway from an empty schema and from every earlier version, with a row in every table, and checks that they give
 the newest model's relational schema and keep the rows.
 
-Evidence (GH-15): `ModelChangeTest`, `SchemaChangeTest`, `ModelReleasesTest`, `TurtleWriterTest`,
+Evidence (GH-15, GH-17): `DeprecatedUsesTest`, `ModelChangeTest`, `SchemaChangeTest`, `ModelReleasesTest`, `TurtleWriterTest`,
 `SemanticModelProcessorTest`, `ModelGeneratorTest`, the scenarios of `migration-generator`, and Money Trail's
 `MoneyTrailSchemaIT` through the gateway.
 

@@ -194,6 +194,11 @@ A client application generates its annotated model from its `model.md` and check
     replaced by fullName`): its column stays, the migration copies an attribute's values into its successor, the
     ontology marks it `owl:deprecated`, and javac warns every use; remove it in a later release. The build refuses
     everything else with `E-SGR-MIG-1` to `-5`, naming the member and what to do instead.
+  * **Stop using it before removing it:** the goal records every use of a deprecated member in the module's compiled
+    classes (its field, getter, or setter) and native queries (its column) in `uses-<release>.json`; a release that
+    removes a member the last earlier release still used fails with `E-SGR-MIG-7`, naming each use as
+    `Class.method:line`, because that release's instances still run during the switch. So: deprecate in one release,
+    stop using in the next, remove in the one after. SQL built at run time is not checked.
   * With Spring Boot's Flyway on the class path (`spring-boot-starter-flyway` and `flyway-database-postgresql`),
     `semantic-graph-spring` applies the migrations at start through the application's data source, so through the
     gateway, after the application's own migrations and with a history table of its own,
@@ -239,7 +244,7 @@ Highest number in use:
 | `E-SGR-SPEC` | `semantic-graph-test` (specification checks) | 10 |
 | `E-SGR-GEN` | `semantic-graph-maven-plugin` | 7 |
 | `E-SGR-SQL` | `semantic-graph-sql-postgresql` (native queries) | 5 |
-| `E-SGR-MIG` | `semantic-graph-model` (changes of the semantic model) and `semantic-graph-maven-plugin` (released migrations) | 6 |
+| `E-SGR-MIG` | `semantic-graph-model` (changes of the semantic model) and `semantic-graph-maven-plugin` (released migrations, uses of deprecated members) | 7 |
 
 ## The reference project
 
