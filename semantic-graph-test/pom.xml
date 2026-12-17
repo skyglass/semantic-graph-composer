@@ -83,6 +83,11 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <groupId>net.skycomposer.semanticgraph</groupId>
+            <artifactId>semantic-graph-sql-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <!-- Only for the examples of a core class that breaks the rules. -->
             <groupId>org.hibernate.orm</groupId>
             <artifactId>hibernate-core</artifactId>

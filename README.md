@@ -49,7 +49,10 @@ build it from the reference project ([user guide](doc/user-guide/README.md#use-t
 | `semantic-graph-annotations` | the annotations of its domain model |
 | `semantic-graph-processor` | the annotation processor of its build |
 | `semantic-graph-model` | the semantic model, its validation, JSON, and OWL ontology |
+| `semantic-graph-sql-spi` | what the library generates for a database, implemented once per database |
+| `semantic-graph-sql-postgresql` | the SQL of PostgreSQL and Apache AGE, generated without an ORM |
 | `semantic-graph-translator` | SQL and openCypher from the model and from semantic queries |
+| `semantic-graph-maven-plugin` | the annotated model from `model.md`, the specification check, and the Flyway migration |
 | `semantic-graph-hibernate` | Hibernate through the gateway |
 | `semantic-graph-spring` | Spring Boot auto-configuration and the `SemanticGraphTemplate` |
 

@@ -107,6 +107,12 @@
             </properties>
             <dependencies>
                 <dependency>
+                    <!-- Flyway's support of PostgreSQL, for the generated migrations through the gateway. -->
+                    <groupId>org.flywaydb</groupId>
+                    <artifactId>flyway-database-postgresql</artifactId>
+                    <scope>test</scope>
+                </dependency>
+                <dependency>
                     <!-- The integration tests run through @SemanticGraphTest, as a client application's do. -->
                     <groupId>net.skycomposer.semanticgraph</groupId>
                     <artifactId>semantic-graph-test-gateway</artifactId>

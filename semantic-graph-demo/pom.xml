@@ -60,6 +60,7 @@
                         <goals>
                             <goal>check</goal>
                             <goal>generate</goal>
+                            <goal>migration</goal>
                         </goals>
                         <configuration>
                             <packageName>net.skycomposer.moneytrail</packageName>
@@ -149,6 +150,12 @@
                 <dependency>
                     <groupId>net.skycomposer.semanticgraph</groupId>
                     <artifactId>semantic-graph-spring</artifactId>
+                    <scope>test</scope>
+                </dependency>
+                <dependency>
+                    <!-- Flyway with its support of PostgreSQL applies the generated migration through the gateway. -->
+                    <groupId>org.flywaydb</groupId>
+                    <artifactId>flyway-database-postgresql</artifactId>
                     <scope>test</scope>
                 </dependency>
                 <dependency>

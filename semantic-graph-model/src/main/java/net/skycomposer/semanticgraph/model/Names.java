@@ -1,4 +1,4 @@
-package net.skycomposer.semanticgraph.translator;
+package net.skycomposer.semanticgraph.model;
 
 import java.util.Locale;
 

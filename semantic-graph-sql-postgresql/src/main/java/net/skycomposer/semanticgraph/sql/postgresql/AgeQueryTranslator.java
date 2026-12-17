@@ -1,4 +1,4 @@
-package net.skycomposer.semanticgraph.translator.graph;
+package net.skycomposer.semanticgraph.sql.postgresql;
 
 import java.util.Map;
 import java.util.Optional;
@@ -6,8 +6,9 @@ import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import net.skycomposer.semanticgraph.translator.query.GraphQuery;
-import net.skycomposer.semanticgraph.translator.sql.SqlDialect;
+import net.skycomposer.semanticgraph.model.query.GraphQuery;
+import net.skycomposer.semanticgraph.sql.spi.SqlDialect;
+import net.skycomposer.semanticgraph.sql.spi.GraphSqlQuery;
 
 /**
  * Wraps an openCypher query in the SQL of Apache AGE (ADR-7), so that the graph is queried through SQL Gateway Composer
@@ -37,12 +38,12 @@ public final class AgeQueryTranslator {
      * @return its SQL for Apache AGE, and its parameter map when it has values
      */
     // [impl -> dsn~property-graph-on-postgresql-with-apache-age~1]
-    public AgeQuery translate(final GraphQuery query) {
+    public GraphSqlQuery translate(final GraphQuery query) {
         final Optional<String> parameters = parameterMap(query.cypher(), query.parameters());
         final String tag = dollarTag(query.cypher());
         final String columns = String.join(", ", query.columns().stream()
                 .map(column -> this.dialect.quote(column) + " ag_catalog.agtype").toList());
-        return new AgeQuery("SELECT * FROM ag_catalog.cypher(" + this.dialect.literal(this.graph) + ", " + tag + "\n"
+        return new GraphSqlQuery("SELECT * FROM ag_catalog.cypher(" + this.dialect.literal(this.graph) + ", " + tag + "\n"
                 + query.cypher() + "\n" + tag + (parameters.isPresent() ? ", ?" : "") + ") AS (" + columns + ")",
                 parameters);
     }

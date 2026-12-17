@@ -4,40 +4,40 @@ import java.util.List;
 import java.util.Optional;
 
 import net.skycomposer.semanticgraph.model.SemanticModel;
-import net.skycomposer.semanticgraph.translator.graph.AgeQuery;
-import net.skycomposer.semanticgraph.translator.graph.AgeQueryTranslator;
+import net.skycomposer.semanticgraph.model.query.GraphQuery;
+import net.skycomposer.semanticgraph.model.query.SemanticQuery;
+import net.skycomposer.semanticgraph.sql.spi.GraphSqlQuery;
+import net.skycomposer.semanticgraph.sql.spi.SqlDatabase;
+import net.skycomposer.semanticgraph.sql.spi.SqlQuery;
 import net.skycomposer.semanticgraph.translator.graph.GraphSchemaTranslator;
 import net.skycomposer.semanticgraph.translator.query.CypherQueryTranslator;
-import net.skycomposer.semanticgraph.translator.query.GraphQuery;
-import net.skycomposer.semanticgraph.translator.query.SemanticQuery;
-import net.skycomposer.semanticgraph.translator.query.SqlQuery;
-import net.skycomposer.semanticgraph.translator.query.SqlQueryTranslator;
-import net.skycomposer.semanticgraph.translator.sql.RelationalSchemaTranslator;
-import net.skycomposer.semanticgraph.translator.sql.SqlDialect;
 
-/** Every translation of one semantic model, in one place: the schemas of both stores and both forms of a query. */
+/**
+ * Every translation of one semantic model, in one place: the schemas of both stores and both forms of a query. The SQL
+ * comes from the module of the database (ADR-33); the openCypher is neutral.
+ */
 public final class SemanticGraphTranslator {
     private final SemanticModel model;
-    private final RelationalSchemaTranslator relationalSchema;
+    private final SqlDatabase database;
+    private final Optional<String> schema;
+    private final String graph;
     private final GraphSchemaTranslator graphSchema;
-    private final SqlQueryTranslator sqlQueries;
     private final CypherQueryTranslator cypherQueries;
-    private final AgeQueryTranslator ageQueries;
 
     /**
-     * @param model   the semantic model
-     * @param dialect the SQL dialect of the database behind the gateway
-     * @param schema  the schema of the tables; the connection's search path when empty
-     * @param graph   the name of the property graph
+     * @param model    the semantic model
+     * @param database the module of the database behind the gateway, such as {@code PostgresqlDatabase}
+     * @param schema   the schema of the tables; the connection's search path when empty
+     * @param graph    the name of the property graph
      */
-    public SemanticGraphTranslator(final SemanticModel model, final SqlDialect dialect, final Optional<String> schema,
-            final String graph) {
+    public SemanticGraphTranslator(final SemanticModel model, final SqlDatabase database,
+            final Optional<String> schema, final String graph) {
         this.model = model;
-        this.relationalSchema = new RelationalSchemaTranslator(dialect, schema);
-        this.graphSchema = new GraphSchemaTranslator(dialect, graph);
-        this.sqlQueries = new SqlQueryTranslator(model, dialect);
+        this.database = database;
+        this.schema = schema;
+        this.graph = graph;
+        this.graphSchema = new GraphSchemaTranslator(database.dialect(), graph);
         this.cypherQueries = new CypherQueryTranslator(model);
-        this.ageQueries = new AgeQueryTranslator(dialect, graph);
     }
 
     /** @return the semantic model */
@@ -45,9 +45,14 @@ public final class SemanticGraphTranslator {
         return this.model;
     }
 
+    /** @return the module of the database */
+    public SqlDatabase database() {
+        return this.database;
+    }
+
     /** @return the statements that create the relational schema */
     public List<String> relationalSchema() {
-        return this.relationalSchema.translate(this.model);
+        return this.database.relationalSchema(this.model, this.schema);
     }
 
     /** @return the statements that create the property graph */
@@ -60,7 +65,7 @@ public final class SemanticGraphTranslator {
      * @return its SQL
      */
     public SqlQuery toSql(final SemanticQuery query) {
-        return this.sqlQueries.translate(query);
+        return this.database.query(this.model, query);
     }
 
     /**
@@ -73,9 +78,9 @@ public final class SemanticGraphTranslator {
 
     /**
      * @param query a semantic query
-     * @return its openCypher wrapped in SQL for Apache AGE
+     * @return its openCypher wrapped in the database's SQL, such as Apache AGE's {@code cypher()}
      */
-    public AgeQuery toAgeSql(final SemanticQuery query) {
-        return this.ageQueries.translate(toCypher(query));
+    public GraphSqlQuery toGraphSql(final SemanticQuery query) {
+        return this.database.graphQuery(toCypher(query), this.graph);
     }
 }

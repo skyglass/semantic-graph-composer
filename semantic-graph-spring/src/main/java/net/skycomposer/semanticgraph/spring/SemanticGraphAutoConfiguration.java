@@ -4,11 +4,15 @@ import java.util.Optional;
 
 import javax.sql.DataSource;
 
+import org.springframework.beans.factory.InitializingBean;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnSingleCandidate;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.flyway.autoconfigure.FlywayMigrationInitializer;
 import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,15 +24,16 @@ import net.skycomposer.semanticgraph.hibernate.SemanticGraphHibernateProperties;
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.SemanticModels;
 import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
-import net.skycomposer.semanticgraph.translator.sql.PostgresqlDialect;
-import net.skycomposer.semanticgraph.translator.sql.SqlDialect;
+import net.skycomposer.semanticgraph.sql.postgresql.PostgresqlDatabase;
+import net.skycomposer.semanticgraph.sql.spi.SqlDatabase;
 
 /**
  * Configures the semantic graph composer in a Spring Boot application (ADR-11): the semantic model the build put on
- * the class path, the SQL dialect (PostgreSQL), the translator, the template on the application's data source, and,
+ * the class path, the SQL module of the database (PostgreSQL), the translator, the template on the application's data source, and,
  * with Hibernate, the settings for SQL Gateway Composer. Every bean gives way to one the application defines.
  */
-@AutoConfiguration(afterName = "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration")
+@AutoConfiguration(afterName = {"org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
+        "org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration"})
 @EnableConfigurationProperties(SemanticGraphProperties.class)
 public class SemanticGraphAutoConfiguration {
     /**
@@ -42,24 +47,24 @@ public class SemanticGraphAutoConfiguration {
         return SemanticModels.load(resourceLoader.getClassLoader());
     }
 
-    /** @return the SQL dialect of the database behind the gateway */
+    /** @return the module that generates the SQL of the database behind the gateway (ADR-33) */
     @Bean
     @ConditionalOnMissingBean
-    public SqlDialect semanticGraphSqlDialect() {
-        return new PostgresqlDialect();
+    public SqlDatabase semanticGraphSqlDatabase() {
+        return new PostgresqlDatabase();
     }
 
     /**
      * @param model      the semantic model
-     * @param dialect    the SQL dialect
+     * @param database   the module of the database
      * @param properties the settings
      * @return the translator of the semantic model
      */
     @Bean
     @ConditionalOnMissingBean
-    public SemanticGraphTranslator semanticGraphTranslator(final SemanticModel model, final SqlDialect dialect,
+    public SemanticGraphTranslator semanticGraphTranslator(final SemanticModel model, final SqlDatabase database,
             final SemanticGraphProperties properties) {
-        return new SemanticGraphTranslator(model, dialect,
+        return new SemanticGraphTranslator(model, database,
                 properties.schema().isBlank() ? Optional.empty() : Optional.of(properties.schema()),
                 properties.graph());
     }
@@ -75,6 +80,38 @@ public class SemanticGraphAutoConfiguration {
     public SemanticGraphTemplate semanticGraphTemplate(final DataSource dataSource,
             final SemanticGraphTranslator translator) {
         return new SemanticGraphTemplate(new JdbcTemplate(dataSource), translator);
+    }
+
+    /**
+     * The migrations of the semantic model, when the application uses Spring Boot's Flyway: they run after the
+     * application's own migrations, through the same data source (ADR-23).
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "org.springframework.boot.flyway.autoconfigure.FlywayMigrationInitializer")
+    @ConditionalOnProperty(name = "semantic-graph.migrations.enabled", havingValue = "true", matchIfMissing = true)
+    static class MigrationConfiguration {
+        /**
+         * @param dataSource           the application's data source
+         * @param properties           the settings
+         * @param resourceLoader       the application's resource loader
+         * @param applicationMigrations the application's own Flyway migrations, which run first
+         * @return the migrations of the semantic model, applied at start
+         */
+        @Bean
+        @ConditionalOnSingleCandidate(DataSource.class)
+        InitializingBean semanticGraphMigrator(final DataSource dataSource, final SemanticGraphProperties properties,
+                final ResourceLoader resourceLoader,
+                final ObjectProvider<FlywayMigrationInitializer> applicationMigrations) {
+            return () -> {
+                applicationMigrations.ifAvailable(initializer -> { });
+                if (resourceLoader.getClassLoader().getResource("db/migration/semanticgraph") == null) {
+                    return;
+                }
+                SemanticGraphMigrations.apply(dataSource,
+                        properties.schema().isBlank() ? Optional.empty() : Optional.of(properties.schema()),
+                        resourceLoader.getClassLoader());
+            };
+        }
     }
 
     /** The Hibernate settings for SQL Gateway Composer, when the application uses Hibernate with Spring Boot. */

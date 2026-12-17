@@ -8,8 +8,8 @@ import java.util.Set;
 import net.skycomposer.semanticgraph.model.Concept;
 import net.skycomposer.semanticgraph.model.Relationship;
 import net.skycomposer.semanticgraph.model.SemanticModel;
-import net.skycomposer.semanticgraph.translator.Names;
-import net.skycomposer.semanticgraph.translator.sql.SqlDialect;
+import net.skycomposer.semanticgraph.model.Names;
+import net.skycomposer.semanticgraph.sql.spi.SqlDialect;
 
 /**
  * Translates a semantic model into the property graph of Apache AGE (ADR-7): the graph, a vertex label per aggregate and

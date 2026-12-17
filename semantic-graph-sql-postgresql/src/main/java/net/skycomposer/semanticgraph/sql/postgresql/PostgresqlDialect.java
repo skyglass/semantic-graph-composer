@@ -1,6 +1,7 @@
-package net.skycomposer.semanticgraph.translator.sql;
+package net.skycomposer.semanticgraph.sql.postgresql;
 
 import net.skycomposer.semanticgraph.annotation.Datatype;
+import net.skycomposer.semanticgraph.sql.spi.SqlDialect;
 
 /** The SQL of PostgreSQL, the first database behind SQL Gateway Composer. */
 public final class PostgresqlDialect implements SqlDialect {

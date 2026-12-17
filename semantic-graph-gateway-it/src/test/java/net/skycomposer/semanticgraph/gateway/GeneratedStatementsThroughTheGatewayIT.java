@@ -34,8 +34,8 @@ import net.skycomposer.semanticgraph.spring.SemanticGraphTemplate;
 import net.skycomposer.semanticgraph.test.gateway.GatewayEnvironment.TestSchema;
 import net.skycomposer.semanticgraph.test.gateway.SemanticGraphTest;
 import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
-import net.skycomposer.semanticgraph.translator.query.SemanticQuery;
-import net.skycomposer.semanticgraph.translator.sql.PostgresqlDialect;
+import net.skycomposer.semanticgraph.model.query.SemanticQuery;
+import net.skycomposer.semanticgraph.sql.postgresql.PostgresqlDatabase;
 
 /**
  * The generated statements through a real SQL Gateway Composer in front of PostgreSQL with Apache AGE
@@ -65,9 +65,9 @@ class GeneratedStatementsThroughTheGatewayIT {
         postgresql = shop.postgresqlDataSource();
         jdbc = new JdbcTemplate(dataSource);
         template = new SemanticGraphTemplate(jdbc, new SemanticGraphTranslator(ShopModel.MODEL,
-                new PostgresqlDialect(), Optional.of(shop.schema()), shop.graph()));
+                new PostgresqlDatabase(), Optional.of(shop.schema()), shop.graph()));
         graphTemplate = new SemanticGraphTemplate(new JdbcTemplate(postgresql), new SemanticGraphTranslator(
-                ShopModel.MODEL, new PostgresqlDialect(), Optional.of(shop.schema()), shop.graph()));
+                ShopModel.MODEL, new PostgresqlDatabase(), Optional.of(shop.schema()), shop.graph()));
         template.createRelationalSchema();
         final Map<String, Object> settings = new HashMap<>();
         SemanticGraphHibernateProperties.apply(settings, shop.postgresqlUrl(), ShopModel.MODEL);

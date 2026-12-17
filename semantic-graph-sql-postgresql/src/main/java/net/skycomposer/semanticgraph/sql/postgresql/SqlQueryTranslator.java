@@ -1,4 +1,4 @@
-package net.skycomposer.semanticgraph.translator.query;
+package net.skycomposer.semanticgraph.sql.postgresql;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -6,8 +6,11 @@ import java.util.List;
 import net.skycomposer.semanticgraph.annotation.Cardinality;
 import net.skycomposer.semanticgraph.model.Attribute;
 import net.skycomposer.semanticgraph.model.SemanticModel;
-import net.skycomposer.semanticgraph.translator.Names;
-import net.skycomposer.semanticgraph.translator.sql.SqlDialect;
+import net.skycomposer.semanticgraph.model.Names;
+import net.skycomposer.semanticgraph.sql.spi.SqlDialect;
+import net.skycomposer.semanticgraph.model.query.SemanticQuery;
+import net.skycomposer.semanticgraph.model.query.QueryPath;
+import net.skycomposer.semanticgraph.sql.spi.SqlQuery;
 
 /**
  * Translates a semantic query into SQL over the relational schema (ADR-8): every relationship it follows is a join, over
@@ -64,7 +67,7 @@ public final class SqlQueryTranslator {
         if (relation.transitive()) {
             throw QueryPath.refusal("E-SGR-TRN-5", "The relationship " + previous.concept().name() + "."
                     + relation.name() + " is transitive, and SQL follows it only one step.",
-                    "Query it through the graph (toCypher or toAgeSql), which follows chains of any length.");
+                    "Query it through the graph (toCypher or toGraphSql), which follows chains of any length.");
         }
         final String source = "t" + (i - 1);
         final String target = "t" + i;

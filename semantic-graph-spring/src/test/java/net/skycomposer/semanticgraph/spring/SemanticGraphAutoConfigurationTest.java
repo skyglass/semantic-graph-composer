@@ -1,6 +1,7 @@
 package net.skycomposer.semanticgraph.spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -14,7 +15,10 @@ import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCusto
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 
+import net.skycomposer.semanticgraph.model.SemanticGraphException;
 import net.skycomposer.semanticgraph.model.SemanticModel;
+import net.skycomposer.semanticgraph.sql.postgresql.PostgresqlDatabase;
+import net.skycomposer.semanticgraph.sql.spi.SqlDatabase;
 import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
 
 // [utest -> dsn~spring-boot-auto-configuration~1]
@@ -39,6 +43,29 @@ class SemanticGraphAutoConfigurationTest {
                     assertThat(context.getBean(SemanticGraphTranslator.class).graphSchema().getFirst())
                             .contains("'shop_graph'");
                 });
+    }
+
+    @Test
+    void offersThePostgresqlModuleAndAMigratorThatWaitsForGeneratedMigrations() {
+        this.runner.withBean(DataSource.class, SimpleDriverDataSource::new).run(context -> {
+            assertThat(context.getBean(SqlDatabase.class)).isInstanceOf(PostgresqlDatabase.class);
+            assertThat(context).hasBean("semanticGraphMigrator");
+        });
+    }
+
+    @Test
+    void appliesNoMigrationWhenTheApplicationTurnsThemOff() {
+        this.runner.withBean(DataSource.class, SimpleDriverDataSource::new)
+                .withPropertyValues("semantic-graph.migrations.enabled=false")
+                .run(context -> assertThat(context).doesNotHaveBean("semanticGraphMigrator"));
+    }
+
+    @Test
+    void refusesANativeQueryTheClassPathDoesNotHave() {
+        this.runner.withBean(DataSource.class, SimpleDriverDataSource::new).run(context -> assertThatThrownBy(
+                () -> context.getBean(SemanticGraphTemplate.class).nativeQuery("missing", Map.of()))
+                .isInstanceOf(SemanticGraphException.class).hasMessageStartingWith("E-SGR-SPR-1:")
+                .hasMessageContaining("semanticgraph/queries/missing.sql"));
     }
 
     @Test

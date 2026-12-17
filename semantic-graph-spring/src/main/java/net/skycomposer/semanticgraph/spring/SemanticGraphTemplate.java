@@ -1,16 +1,24 @@
 package net.skycomposer.semanticgraph.spring;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.sql.Types;
 import java.util.List;
 import java.util.Map;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.SqlParameterValue;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+
+import net.skycomposer.semanticgraph.model.ErrorMessage;
+import net.skycomposer.semanticgraph.model.SemanticGraphException;
 
 import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
-import net.skycomposer.semanticgraph.translator.graph.AgeQuery;
-import net.skycomposer.semanticgraph.translator.query.SemanticQuery;
-import net.skycomposer.semanticgraph.translator.query.SqlQuery;
+import net.skycomposer.semanticgraph.sql.spi.GraphSqlQuery;
+import net.skycomposer.semanticgraph.model.query.SemanticQuery;
+import net.skycomposer.semanticgraph.sql.spi.SqlQuery;
 
 /**
  * Runs semantic queries and the generated schemas through the application's data source, which reaches the database
@@ -47,9 +55,40 @@ public class SemanticGraphTemplate {
      */
     // [impl -> dsn~property-graph-on-postgresql-with-apache-age~1]
     public List<Map<String, Object>> queryGraph(final SemanticQuery query) {
-        final AgeQuery age = this.translator.toAgeSql(query);
+        final GraphSqlQuery age = this.translator.toGraphSql(query);
         return age.parameters().isEmpty() ? this.jdbc.queryForList(age.sql())
                 : this.jdbc.queryForList(age.sql(), new SqlParameterValue(Types.OTHER, age.parameters().get()));
+    }
+
+    /**
+     * Runs a native analytical query of the application, {@code semanticgraph/queries/<name>.sql} on the class path,
+     * which the build checked against the semantic model; every value is bound to its named parameter, never written
+     * into the SQL (ADR-33).
+     *
+     * @param name       the query's name
+     * @param parameters the values of its named parameters, such as {@code account} for {@code :account}
+     * @return its rows, each keyed by column
+     * @throws SemanticGraphException {@code E-SGR-SPR-1} when the class path has no query of that name
+     */
+    // [impl -> dsn~sql-generated-by-a-module-per-database~1]
+    public List<Map<String, Object>> nativeQuery(final String name, final Map<String, ?> parameters) {
+        return new NamedParameterJdbcTemplate(this.jdbc).queryForList(nativeSql(name), parameters);
+    }
+
+    private static String nativeSql(final String name) {
+        final String resource = "semanticgraph/queries/" + name + ".sql";
+        final ClassLoader context = Thread.currentThread().getContextClassLoader();
+        try (InputStream in = (context == null ? SemanticGraphTemplate.class.getClassLoader() : context)
+                .getResourceAsStream(resource)) {
+            if (in == null) {
+                throw new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-1", "The class path has no native query "
+                        + name + " (" + resource + ").", "Put the query into src/main/resources/" + resource
+                                + ", where the build checks it against the semantic model."));
+            }
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (final IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
     }
 
     /** Creates the relational schema of the semantic model; statements that already took effect change nothing. */

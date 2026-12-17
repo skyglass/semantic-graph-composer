@@ -13,11 +13,11 @@ import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.SemanticModelValidator;
 import net.skycomposer.semanticgraph.model.owl.TurtleWriter;
 import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
-import net.skycomposer.semanticgraph.translator.graph.AgeQuery;
-import net.skycomposer.semanticgraph.translator.query.GraphQuery;
-import net.skycomposer.semanticgraph.translator.query.SemanticQuery;
-import net.skycomposer.semanticgraph.translator.query.SqlQuery;
-import net.skycomposer.semanticgraph.translator.sql.PostgresqlDialect;
+import net.skycomposer.semanticgraph.sql.spi.GraphSqlQuery;
+import net.skycomposer.semanticgraph.model.query.GraphQuery;
+import net.skycomposer.semanticgraph.model.query.SemanticQuery;
+import net.skycomposer.semanticgraph.sql.spi.SqlQuery;
+import net.skycomposer.semanticgraph.sql.postgresql.PostgresqlDatabase;
 
 /**
  * Properties of the generated statements over a thousand random semantic models each (ADR-32). That every generated
@@ -50,7 +50,7 @@ class GeneratedStatementsPropertyTest {
 
         final SqlQuery sql = translator.toSql(query);
         final GraphQuery cypher = translator.toCypher(query);
-        final AgeQuery age = translator.toAgeSql(query);
+        final GraphSqlQuery age = translator.toGraphSql(query);
 
         assertThat(sql.statement()).doesNotContain(MARK);
         assertThat(sql.parameters()).containsExactly(value);
@@ -66,6 +66,6 @@ class GeneratedStatementsPropertyTest {
     }
 
     private static SemanticGraphTranslator translator(final SemanticModel model) {
-        return new SemanticGraphTranslator(model, new PostgresqlDialect(), Optional.of("random"), "random_graph");
+        return new SemanticGraphTranslator(model, new PostgresqlDatabase(), Optional.of("random"), "random_graph");
     }
 }

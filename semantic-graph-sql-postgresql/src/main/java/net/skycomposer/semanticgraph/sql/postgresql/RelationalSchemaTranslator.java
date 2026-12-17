@@ -1,8 +1,12 @@
-package net.skycomposer.semanticgraph.translator.sql;
+package net.skycomposer.semanticgraph.sql.postgresql;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 
 import net.skycomposer.semanticgraph.annotation.Cardinality;
 import net.skycomposer.semanticgraph.annotation.Datatype;
@@ -11,7 +15,8 @@ import net.skycomposer.semanticgraph.model.Concept;
 import net.skycomposer.semanticgraph.model.ConceptKind;
 import net.skycomposer.semanticgraph.model.Relationship;
 import net.skycomposer.semanticgraph.model.SemanticModel;
-import net.skycomposer.semanticgraph.translator.Names;
+import net.skycomposer.semanticgraph.model.Names;
+import net.skycomposer.semanticgraph.sql.spi.SqlDialect;
 
 /**
  * Translates a semantic model into the DDL of its relational schema (ADR-5):
@@ -51,6 +56,35 @@ public final class RelationalSchemaTranslator {
             }
         }
         return List.copyOf(statements);
+    }
+
+    /**
+     * @param model a valid semantic model
+     * @return the columns of every table the model's schema has, by table, as {@link #translate} creates them
+     */
+    static Map<String, Set<String>> columns(final SemanticModel model) {
+        final Map<String, Set<String>> tables = new TreeMap<>();
+        for (final Concept concept : model.concepts()) {
+            if (!concept.stored()) {
+                continue;
+            }
+            final Set<String> columns = new TreeSet<>();
+            columns.add(Names.column(concept.identity()));
+            concept.attributes().forEach(attribute -> columns.add(Names.column(attribute)));
+            for (final Relationship relation : concept.relations()) {
+                final Concept target = model.requireConcept(relation.target());
+                if (target.kind() == ConceptKind.VALUE_OBJECT) {
+                    columns.add(Names.valueColumn(relation));
+                } else if (relation.cardinality() == Cardinality.MANY) {
+                    tables.put(Names.linkTable(concept, relation), new TreeSet<>(Set.of(Names.SOURCE_COLUMN,
+                            Names.TARGET_COLUMN)));
+                } else {
+                    columns.add(Names.referenceColumn(relation));
+                }
+            }
+            tables.put(Names.table(concept), columns);
+        }
+        return tables;
     }
 
     private void table(final SemanticModel model, final Concept concept, final List<String> statements) {

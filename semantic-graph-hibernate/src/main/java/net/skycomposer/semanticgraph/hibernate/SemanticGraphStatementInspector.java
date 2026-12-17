@@ -13,7 +13,7 @@ import net.skycomposer.semanticgraph.model.Concept;
 import net.skycomposer.semanticgraph.model.Relationship;
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.SemanticModels;
-import net.skycomposer.semanticgraph.translator.Names;
+import net.skycomposer.semanticgraph.model.Names;
 
 /**
  * Marks every write of an aggregate with asynchronous writes with SQL Gateway Composer's leading

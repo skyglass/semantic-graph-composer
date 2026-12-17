@@ -1,4 +1,4 @@
-package net.skycomposer.semanticgraph.translator.graph;
+package net.skycomposer.semanticgraph.sql.spi;
 
 import java.util.Optional;
 
@@ -12,5 +12,5 @@ import java.util.Optional;
  * @param parameters the parameter map as {@code agtype} text (a JSON object), bound to the {@code ?} without a type so
  *                   that PostgreSQL gives it the type {@code agtype}; empty when the query has no values
  */
-public record AgeQuery(String sql, Optional<String> parameters) {
+public record GraphSqlQuery(String sql, Optional<String> parameters) {
 }

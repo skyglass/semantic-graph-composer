@@ -24,6 +24,7 @@
         <!-- The building-block markers of domain-driven design that the annotations carry (ADR-2). -->
         <jmolecules.version>2.0.1</jmolecules.version>
         <archunit.version>1.5.1</archunit.version>
+        <jsqlparser.version>5.3</jsqlparser.version>
         <jqwik.version>1.10.2</jqwik.version>
         <pitest.version>1.31.0</pitest.version>
         <pitest-junit5-plugin.version>1.2.3</pitest-junit5-plugin.version>
@@ -52,8 +53,23 @@
             </dependency>
             <dependency>
                 <groupId>net.skycomposer.semanticgraph</groupId>
+                <artifactId>semantic-graph-sql-spi</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>net.skycomposer.semanticgraph</groupId>
+                <artifactId>semantic-graph-sql-postgresql</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>net.skycomposer.semanticgraph</groupId>
                 <artifactId>semantic-graph-translator</artifactId>
                 <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.jsqlparser</groupId>
+                <artifactId>jsqlparser</artifactId>
+                <version>${jsqlparser.version}</version>
             </dependency>
             <dependency>
                 <groupId>net.skycomposer.semanticgraph</groupId>

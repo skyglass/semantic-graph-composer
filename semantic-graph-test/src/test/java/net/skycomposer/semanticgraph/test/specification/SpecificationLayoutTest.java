@@ -63,7 +63,7 @@ class SpecificationLayoutTest {
                     .filter(file -> cucumber.matcher(read(file)).find()).toList();
         }
         assertThat(suites).hasSizeGreaterThanOrEqualTo(5).allSatisfy(suite -> assertThat(read(suite))
-                .as(suite.toString()).contains("@ExcludeTags(\"pending\")"));
+                .as(suite.toString()).containsPattern("@ExcludeTags\\((\\{[^}]*)?\"pending\""));
     }
 
     private static String read(final Path file) {

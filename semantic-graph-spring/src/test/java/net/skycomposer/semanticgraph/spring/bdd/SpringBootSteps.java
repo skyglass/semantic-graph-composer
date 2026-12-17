@@ -17,7 +17,7 @@ import io.cucumber.java.en.When;
 import net.skycomposer.semanticgraph.spring.CompiledModel;
 import net.skycomposer.semanticgraph.spring.SemanticGraphAutoConfiguration;
 import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
-import net.skycomposer.semanticgraph.translator.query.SemanticQuery;
+import net.skycomposer.semanticgraph.model.query.SemanticQuery;
 
 /** The glue of {@code spring-boot-configurer}: a Spring Boot application context with the auto-configuration. */
 public class SpringBootSteps {

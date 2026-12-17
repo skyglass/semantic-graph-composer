@@ -6,12 +6,19 @@ semantic-graph-annotations   @Ontology @Aggregate @DomainEntity @ValueObject @Co
 semantic-graph-model         SemanticModel, Concept, Attribute, Relationship, BusinessRule, EventType,
           ▲   ▲              SemanticModelValidator, SemanticModelJson, SemanticModels, owl.TurtleWriter
           │   └── semantic-graph-processor   SemanticModelProcessor (annotation processor)
-semantic-graph-translator    Names, sql.{SqlDialect, PostgresqlDialect, RelationalSchemaTranslator},
-          ▲                  graph.{GraphSchemaTranslator, AgeQueryTranslator}, query.{SemanticQuery,
-          │                  SqlQueryTranslator, CypherQueryTranslator}, SemanticGraphTranslator
+          ▲                  Names, query.{SemanticQuery, QueryPath, GraphQuery}: neutral to every database
+semantic-graph-sql-spi       SqlDatabase, SqlDialect, SqlQuery, GraphSqlQuery (ADR-33)
+          ▲   └── semantic-graph-sql-postgresql   PostgresqlDatabase, PostgresqlDialect, RelationalSchemaTranslator,
+          │                                       SqlQueryTranslator, AgeQueryTranslator, NativeQueryCheck
+semantic-graph-translator    SemanticGraphTranslator, graph.GraphSchemaTranslator, query.CypherQueryTranslator
 semantic-graph-hibernate     SemanticGraphStatementInspector, SemanticGraphHibernateProperties
           ▲
-semantic-graph-spring        SemanticGraphAutoConfiguration, SemanticGraphTemplate, SemanticGraphProperties
+semantic-graph-spring        SemanticGraphAutoConfiguration, SemanticGraphTemplate, SemanticGraphProperties,
+                             SemanticGraphMigrations
+semantic-graph-maven-plugin  goals generate, check, migration: ModelGenerator, SqlArtifacts
 ```
+
+The SQL modules use no ORM: `SqlModulesArchitectureTest` fails the build when `semantic-graph-sql-spi` or
+`semantic-graph-sql-postgresql` depends on Hibernate, JPA, EclipseLink, jOOQ, or MyBatis (ADR-33).
 
 Nothing below `semantic-graph-hibernate` depends on an ORM or a framework (`constr~orm-neutral-core~1`).

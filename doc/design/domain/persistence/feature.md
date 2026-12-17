@@ -2,7 +2,7 @@
 
 `feat~persistence~1`
 
-Persistence runs the client application's object-relational mapping through SQL Gateway Composer: Hibernate (and later other ORMs) with the gateway's JDBC driver and the dialect of the database behind it, asynchronous writes for the aggregates that ask for them, Spring Boot auto-configuration and Spring Data JPA repositories, and a property graph that stays in step with the committed aggregates.
+Persistence runs the client application's object-relational mapping through SQL Gateway Composer, and applies the relational schema the library generates as Flyway migrations: Hibernate (and later other ORMs) with the gateway's JDBC driver and the dialect of the database behind it, asynchronous writes for the aggregates that ask for them, Spring Boot auto-configuration and Spring Data JPA repositories, and a property graph that stays in step with the committed aggregates.
 
 Status: proposed
 
@@ -21,6 +21,7 @@ Needs: req
 | [`req~keep-the-graph-in-step-with-committed-aggregates~1`](requirements/keep-the-graph-in-step-with-committed-aggregates/requirement.md) Keep the Graph in Step with Committed Aggregates | [graph-projector](requirements/keep-the-graph-in-step-with-committed-aggregates/graph-projector/scenarios.feature) |
 | [`req~write-aggregates-asynchronously-with-idempotency-keys~1`](requirements/write-aggregates-asynchronously-with-idempotency-keys/requirement.md) Write Aggregates Asynchronously with Idempotency Keys | [idempotent-asynchronous-writer](requirements/write-aggregates-asynchronously-with-idempotency-keys/idempotent-asynchronous-writer/scenarios.feature) |
 | [`req~switch-a-client-application-to-a-new-model-version-through-the-gateway~1`](requirements/switch-a-client-application-to-a-new-model-version-through-the-gateway/requirement.md) Switch a Client Application to a New Model Version through the Gateway | [model-version-switcher](requirements/switch-a-client-application-to-a-new-model-version-through-the-gateway/model-version-switcher/scenarios.feature) |
+| [`req~apply-the-relational-schema-through-the-gateway~1`](requirements/apply-the-relational-schema-through-the-gateway/requirement.md) Apply the Relational Schema through the Gateway | [relational-schema-migrator](requirements/apply-the-relational-schema-through-the-gateway/relational-schema-migrator/scenarios.feature) |
 | [`req~test-a-client-application-through-the-gateway~1`](requirements/test-a-client-application-through-the-gateway/requirement.md) Test a Client Application through the Gateway | [test-gateway-provider](requirements/test-a-client-application-through-the-gateway/test-gateway-provider/scenarios.feature) |
 
 Model: [model](model.md).

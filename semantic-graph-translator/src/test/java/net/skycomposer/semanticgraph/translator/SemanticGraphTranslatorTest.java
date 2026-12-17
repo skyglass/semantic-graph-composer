@@ -10,16 +10,17 @@ import org.junit.jupiter.api.Test;
 
 import net.skycomposer.semanticgraph.annotation.Cardinality;
 import net.skycomposer.semanticgraph.model.SemanticGraphException;
-import net.skycomposer.semanticgraph.translator.graph.AgeQuery;
-import net.skycomposer.semanticgraph.translator.query.SemanticQuery;
-import net.skycomposer.semanticgraph.translator.query.SqlQuery;
-import net.skycomposer.semanticgraph.translator.sql.PostgresqlDialect;
+import net.skycomposer.semanticgraph.sql.spi.GraphSqlQuery;
+import net.skycomposer.semanticgraph.model.query.SemanticQuery;
+import net.skycomposer.semanticgraph.sql.spi.SqlQuery;
+import net.skycomposer.semanticgraph.sql.postgresql.PostgresqlDatabase;
+import net.skycomposer.semanticgraph.model.Names;
 
 class SemanticGraphTranslatorTest {
     private final SemanticGraphTranslator shop = new SemanticGraphTranslator(ModelBuilder.shop()
             .valueObject("Address", "city", "TEXT").relation("shipTo", "Order", "Address", Cardinality.ONE, false)
             .relation("referredBy", "Customer", "Customer", Cardinality.OPTIONAL, false).build(),
-            new PostgresqlDialect(), Optional.of("sales"), "shop_graph");
+            new PostgresqlDatabase(), Optional.of("sales"), "shop_graph");
 
     @Test
     // [utest -> dsn~concepts-mapped-to-tables-and-link-tables~1]
@@ -47,7 +48,7 @@ class SemanticGraphTranslatorTest {
     void createsEachGraphLabelOnceAndWrapsCypherForApacheAge() {
         assertThat(this.shop.graphSchema()).hasSize(1 + 3 + 3).allMatch(s -> s.contains("WHERE NOT EXISTS"));
 
-        final AgeQuery age = this.shop.toAgeSql(SemanticQuery.from("Customer").where("fullName", "O'Hara")
+        final GraphSqlQuery age = this.shop.toGraphSql(SemanticQuery.from("Customer").where("fullName", "O'Hara")
                 .follow("placed").select("orderId", "total"));
 
         assertThat(age.sql()).isEqualTo("""
@@ -63,7 +64,7 @@ class SemanticGraphTranslatorTest {
     // [utest -> dsn~property-graph-on-postgresql-with-apache-age~1]
     void keepsAValueThatWouldEndTheQuotedQueryOutOfTheSql() {
         final String value = "a\\b\"$$) AS (x int); --";
-        final AgeQuery age = this.shop.toAgeSql(SemanticQuery.from("Customer").where("fullName", value)
+        final GraphSqlQuery age = this.shop.toGraphSql(SemanticQuery.from("Customer").where("fullName", value)
                 .select("customerId"));
 
         assertThat(age.sql()).doesNotContain("x int").isEqualTo("""
@@ -78,7 +79,7 @@ class SemanticGraphTranslatorTest {
     @Test
     // [utest -> dsn~property-graph-on-postgresql-with-apache-age~1]
     void hasNoParameterMapForAQueryWithoutValues() {
-        final AgeQuery age = this.shop.toAgeSql(SemanticQuery.from("Customer").select("customerId"));
+        final GraphSqlQuery age = this.shop.toGraphSql(SemanticQuery.from("Customer").select("customerId"));
 
         assertThat(age.sql()).endsWith("$$) AS (\"customerId\" ag_catalog.agtype)");
         assertThat(age.parameters()).isEmpty();

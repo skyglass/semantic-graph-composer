@@ -12,7 +12,7 @@ import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import net.skycomposer.semanticgraph.test.gateway.GatewayEnvironment;
 import net.skycomposer.semanticgraph.test.gateway.SemanticGraphExtension;
-import net.skycomposer.semanticgraph.translator.query.SemanticQuery;
+import net.skycomposer.semanticgraph.model.query.SemanticQuery;
 
 /**
  * The steps of {@code follow-the-money} on a real gateway. A Cucumber run takes the library's test kit through its

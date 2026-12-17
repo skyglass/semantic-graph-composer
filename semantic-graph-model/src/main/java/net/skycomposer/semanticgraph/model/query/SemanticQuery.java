@@ -1,4 +1,4 @@
-package net.skycomposer.semanticgraph.translator.query;
+package net.skycomposer.semanticgraph.model.query;
 
 import java.util.ArrayList;
 import java.util.List;

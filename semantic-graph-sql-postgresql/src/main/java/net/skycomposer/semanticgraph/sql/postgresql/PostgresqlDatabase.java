@@ -1,0 +1,48 @@
+package net.skycomposer.semanticgraph.sql.postgresql;
+
+import java.util.List;
+import java.util.Optional;
+
+import net.skycomposer.semanticgraph.model.SemanticModel;
+import net.skycomposer.semanticgraph.model.query.GraphQuery;
+import net.skycomposer.semanticgraph.model.query.SemanticQuery;
+import net.skycomposer.semanticgraph.sql.spi.GraphSqlQuery;
+import net.skycomposer.semanticgraph.sql.spi.SqlDatabase;
+import net.skycomposer.semanticgraph.sql.spi.SqlDialect;
+import net.skycomposer.semanticgraph.sql.spi.SqlQuery;
+
+/** PostgreSQL with Apache AGE: the first database whose SQL the library generates itself (ADR-33). */
+public final class PostgresqlDatabase implements SqlDatabase {
+    private final PostgresqlDialect dialect = new PostgresqlDialect();
+
+    @Override
+    public String product() {
+        return "PostgreSQL";
+    }
+
+    @Override
+    public SqlDialect dialect() {
+        return this.dialect;
+    }
+
+    @Override
+    // [impl -> dsn~sql-generated-by-a-module-per-database~1]
+    public List<String> relationalSchema(final SemanticModel model, final Optional<String> schema) {
+        return new RelationalSchemaTranslator(this.dialect, schema).translate(model);
+    }
+
+    @Override
+    public SqlQuery query(final SemanticModel model, final SemanticQuery query) {
+        return new SqlQueryTranslator(model, this.dialect).translate(query);
+    }
+
+    @Override
+    public GraphSqlQuery graphQuery(final GraphQuery query, final String graph) {
+        return new AgeQueryTranslator(this.dialect, graph).translate(query);
+    }
+
+    @Override
+    public List<String> checkNativeQuery(final SemanticModel model, final String name, final String sql) {
+        return new NativeQueryCheck(model).check(name, sql);
+    }
+}

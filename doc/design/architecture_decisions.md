@@ -14,7 +14,8 @@ numbers never change; skills and backlog issues refer to them.
 `dsn~multi-module-maven-library~1`
 
 One root aggregator and `parent/pom.xml` build the modules `semantic-graph-annotations`, `semantic-graph-model`,
-`semantic-graph-processor`, `semantic-graph-translator`, `semantic-graph-hibernate`, and `semantic-graph-spring`.
+`semantic-graph-processor`, `semantic-graph-sql-spi`, `semantic-graph-sql-postgresql`, `semantic-graph-translator`,
+`semantic-graph-hibernate`, `semantic-graph-spring`, and `semantic-graph-maven-plugin`.
 A client application takes only what it uses: the annotations and the processor at build time, the translator at run
 time, and the adapter of its ORM and framework. The library compiles for Java 21 (`java.release`), so applications
 that are not yet on Java 25 can use it; the build itself needs JDK 25, as the reference project does. The artifacts
@@ -262,13 +263,17 @@ Covers:
 #### ADR-23: Migrations generated from the difference of two semantic models, removals only after deprecation
 `dsn~migrations-from-the-difference-of-two-semantic-models~1`
 
-The library only writes the scripts; the client application's Spring Boot Flyway runs them at startup through its
-data source, which names the gateway (maintainer, 2026-12-16), and `semantic-graph-spring` adds the scripts' location to
-`spring.flyway.locations`. The build keeps the deployed semantic model
+The library only writes the scripts; the client application's Spring Boot runs them at startup with Flyway through
+its data source, which names the gateway (maintainer, 2026-12-16). The scripts are in a location of their own,
+`db/migration/semanticgraph`, numbered `V1`, `V2`, ..., and keep a Flyway history table of their own,
+`semantic_graph_schema_history`, so their versions never meet the application's own migrations (maintainer,
+2026-12-17, option A of the gap review of `apply-the-relational-schema-through-the-gateway`).
+`semantic-graph-spring` runs them after the application's own Flyway migrations: Flyway refuses a schema that is not
+empty and has no history table of its own, so the generated scripts baseline such a schema at version 0, and the
+application's first migration still finds an empty schema. `V1` is the whole relational schema of the model
+(`apply-the-relational-schema-through-the-gateway`). The build keeps the deployed semantic model
 (`META-INF/semanticgraph/model-<version>.json`, the last one the database has) and compares the compiled model with
-it. Only the difference becomes the next migration, in a location of its own, with a version scheme that never
-collides with the application's own migrations (chosen in the planning audit of
-`generate-the-migration-from-the-change-of-the-semantic-model`).
+it; only the difference becomes the next migration (`generate-the-migration-from-the-change-of-the-semantic-model`).
 
 A model changes safely in steps, like a deprecation in a programming language (maintainer, 2026-12-16):
 
@@ -352,17 +357,30 @@ Covers:
 
 The library generates every statement itself: the schema, the writes of an aggregate with the gateway's markers,
 semantic and native analytical queries, the graph, and the migrations, through `semantic-graph-sql-spi`, implemented
-once per database (`semantic-graph-sql-postgresql` first). The model and the semantic query stay database-neutral. No
-ORM generates SQL for the library: it enforces more than an ORM does (every column of the model, every marker, every
-parameter bound), and databases without an ORM, such as Exasol, are served the same way. An ORM such as Hibernate is
-an optional adapter on top (ADR-17). The modules are found with `ServiceLoader` on the client's class path and may be
-built in repositories of their own (`load-the-sql-generation-of-each-database-as-a-plugin`).
+once per database (`semantic-graph-sql-postgresql` first). The model and the semantic query stay database-neutral: the
+semantic query (`SemanticQuery`, `QueryPath`, `GraphQuery`) and the naming of tables and labels (`Names`) are in
+`semantic-graph-model` (maintainer, 2026-12-17, option C), the SPI `SqlDatabase` depends only on them, and
+`semantic-graph-translator` composes a database module with the neutral openCypher. No ORM generates SQL for the
+library: it enforces more than an ORM does (every column of the model, every marker, every parameter bound), and
+databases without an ORM, such as Exasol, are served the same way. An ORM such as Hibernate is an optional adapter on
+top (ADR-17). A native analytical query of the application is checked against the model at build time: one
+`SELECT`, only tables and columns of the model, every value a named parameter (`E-SGR-SQL-1` to `-5`). Until
+`load-the-sql-generation-of-each-database-as-a-plugin`, a client depends on the module of its database directly; that
+issue finds the modules with `ServiceLoader` on the client's class path, and they may be built in repositories of
+their own.
 
-Status: proposed
+Evidence (GH-13): the relational schema, the SQL and graph queries, the migration, and the native-query check come
+from `PostgresqlDatabase` through `SqlDatabase`; `SqlModulesArchitectureTest` fails either SQL module that depends on
+an ORM; `NativeQueryCheckTest` and `SqlArtifactsTest` prove the check and the migration; the scenarios of
+`relational-schema-migrator` apply the migration and run a native query through a real gateway.
+
+Status: draft
 
 Covers:
 - `constr~orm-neutral-core~1`
 - `constr~one-semantic-model-for-every-store~1`
+
+Needs: impl, utest
 
 #### ADR-16: Every statement goes through SQL Gateway Composer
 `dsn~every-statement-through-sql-gateway-composer~1`

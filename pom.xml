@@ -19,6 +19,8 @@
         <module>semantic-graph-annotations</module>
         <module>semantic-graph-model</module>
         <module>semantic-graph-processor</module>
+        <module>semantic-graph-sql-spi</module>
+        <module>semantic-graph-sql-postgresql</module>
         <module>semantic-graph-translator</module>
         <module>semantic-graph-hibernate</module>
         <module>semantic-graph-spring</module>
