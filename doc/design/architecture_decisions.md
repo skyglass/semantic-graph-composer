@@ -308,8 +308,8 @@ client's responsibility (maintainer, 2026-12-16): a release removes a member onl
 longer used it, because that release's instances still run while the next one rolls out (maintainer, 2026-12-17,
 GH-17). The goal `migration` reads the module's compiled classes with ASM for every read or write of a deprecated
 member's field and every call of its getter or setter outside the declaring class, and the native queries for its
-column or link table; it keeps them per release in `META-INF/semantic-graph/releases/uses-<release>.json`, under the
-same rule as the model files, and refuses the removal with `E-SGR-MIG-7`, naming every use. SQL built at run time is
+column or link table; it keeps them per release in `META-INF/semantic-graph/releases/uses-<release>.json`, also when there are none
+(maintainer, 2026-12-17, confirmed after GH-17), under the same rule as the model files, and refuses the removal with `E-SGR-MIG-7`, naming every use. SQL built at run time is
 not seen. The property
 graph is still created at start (backlog 008). The test kit's `MigrationHistory` replays the migrations through the
 gateway from an empty schema and from every earlier version, with a row in every table, and checks that they give
