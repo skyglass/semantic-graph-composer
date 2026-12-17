@@ -281,7 +281,7 @@ compiled model with the model of the last earlier application release and writes
 whole relational schema, a later version only the statements of the change, and a version that leaves the tables as
 they are gets a model file but no migration. The files of the current release (`semanticGraph.release`, the
 project's version without `-SNAPSHOT` by default) are written again on every build while the release is the same, so
-the development of a release ends in one migration; the files of an earlier release are never written again, and the
+the development of a release ends in one migration (maintainer, 2026-12-17, confirmed after GH-15); the files of an earlier release are never written again, and the
 build fails (`E-SGR-MIG-6`) when they differ from what their models give, because Flyway refuses a migration that
 changed after it ran. The model version is computed, never written by the developer: `1.0` first, a new major
 version for a change that removes something, otherwise a new minor version, so the version tells a client whether
