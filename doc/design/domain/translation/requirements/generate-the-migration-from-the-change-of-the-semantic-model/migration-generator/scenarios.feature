@@ -77,12 +77,22 @@ Feature: migration-generator
     Then the customer "c-1" has the name "Ada" and the full name "Ada"
     And every migration replayed from an empty schema and from every earlier version gives the schema of version "1.1" and keeps the rows
 
-  # Implemented by: refuse-removing-a-deprecated-element-the-client-still-uses
-  @pending
   @id:scn~translation.migration-generator-fail-the-build-while-the-deployed-version-still-uses-a-deprecated-element~1
   # Covers: req~generate-the-migration-from-the-change-of-the-semantic-model~1
-  Scenario: Fail the build while the deployed version still uses a deprecated element
-    Given the deployed semantic model version 4 in which "Customer.name" is deprecated and still used by the client
-    And the compiled semantic model version 5 removes "name"
-    When the build generates the migration
-    Then the build fails with an error that names "Customer.name" and the client code to fix in version 4 first
+  # Needs: at
+  Scenario: Fail the build while the deployed release still uses a deprecated element
+    Given release "2" deprecated "Customer.name" for removal and its class "com.example.Report" still reads it
+    And the compiled semantic model removes "name"
+    When the build releases the compiled semantic model as release "3"
+    Then the build fails with "E-SGR-MIG-7" naming "Customer.name", release "2", and "com.example.Report.owner"
+    And no migration is written for release "3"
+
+  @id:scn~translation.migration-generator-remove-an-element-once-no-release-uses-it~1
+  # Covers: req~generate-the-migration-from-the-change-of-the-semantic-model~1
+  # Needs: at
+  Scenario: Remove an element once no release uses it
+    Given release "2" deprecated "Customer.name" for removal and its class "com.example.Report" still reads it
+    And release "3" no longer reads it
+    And the compiled semantic model removes "name"
+    When the build releases the compiled semantic model as release "4"
+    Then the migration "V2__semantic_graph_2_0.sql" drops the column "name"

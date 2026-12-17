@@ -10,11 +10,11 @@ import org.junit.platform.suite.api.IncludeEngines;
 import org.junit.platform.suite.api.SelectDirectories;
 import org.junit.platform.suite.api.Suite;
 
-/** Runs the scenarios of the demo that are not pending through a real gateway. */
+/** Runs the scenarios of the demo that are not pending through a real gateway; those of the build run in its tests. */
 @Suite
 @IncludeEngines("cucumber")
 @SelectDirectories("doc/specification")
-@ExcludeTags("pending")
+@ExcludeTags({"pending", "build"})
 @ConfigurationParameter(key = GLUE_PROPERTY_NAME, value = "net.skycomposer.moneytrail.gateway")
 @ConfigurationParameter(key = PLUGIN_PROPERTY_NAME, value = "pretty")
 @ConfigurationParameter(key = PLUGIN_PUBLISH_QUIET_PROPERTY_NAME, value = "true")

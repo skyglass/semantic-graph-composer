@@ -6,14 +6,17 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import net.skycomposer.semanticgraph.annotation.Cardinality;
 import net.skycomposer.semanticgraph.annotation.Datatype;
 import net.skycomposer.semanticgraph.model.Attribute;
 import net.skycomposer.semanticgraph.model.Concept;
 import net.skycomposer.semanticgraph.model.ConceptKind;
+import net.skycomposer.semanticgraph.model.Relationship;
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.change.ChangeKind;
 
@@ -93,6 +96,25 @@ class ModelReleasesTest {
     }
 
     @Test
+    void keepsTheUsesOfEveryReleaseAndRefusesRemovingARelationshipTheLastReleaseStillUsed() throws IOException {
+        releases("1").release(shopWith(new Relationship("knows", "Customer", Cardinality.MANY, "", false, false)));
+        final SemanticModel deprecated = shopWith(new Relationship("knows", "Customer", Cardinality.MANY, "", false,
+                false, "2", ""));
+        releases("2").release(deprecated, Map.of("Customer.knows", List.of("query friends:3")));
+        assertThat(resources().resolve("META-INF/semantic-graph/releases/uses-2.json")).content()
+                .contains("\"release\" : \"2\"", "\"Customer.knows\" : [ \"query friends:3\" ]");
+        assertThat(classes().resolve("META-INF/semantic-graph/releases/uses-2.json")).exists();
+
+        assertThat(org.assertj.core.api.Assertions.catchThrowableOfType(ModelReleaseException.class,
+                () -> releases("3").release(shopWith())).problems()).singleElement().asString()
+                .startsWith("E-SGR-MIG-7:").contains("Customer.knows", "release 2", "query friends:3");
+        assertThat(resources().resolve("META-INF/semantic-graph/releases/uses-3.json")).doesNotExist();
+
+        releases("3").release(deprecated, Map.of());
+        assertThat(releases("4").release(shopWith()).kind()).isEqualTo(ChangeKind.BREAKING);
+    }
+
+    @Test
     void writesNothingForAFirstModelThatStoresNothing() {
         final ModelReleases.Outcome outcome = releases("1").release(SemanticModel.empty());
 
@@ -132,5 +154,11 @@ class ModelReleasesTest {
                 ConceptKind.AGGREGATE, label, "", List.of(), new Attribute("customerId", Datatype.TEXT, true),
                 attributes.stream().map(name -> new Attribute(name, Datatype.TEXT, false)).toList(), List.of(),
                 List.of(), false)), List.of());
+    }
+
+    private static SemanticModel shopWith(final Relationship... relations) {
+        return new SemanticModel("urn:shop#", "shop", List.of(new Concept("Customer", "com.example.Customer",
+                ConceptKind.AGGREGATE, "Customer", "", List.of(), new Attribute("customerId", Datatype.TEXT, true),
+                List.of(), List.of(relations), List.of(), false)), List.of());
     }
 }

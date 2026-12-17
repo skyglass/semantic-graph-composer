@@ -7,8 +7,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -21,6 +25,7 @@ import net.skycomposer.semanticgraph.model.ErrorMessage;
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.change.ChangeKind;
 import net.skycomposer.semanticgraph.model.change.ModelChange;
+import net.skycomposer.semanticgraph.model.change.ModelChangeStep;
 import net.skycomposer.semanticgraph.model.change.ModelVersion;
 import net.skycomposer.semanticgraph.sql.postgresql.PostgresqlDatabase;
 import net.skycomposer.semanticgraph.sql.spi.SqlDatabase;
@@ -31,7 +36,9 @@ import net.skycomposer.semanticgraph.sql.spi.SqlDatabase;
  * <ul>
  * <li>{@code META-INF/semantic-graph/releases/model-<major>.<minor>.json}: a model as the application released it;</li>
  * <li>{@code db/migration/semanticgraph/V<n>__semantic_graph_<major>_<minor>.sql}: the migration to that model, only
- * for a version that changes the tables, {@code V1} the whole relational schema.</li>
+ * for a version that changes the tables, {@code V1} the whole relational schema;</li>
+ * <li>{@code META-INF/semantic-graph/releases/uses-<release>.json}: the uses of deprecated members in a release's
+ * code, possibly none; it also records that the release exists.</li>
  * </ul>
  * The files of the application's current release are pending: the build writes them again while the release is the
  * same. The files of an earlier release are never written again, and the build fails when they no longer agree.
@@ -41,6 +48,7 @@ public final class ModelReleases {
     public static final String MODELS = "META-INF/semantic-graph/releases";
 
     private static final Pattern MODEL_FILE = Pattern.compile("model-([0-9]+\\.[0-9]+)\\.json");
+    private static final Pattern USES_FILE = Pattern.compile("uses-(.+)\\.json");
     private static final Pattern MIGRATION_FILE = Pattern.compile("V([0-9]+)__semantic_graph_([0-9]+)_([0-9]+)\\.sql");
     private static final JsonMapper JSON = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
     private static final SqlDatabase DATABASE = new PostgresqlDatabase();
@@ -87,16 +95,39 @@ public final class ModelReleases {
     }
 
     /**
-     * Releases the compiled model: checks the files of the earlier releases, writes the current release's model and
-     * migration again when the compiled model differs from the last earlier release, and copies them into the
-     * classes.
+     * The uses of deprecated members in an application release's own code.
+     *
+     * @param release the application's release
+     * @param uses    the uses by member, {@code Concept.member}
+     */
+    public record ReleasedUses(String release, Map<String, List<String>> uses) {
+    }
+
+    /**
+     * Releases the compiled model, with no uses of deprecated members.
      *
      * @param compiled the compiled semantic model
      * @return what was released
      * @throws ModelReleaseException with every refused change, or a released migration that no longer agrees
      */
-    // [impl -> dsn~migrations-from-the-difference-of-two-semantic-models~1]
     public Outcome release(final SemanticModel compiled) {
+        return release(compiled, Map.of());
+    }
+
+    /**
+     * Releases the compiled model: checks the files of the earlier releases, writes the current release's model and
+     * migration again when the compiled model differs from the last earlier release, and copies them into the
+     * classes.
+     *
+     * @param compiled the compiled semantic model
+     * @param uses     the uses of its deprecated members in this release's code ({@link DeprecatedUses}), kept as
+     *                 {@code uses-<release>.json}
+     * @return what was released
+     * @throws ModelReleaseException with every refused change, a removal of a member the last earlier release still
+     *                               used, or a released migration that no longer agrees
+     */
+    // [impl -> dsn~migrations-from-the-difference-of-two-semantic-models~1]
+    public Outcome release(final SemanticModel compiled, final Map<String, List<String>> uses) {
         final List<ReleasedModel> released = releasedModels();
         final List<ReleasedModel> earlier = released.stream().filter(model -> !model.release().equals(this.release))
                 .toList();
@@ -106,8 +137,12 @@ public final class ModelReleases {
         final ModelChange change = ModelChange.between(base.map(ReleasedModel::model).orElse(SemanticModel.empty()),
                 compiled);
         problems.addAll(change.refused());
+        problems.addAll(removalsStillUsed(change));
         if (!problems.isEmpty()) {
             throw new ModelReleaseException(problems);
+        }
+        if (base.isPresent() || compiled.concepts().stream().anyMatch(Concept::stored)) {
+            writeUses(uses);
         }
         if (change.kind() == ChangeKind.UNCHANGED || base.isEmpty() && compiled.concepts().stream()
                 .noneMatch(Concept::stored)) {
@@ -125,6 +160,83 @@ public final class ModelReleases {
                     DATABASE.migration(change, version)));
         }
         return new Outcome(change.kind(), Optional.of(version), Optional.of(model), migration);
+    }
+
+    /** A release removes only what the last earlier release no longer used: its instances run during the switch. */
+    private List<String> removalsStillUsed(final ModelChange change) {
+        final Optional<ReleasedUses> last = lastEarlierUses();
+        if (last.isEmpty()) {
+            return List.of();
+        }
+        final List<String> problems = new ArrayList<>();
+        for (final ModelChangeStep step : change.steps()) {
+            final String name = switch (step) {
+                case ModelChangeStep.RemoveAttribute remove -> remove.attribute().name();
+                case ModelChangeStep.RemoveRelationship remove -> remove.relation().name();
+                default -> null;
+            };
+            if (name == null) {
+                continue;
+            }
+            final String member = step.concept().name() + "." + name;
+            final List<String> used = last.get().uses().getOrDefault(member, List.of());
+            if (!used.isEmpty()) {
+                problems.add(ErrorMessage.of("E-SGR-MIG-7", "The compiled semantic model removes " + member
+                        + ", which release " + last.get().release() + " still used: " + String.join(", ", used)
+                        + ".", "Release a version whose code and native queries no longer use " + member
+                                + ", then remove it: the instances of release " + last.get().release()
+                                + " still run while the next release rolls out. SQL built at run time is not checked."));
+            }
+        }
+        return problems;
+    }
+
+    /** @return the uses of the last application release before the current one; empty when it recorded none */
+    private Optional<ReleasedUses> lastEarlierUses() {
+        final TreeSet<String> releases = new TreeSet<>(ModelReleases::compareReleases);
+        releasedModels().forEach(model -> releases.add(model.release()));
+        final Map<String, ReleasedUses> uses = new HashMap<>();
+        final Path folder = this.resources.resolve(MODELS);
+        if (Files.isDirectory(folder)) {
+            try (Stream<Path> files = Files.list(folder)) {
+                for (final Path file : files.filter(path -> USES_FILE.matcher(path.getFileName().toString())
+                        .matches()).toList()) {
+                    final ReleasedUses released = JSON.readValue(Files.readString(file), ReleasedUses.class);
+                    uses.put(released.release(), released);
+                    releases.add(released.release());
+                }
+            } catch (final IOException exception) {
+                throw new UncheckedIOException(exception);
+            }
+        }
+        final String last = releases.lower(this.release);
+        return last == null ? Optional.empty() : Optional.ofNullable(uses.get(last));
+    }
+
+    /**
+     * @param first  an application release, such as {@code 1.10.0}
+     * @param second another
+     * @return their order, by number where both parts are numbers
+     */
+    static int compareReleases(final String first, final String second) {
+        final String[] a = first.split("[.-]");
+        final String[] b = second.split("[.-]");
+        for (int index = 0; index < Math.min(a.length, b.length); index++) {
+            final int order = a[index].matches("[0-9]+") && b[index].matches("[0-9]+")
+                    ? Long.compare(Long.parseLong(a[index]), Long.parseLong(b[index])) : a[index].compareTo(b[index]);
+            if (order != 0) {
+                return order;
+            }
+        }
+        return Integer.compare(a.length, b.length);
+    }
+
+    private void writeUses(final Map<String, List<String>> uses) {
+        final String relative = MODELS + "/uses-" + this.release + ".json";
+        for (final Path root : List.of(this.resources, this.classes)) {
+            delete(root.resolve(relative));
+        }
+        write(relative, JSON.writeValueAsString(new ReleasedUses(this.release, new TreeMap<>(uses))) + "\n");
     }
 
     /** @return the released models of the sources, oldest first */

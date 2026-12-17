@@ -13,13 +13,14 @@ Feature: add-a-beneficial-owner
     When version 2 adds the beneficial owner and deprecates the owner name
     Then no transfer is lost while version 2 rolls out
 
-  # Implemented by: refuse-removing-a-deprecated-element-the-client-still-uses
-  @pending
+  # Runs in the build, without the gateway.
+  @build
   @id:scn~add-a-beneficial-owner.refuses-an-early-removal~1
   # Covers: req~add-a-beneficial-owner~1
   # Criterion: add-a-beneficial-owner/2
   # Uses: Account.ownerName
+  # Needs: at
   Scenario: Refuse to remove the owner name too early
-    Given the deployed version 1 still uses the owner name
-    When version 2 removes the owner name
-    Then the build fails with an error naming the code that uses it
+    Given release 2 still reads the owner name in "net.skycomposer.moneytrail.OwnerReport.ownerOf"
+    When release 3 removes the owner name
+    Then the build fails with "E-SGR-MIG-7" naming "Account.ownerName" and "net.skycomposer.moneytrail.OwnerReport.ownerOf"
