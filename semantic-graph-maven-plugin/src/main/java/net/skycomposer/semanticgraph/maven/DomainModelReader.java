@@ -29,7 +29,8 @@ final class DomainModelReader {
     private static final Pattern ONTOLOGY = Pattern.compile("Ontology: `([^`]+)`(?:, prefix `([^`]*)`)?.*");
     private static final Pattern NAME = Pattern.compile("[A-Z][A-Za-z0-9]*");
     private static final String DEPRECATION = "(?:, deprecated since ([0-9][0-9A-Za-z.]*)(?:, replaced by ([a-z][A-Za-z0-9]*))?)?";
-    private static final Pattern FIELD = Pattern.compile("`([a-z][A-Za-z0-9]*)`: ([A-Za-z]+)(, required)?" + DEPRECATION);
+    private static final Pattern FIELD = Pattern.compile("`([a-z][A-Za-z0-9]*)`: ([A-Za-z]+)(, required)?(, aggregate version)?"
+            + DEPRECATION);
     private static final Pattern RELATIONSHIP = Pattern.compile(
             "`([a-z][A-Za-z0-9]*)` (one|optional|many) ([A-Za-z0-9]+)((?:, (?:inverse [a-z][A-Za-z0-9]*|symmetric|transitive))*)"
                     + DEPRECATION);
@@ -167,8 +168,9 @@ final class DomainModelReader {
         final Matcher field = FIELD.matcher(cell.strip());
         if (!field.matches()) {
             problem("E-SGR-GEN-1", line, row, "has the cell '" + cell.strip() + "', which is not `name`: DATATYPE.",
-                    "Write it as `name`: DATATYPE, with ', required' when it is required, and ', deprecated since 2,"
-                            + " replaced by other' when it is deprecated.");
+                    "Write it as `name`: DATATYPE, with ', required' when it is required, ', aggregate version' for"
+                            + " the version of an aggregate, and ', deprecated since 2, replaced by other' when it is"
+                            + " deprecated.");
             return Optional.empty();
         }
         if (!DATATYPES.contains(field.group(2))) {
@@ -176,8 +178,8 @@ final class DomainModelReader {
                     "Use one of " + DATATYPES.stream().sorted().toList() + ".");
             return Optional.empty();
         }
-        return Optional.of(new Field(field.group(1), field.group(2), field.group(3) != null, field.group(4),
-                field.group(5)));
+        return Optional.of(new Field(field.group(1), field.group(2), field.group(3) != null, field.group(5),
+                field.group(6), field.group(4) != null));
     }
 
     private Optional<RelationshipCell> relationship(final String cell, final int line, final String row) {

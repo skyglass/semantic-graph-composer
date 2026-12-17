@@ -211,6 +211,24 @@ A client application generates its annotated model from its `model.md` and check
 
 The library checks its own layout with `SpecificationLayout` (ADR-12, ADR-13).
 
+## Saving aggregates without an ORM
+
+`SemanticGraphRepositories` (`semantic-graph-spring`) gives each aggregate a `SemanticGraphRepository` that saves, finds,
+and deletes it with the statements of the database's SQL module (`SqlDatabase.aggregateStatements`), through the
+application's data source:
+
+* **Version:** a `long` field annotated `@AggregateVersion` (in `model.md`: `` `version`: BIGINT, aggregate version ``)
+  counts the saves; a save writes the loaded version plus one. An `@AsynchronousWrites` aggregate without one fails the
+  build (`E-SGR-PROC-11`).
+* **Idempotency key:** a transaction of asynchronous writes is sent with `/* sgc: async key='<Aggregate>:<identity>:<version>' */`
+  on its first write (ADR-35), so a resend after a lost answer is applied once. In a Spring transaction the first save
+  gives the key; saving an aggregate with the other write mode in it fails with `E-SGR-SPR-3`.
+* **Conflicts:** a synchronous save of a version another instance changed fails with `E-SGR-SPR-2`.
+* **Driver:** aggregates with asynchronous writes go through the gateway's PostgreSQL protocol (RI-10). A read in the
+  same session does not wait for the apply on the test gateway yet (note for SQL Gateway Composer), so tests wait for it.
+* **Not yet:** relationships to value objects (`E-SGR-SPR-4`); Hibernate's key is
+  `give-hibernate-writes-their-idempotency-keys`.
+
 ## The driving example: Money Trail
 
 `semantic-graph-demo` is a client application of the library, built on its own after the library is installed, with
@@ -236,10 +254,10 @@ Highest number in use:
 | Prefix | Module | Highest |
 |---|---|---|
 | `E-SGR-MOD` | `semantic-graph-model` | 10 |
-| `E-SGR-PROC` | `semantic-graph-processor` | 10 |
+| `E-SGR-PROC` | `semantic-graph-processor` | 12 |
 | `E-SGR-TRN` | `semantic-graph-model` and `semantic-graph-sql-postgresql` (semantic queries) | 5 |
 | `E-SGR-HIB` | `semantic-graph-hibernate` | 2 |
-| `E-SGR-SPR` | `semantic-graph-spring` | 1 |
+| `E-SGR-SPR` | `semantic-graph-spring` (native queries, the aggregate repository) | 5 |
 | `E-SGR-TEST` | `semantic-graph-test-gateway` | 1 |
 | `E-SGR-SPEC` | `semantic-graph-test` (specification checks) | 10 |
 | `E-SGR-GEN` | `semantic-graph-maven-plugin` | 7 |

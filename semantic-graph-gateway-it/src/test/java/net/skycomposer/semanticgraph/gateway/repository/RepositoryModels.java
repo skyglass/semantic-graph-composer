@@ -1,0 +1,30 @@
+package net.skycomposer.semanticgraph.gateway.repository;
+
+import java.util.List;
+
+import net.skycomposer.semanticgraph.annotation.Cardinality;
+import net.skycomposer.semanticgraph.annotation.Datatype;
+import net.skycomposer.semanticgraph.model.Attribute;
+import net.skycomposer.semanticgraph.model.Concept;
+import net.skycomposer.semanticgraph.model.ConceptKind;
+import net.skycomposer.semanticgraph.model.Relationship;
+
+/** The concepts of {@link Payment} and {@link Customer}, as the annotation processor compiles them. */
+final class RepositoryModels {
+    private RepositoryModels() {
+    }
+
+    static Concept payment(final String identity, final String attribute, final Datatype type) {
+        return new Concept("Payment", Payment.class.getName(), ConceptKind.AGGREGATE, "", "", List.of(),
+                new Attribute(identity, Datatype.TEXT, true), List.of(new Attribute(attribute, type, false),
+                        new Attribute("version", Datatype.BIGINT, true)), List.of(), List.of(), true, "version");
+    }
+
+    static Concept customer(final String identity, final String attribute, final Datatype type,
+            final String relation, final String target) {
+        return new Concept("Customer", Customer.class.getName(), ConceptKind.AGGREGATE, "", "", List.of(),
+                new Attribute(identity, Datatype.TEXT, true), List.of(new Attribute(attribute, type, false),
+                        new Attribute("version", Datatype.BIGINT, true)), List.of(new Relationship(relation, target,
+                                Cardinality.MANY, "", false, false)), List.of(), false, "version");
+    }
+}

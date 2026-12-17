@@ -40,6 +40,9 @@ import net.skycomposer.semanticgraph.sql.spi.SqlDialect;
  * Every statement can run again without effect ({@code IF NOT EXISTS}).
  */
 public final class RelationalSchemaTranslator {
+    /** The version of an aggregate is 0 before its first save, also in the rows stored before it had one (ADR-35). */
+    private static final String VERSION_DEFAULT = " NOT NULL DEFAULT 0";
+
     private final SqlDialect dialect;
     private final Optional<String> schema;
 
@@ -113,7 +116,8 @@ public final class RelationalSchemaTranslator {
             switch (step) {
                 case AddConcept add -> table(change.next(), add.concept(), statements);
                 case AddAttribute add -> statements.add("ALTER TABLE " + table + " ADD COLUMN IF NOT EXISTS "
-                        + q(Names.column(add.attribute())) + " " + type(add.attribute()));
+                        + q(Names.column(add.attribute())) + " " + type(add.attribute())
+                        + (isVersion(concept, add.attribute()) ? VERSION_DEFAULT : ""));
                 case AddRelationship add -> addRelation(change.next(), concept, add.relation(), statements);
                 case MakeOptional optional -> statements.add("ALTER TABLE " + table + " ALTER COLUMN "
                         + q(Names.column(optional.attribute())) + " DROP NOT NULL");
@@ -171,7 +175,8 @@ public final class RelationalSchemaTranslator {
         final List<String> links = new ArrayList<>();
         columns.add(q(Names.column(concept.identity())) + " " + type(concept.identity()) + " PRIMARY KEY");
         for (final Attribute attribute : concept.attributes()) {
-            columns.add(q(Names.column(attribute)) + " " + type(attribute) + (attribute.required() ? " NOT NULL" : ""));
+            columns.add(q(Names.column(attribute)) + " " + type(attribute) + (isVersion(concept, attribute)
+                    ? VERSION_DEFAULT : attribute.required() ? " NOT NULL" : ""));
         }
         for (final Relationship relation : concept.relations()) {
             final Concept target = model.requireConcept(relation.target());
@@ -203,6 +208,10 @@ public final class RelationalSchemaTranslator {
     private String index(final String table, final String column) {
         return "CREATE INDEX IF NOT EXISTS " + q(table + "_" + column + "_idx") + " ON " + qualified(table) + " ("
                 + q(column) + ")";
+    }
+
+    private static boolean isVersion(final Concept concept, final Attribute attribute) {
+        return attribute.name().equals(concept.version());
     }
 
     private String type(final Attribute attribute) {

@@ -190,6 +190,21 @@ class ModelChangeTest {
         assertThatIllegalArgumentException().isThrownBy(() -> new ModelVersion(0, 1));
     }
 
+    // [utest -> dsn~idempotency-keys-from-the-aggregates-identity-and-version~1]
+    @Test
+    void addingTheVersionOfAReleasedAggregateIsCompatibleThoughItIsRequired() {
+        final Attribute version = new Attribute("version", Datatype.BIGINT, true);
+        final Concept versioned = new Concept("Customer", "x.Customer", ConceptKind.AGGREGATE, "", "", List.of(), ID,
+                List.of(NAME, version), List.of(), List.of(), true, "version");
+
+        final ModelChange change = ModelChange.between(model(customer(List.of(NAME), List.of())), model(versioned));
+
+        assertThat(change.refused()).isEmpty();
+        assertThat(change.kind()).isEqualTo(ChangeKind.COMPATIBLE);
+        assertThat(ModelChange.between(model(customer(List.of(NAME), List.of())), model(customer(List.of(NAME,
+                version), List.of()))).refused()).singleElement().asString().startsWith("E-SGR-MIG-4");
+    }
+
     private static Concept customer(final List<Attribute> attributes, final List<Relationship> relations) {
         return new Concept("Customer", "x.Customer", ConceptKind.AGGREGATE, "", "", List.of(), ID, attributes,
                 relations, List.of(), false);

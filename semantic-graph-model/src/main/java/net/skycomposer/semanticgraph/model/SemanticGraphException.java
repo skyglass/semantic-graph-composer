@@ -9,6 +9,14 @@ public class SemanticGraphException extends RuntimeException {
         super(message);
     }
 
+    /**
+     * @param message the error's text, built with {@link ErrorMessage}
+     * @param cause   the failure that caused it
+     */
+    public SemanticGraphException(final String message, final Throwable cause) {
+        super(message, cause);
+    }
+
     /** @return the error code at the start of the message */
     public String code() {
         final String message = getMessage();

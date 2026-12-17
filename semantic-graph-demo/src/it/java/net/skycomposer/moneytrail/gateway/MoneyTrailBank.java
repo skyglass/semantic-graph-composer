@@ -1,16 +1,31 @@
 package net.skycomposer.moneytrail.gateway;
 
+import static org.awaitility.Awaitility.await;
+
+
 import java.sql.Types;
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.jdbc.core.SqlParameterValue;
 
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.SemanticModels;
 import net.skycomposer.semanticgraph.spring.SemanticGraphMigrations;
+import net.skycomposer.moneytrail.Account;
+import net.skycomposer.moneytrail.Booking;
+import net.skycomposer.moneytrail.Customer;
+import net.skycomposer.moneytrail.Transfer;
+import net.skycomposer.semanticgraph.spring.SemanticGraphRepositories;
+import net.skycomposer.semanticgraph.spring.SemanticGraphRepository;
 import net.skycomposer.semanticgraph.spring.SemanticGraphTemplate;
 import net.skycomposer.semanticgraph.test.gateway.GatewayEnvironment.TestSchema;
 import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
@@ -32,6 +47,8 @@ public final class MoneyTrailBank {
     private final JdbcTemplate graph;
     private final SemanticGraphTemplate overSql;
     private final SemanticGraphTemplate overGraph;
+    private final SemanticGraphRepositories repositories;
+    private final TransactionTemplate transaction;
 
     /** @param schema the test schema of the bank */
     public MoneyTrailBank(final TestSchema schema) {
@@ -40,6 +57,66 @@ public final class MoneyTrailBank {
         this.graph = new JdbcTemplate(schema.postgresqlDataSource());
         this.overSql = new SemanticGraphTemplate(this.rows, translator());
         this.overGraph = new SemanticGraphTemplate(this.graph, translator());
+        // Accounts and transfers are written asynchronously: through the gateway's PostgreSQL protocol (RI-10).
+        this.repositories = new SemanticGraphRepositories(schema.postgresqlDataSource(), MODEL, new PostgresqlDatabase(),
+                Optional.of(schema.schema()), Account.class, Customer.class, Transfer.class);
+        this.transaction = new TransactionTemplate(new DataSourceTransactionManager(schema.postgresqlDataSource()));
+    }
+
+    /**
+     * Opens a personal account with money on it.
+     *
+     * @param account the account number
+     * @param balance the money it holds
+     */
+    public void open(final String account, final int balance) {
+        accounts().save(Account.open(account, "personal", BigDecimal.valueOf(balance)));
+    }
+
+    /**
+     * @param source the paying account
+     * @param target the receiving account
+     * @param amount the money sent
+     * @return the booking of a new transfer between the accounts as they are stored
+     */
+    public Booking booking(final String source, final String target, final int amount) {
+        return new Booking(UUID.randomUUID(), stored(source), stored(target), BigDecimal.valueOf(amount),
+                Instant.now());
+    }
+
+    /**
+     * Sends a booking: the transfer and both accounts in one transaction, the transfer's idempotency key with it.
+     *
+     * @param booking the booking
+     */
+    public void send(final Booking booking) {
+        this.transaction.executeWithoutResult(status -> {
+            for (final Object change : booking.changes()) {
+                if (change instanceof final Transfer transfer) {
+                    this.repositories.repository(Transfer.class).save(transfer);
+                } else {
+                    accounts().save((Account) change);
+                }
+            }
+        });
+    }
+
+    /**
+     * @param account an account number
+     * @return the money it holds once the gateway applied the account's saves, as far as the given balance shows
+     */
+    public BigDecimal balance(final String account) {
+        return stored(account).balance();
+    }
+
+    private Account stored(final String account) {
+        // The gateway applies an asynchronous save later; the test gateway does not let a read wait for it yet.
+        return await("the apply of " + account).atMost(Duration.ofSeconds(30)).until(() -> accounts().findById(account),
+                Optional::isPresent).orElseThrow();
+    }
+
+    private SemanticGraphRepository<Account, String> accounts() {
+        return this.repositories.repository(Account.class);
     }
 
     private SemanticGraphTranslator translator() {

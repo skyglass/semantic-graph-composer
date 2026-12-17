@@ -26,6 +26,10 @@ Confirmed in the gap review G1 to G8 (maintainer, 2026-12-17), with option B for
   `Class.method:line` or `query <name>:line`; the mitigation is a release that no longer uses it, then the removal.
 * **Warnings (G7):** Money Trail's deliberate use carries `@SuppressWarnings("removal")` with its reason.
 * **Mutation testing (G8):** the scan is a PIT target of `semantic-graph-maven-plugin`.
+* **Further decisions (confirmed, maintainer, 2026-12-17, after GH-17):** every release with released models gets its
+  `uses-<release>.json`, also with no uses, so a release that only stops using a member is known and the removal after
+  it passes; Money Trail depends on `semantic-graph-maven-plugin` in test scope, its Cucumber dependencies are outside
+  the gateway profile so that its `@build` scenarios run in every build, and the gateway suite excludes `@build`.
 * **Security:** none; the scan reads only the client's own compiled classes and queries at build time.
 
 ## Dependencies
@@ -71,7 +75,7 @@ of `migration-generator`, Money Trail's backlog `006` and its scenarios, and the
 | acceptance-criteria-traced | REQUIRED | PASS | Each criterion maps to a scenario, Money Trail's scenario, or the mutation workflow. | |
 | trace-targets-exist | REQUIRED | PASS | The requirement and ADR-23 exist; the trace passes. | |
 | dependencies-done | REQUIRED | PASS | `generate-the-migration-from-the-change-of-the-semantic-model` is GH-15. | |
-| open-questions-resolved | REQUIRED | PASS | G1 to G8 confirmed, with option B for G2 (maintainer, 2026-12-17). | |
+| open-questions-resolved | REQUIRED | PASS | G1 to G8 confirmed, with option B for G2, and the two decisions of the implementation (maintainer, 2026-12-17). | |
 | scope-stays-in-bounds | FLAG | PASS | SQL built at run time stays unchecked, and the error says so. | |
 | failure-paths-tested | FLAG | PASS | `E-SGR-MIG-7` for an attribute, a relationship, and a native query. | |
 | one-semantic-model-for-every-store | FLAG | PASS | The deprecated members, their fields, and their columns come from the semantic model. | |

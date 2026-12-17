@@ -17,6 +17,17 @@
   ag_catalog.cypher(<graph>, <query>, $1) AS (...)` whose query only creates, merges, sets, or deletes, answered like
   an `INSERT` without a row count; the log applier already replays its parameter untyped.
 
+* A resend that is no resend (`write-aggregates-asynchronously-with-idempotency-keys`, G1): the gateway answers a
+  transaction whose idempotency key it has as a resend without comparing its statements. Two instances that change the
+  same version of an aggregate send the same key, and the second change is dropped without an error. Refuse a resend
+  whose statements or parameters differ from the logged transaction's, with an error code the client can act on.
+
+* Read your asynchronous writes on the test gateway (`write-aggregates-asynchronously-with-idempotency-keys`, G7): at
+  `0a4ef5e`, a read in the session of an asynchronous commit, prepared or simple, on the PostgreSQL protocol of the
+  gateway that `@SemanticGraphTest` starts (one instance), returns at once without the commit's rows and without
+  `W-SGC-120`. Check that `StatementForwarderUseCase.awaitOwnWrites` sees the session's commit
+  (`OwnAsynchronousWrites.committed`) on that path; until then the library's tests wait for the apply.
+
 * Multi-tenant administration for the workspace studio (ADR-27, OI-10): an administration API that adds and removes a
   schema configuration and maps an OpenID client's tokens to a database role limited to that schema, without a
   restart, and refuses a statement of one workspace's login on another workspace's schema.

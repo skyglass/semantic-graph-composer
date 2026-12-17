@@ -168,6 +168,11 @@ public final class ModelGenerator {
         concept.identity().ifPresent(identity -> members.add("    " + annotation(imports, "Identity") + "\n    protected "
                 + type(imports, identity.datatype()) + " " + identity.name() + ";\n"));
         for (final Field attribute : concept.attributes()) {
+            if (attribute.aggregateVersion()) {
+                members.add("    " + annotation(imports, "AggregateVersion") + "\n    protected long " + attribute.name()
+                        + ";\n");
+                continue;
+            }
             final List<String> arguments = new ArrayList<>();
             if (attribute.datatype().equals("JSON")) {
                 arguments.add("type = " + annotation(imports, "Datatype").substring(1) + ".JSON");

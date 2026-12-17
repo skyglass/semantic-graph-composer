@@ -189,6 +189,12 @@
                     <artifactId>spring-jdbc</artifactId>
                     <scope>test</scope>
                 </dependency>
+                <dependency>
+                    <!-- Waits for the gateway's apply of an asynchronous write. -->
+                    <groupId>org.awaitility</groupId>
+                    <artifactId>awaitility</artifactId>
+                    <scope>test</scope>
+                </dependency>
             </dependencies>
             <build>
                 <plugins>

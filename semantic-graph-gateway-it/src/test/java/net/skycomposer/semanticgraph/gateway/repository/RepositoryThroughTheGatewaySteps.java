@@ -1,0 +1,277 @@
+package net.skycomposer.semanticgraph.gateway.repository;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import static org.awaitility.Awaitility.await;
+
+import java.math.BigDecimal;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import io.cucumber.java.After;
+import io.cucumber.java.AfterAll;
+import io.cucumber.java.Before;
+import io.cucumber.java.BeforeAll;
+import io.cucumber.java.en.Given;
+import io.cucumber.java.en.Then;
+import io.cucumber.java.en.When;
+import net.skycomposer.semanticgraph.annotation.Datatype;
+import net.skycomposer.semanticgraph.model.Concept;
+import net.skycomposer.semanticgraph.model.SemanticGraphException;
+import net.skycomposer.semanticgraph.model.SemanticModel;
+import net.skycomposer.semanticgraph.spring.SemanticGraphRepositories;
+import net.skycomposer.semanticgraph.spring.SemanticGraphRepository;
+import net.skycomposer.semanticgraph.spring.SemanticGraphTemplate;
+import net.skycomposer.semanticgraph.sql.postgresql.PostgresqlDatabase;
+import net.skycomposer.semanticgraph.test.gateway.GatewayEnvironment;
+import net.skycomposer.semanticgraph.test.gateway.GatewayEnvironment.TestSchema;
+import net.skycomposer.semanticgraph.test.gateway.SemanticGraphExtension;
+import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
+
+/**
+ * The glue of {@code aggregate-repository} and {@code idempotent-asynchronous-writer} on a real gateway: each scenario
+ * gets a schema of its own with the tables of its aggregates, and one session of the gateway's PostgreSQL protocol,
+ * the one on which it reads its markers (RI-10).
+ */
+public class RepositoryThroughTheGatewaySteps {
+    private static final Duration APPLIED = Duration.ofSeconds(30);
+
+    private static GatewayEnvironment gateway;
+
+    private TestSchema schema;
+    private RecordingDataSource session;
+    private final Map<String, Concept> concepts = new LinkedHashMap<>();
+    private SemanticGraphRepositories repositories;
+    private Customer copy;
+    private Payment sent;
+    private SemanticGraphException refused;
+
+    @BeforeAll
+    public static void leaseTheGateway() {
+        gateway = GatewayEnvironment.acquire(GatewayEnvironment.gatewayJar(System.getProperty(
+                SemanticGraphExtension.GATEWAY_JAR)));
+    }
+
+    @AfterAll
+    public static void releaseTheGateway() {
+        GatewayEnvironment.release();
+    }
+
+    @Before
+    public void openASession() throws SQLException {
+        this.schema = gateway.isolated("repository");
+        this.session = new RecordingDataSource(this.schema.postgresqlDataSource());
+    }
+
+    @After
+    public void closeTheSession() {
+        this.session.close();
+    }
+
+    @Given("the aggregate {string} with asynchronous writes, identity {string}, and attribute {string} of type {string}")
+    public void payment(final String name, final String identity, final String attribute, final String type) {
+        assertThat(name).isEqualTo("Payment");
+        add(RepositoryModels.payment(identity, attribute, Datatype.valueOf(type)));
+    }
+
+    @Given("the aggregate {string} with identity {string}, attribute {string} of type {string}, and the relationship {string} to many {string}")
+    public void customer(final String name, final String identity, final String attribute, final String type,
+            final String relation, final String target) {
+        assertThat(name).isEqualTo("Customer");
+        add(RepositoryModels.customer(identity, attribute, Datatype.valueOf(type), relation, target));
+    }
+
+    @Given("the application saved the new payment {string} of {int} and its answer was lost")
+    public void savedAndLost(final String payment, final int amount) {
+        this.sent = new Payment(payment, amount);
+        payments().save(new Payment(payment, amount));
+    }
+
+    @Given("the application saved the new payment {string} of {int}")
+    public void saved(final String payment, final int amount) {
+        payments().save(new Payment(payment, amount));
+    }
+
+    // [at -> scn~persistence.idempotent-asynchronous-writer-takes-a-resent-write-once~1]
+    @When("the application sends the same save again")
+    public void sendAgain() {
+        // The client knows only what it sent: the same payment at the same version as before.
+        this.session.clear();
+        payments().save(new Payment(this.sent.paymentId, this.sent.amount.intValueExact()));
+    }
+
+    // [at -> scn~persistence.idempotent-asynchronous-writer-writes-a-new-version-with-a-new-key~1]
+    @When("the application changes the amount of {string} to {int} and saves it")
+    public void change(final String payment, final int amount) {
+        final Payment found = await("the apply of " + payment).atMost(APPLIED).until(() -> payments().findById(
+                payment), Optional::isPresent).orElseThrow();
+        found.amount = BigDecimal.valueOf(amount);
+        this.session.clear();
+        payments().save(found);
+    }
+
+    @Then("the gateway answers that the transaction with the key {string} was in its write log already")
+    public void answeredAsResend(final String key) {
+        assertThat(this.session.statements().getFirst()).startsWith("/* sgc: async key='" + key + "' */ INSERT");
+        assertThat(this.session.warnings()).anySatisfy(warning -> assertThat(warning).contains("W-SGC-96",
+                "in the write log", "already"));
+    }
+
+    @Then("the gateway takes the transaction with the key {string} as a new one")
+    public void answeredAsNew(final String key) {
+        assertThat(this.session.statements().getFirst()).startsWith("/* sgc: async key='" + key + "' */ UPDATE");
+        assertThat(this.session.warnings()).isNotEmpty().allSatisfy(warning -> assertThat(warning)
+                .contains("W-SGC-96").doesNotContain("already"));
+    }
+
+    @Then("the payment {string} is stored once, with the amount {int} at version {int}")
+    public void storedOnce(final String payment, final int amount, final int version) {
+        hasAmount(payment, amount, version);
+        assertThat(jdbc().queryForObject("SELECT count(*) FROM " + table("payment") + " WHERE payment_id = ?",
+                Integer.class, payment)).isOne();
+    }
+
+    @Then("the payment {string} has the amount {int} at version {int}")
+    public void hasAmount(final String payment, final int amount, final int version) {
+        // The gateway applies an asynchronous write later; the test gateway does not let the session's read wait for
+        // it yet (note for SQL Gateway Composer), so the test waits for the apply.
+        final Payment found = await("the apply of " + payment).atMost(APPLIED).until(() -> payments().findById(payment)
+                .filter(each -> each.version == version), Optional::isPresent).orElseThrow();
+        assertThat(found.amount).isEqualByComparingTo(BigDecimal.valueOf(amount));
+        assertThat(found.version).isEqualTo(version);
+    }
+
+    // [at -> scn~persistence.aggregate-repository-saves-and-finds-an-aggregate~1]
+    @When("the application saves the customer {string} named {string} who knows {string} and {string}")
+    public void savesWhoKnows(final String customer, final String name, final String first, final String second) {
+        customers().save(knowing(customer, name, first, second));
+    }
+
+    @Then("finding {string} in the same session gives {string} who knows {string} and {string}, at version {int}")
+    public void finds(final String customer, final String name, final String first, final String second,
+            final int version) {
+        final Customer found = customers().findById(customer).orElseThrow();
+        assertThat(found.fullName).isEqualTo(name);
+        assertThat(found.knows).extracting(known -> known.customerId).containsExactly(first, second);
+        assertThat(found.version).isEqualTo(version);
+    }
+
+    @Given("the application saved the customer {string} named {string}, and another instance renamed it {string}")
+    public void renamedByAnother(final String customer, final String name, final String rename) {
+        this.copy = customers().save(new Customer(customer, name));
+        final Customer other = customers().findById(customer).orElseThrow();
+        other.fullName = rename;
+        customers().save(other);
+    }
+
+    // [at -> scn~persistence.aggregate-repository-refuses-saving-an-aggregate-another-instance-changed~1]
+    @When("the application saves its copy of {string} named {string}")
+    public void savesItsCopy(final String customer, final String name) {
+        assertThat(this.copy.customerId).isEqualTo(customer);
+        this.copy.fullName = name;
+        this.refused = catchThrowableOfType(SemanticGraphException.class, () -> customers().save(this.copy));
+    }
+
+    @Then("the save fails with {string} naming {string} and {string}")
+    public void saveFails(final String code, final String aggregate, final String identity) {
+        assertThat(this.refused).isNotNull();
+        assertThat(this.refused.code()).isEqualTo(code);
+        assertThat(this.refused.getMessage()).contains(aggregate + " " + identity);
+    }
+
+    @Then("{string} is still named {string}, at version {int}")
+    public void stillNamed(final String customer, final String name, final int version) {
+        final Customer found = customers().findById(customer).orElseThrow();
+        assertThat(found.fullName).isEqualTo(name);
+        assertThat(found.version).isEqualTo(version);
+    }
+
+    @Given("the application saved the customer {string} named {string} who knows {string}")
+    public void savedWhoKnows(final String customer, final String name, final String known) {
+        customers().save(knowing(customer, name, known));
+    }
+
+    // [at -> scn~persistence.aggregate-repository-deletes-an-aggregate~1]
+    @When("the application deletes {string}")
+    public void deletes(final String customer) {
+        customers().delete(customers().findById(customer).orElseThrow());
+    }
+
+    @Then("{string} is not found, and no relationship of {string} is left")
+    public void notFound(final String customer, final String same) {
+        assertThat(customers().findById(customer)).isEmpty();
+        assertThat(jdbc().queryForObject("SELECT count(*) FROM " + table("customer_knows") + " WHERE source_id = ?",
+                Integer.class, same)).isZero();
+    }
+
+    // [at -> scn~persistence.aggregate-repository-refuses-mixing-write-modes-in-one-transaction~1]
+    @When("the application saves the payment {string} and then the customer {string} in one transaction")
+    public void savesBoth(final String payment, final String customer) {
+        final TransactionTemplate transaction = new TransactionTemplate(new DataSourceTransactionManager(
+                this.session.dataSource()));
+        this.refused = catchThrowableOfType(SemanticGraphException.class, () -> transaction.executeWithoutResult(
+                status -> {
+                    payments().save(new Payment(payment, 10));
+                    customers().save(new Customer(customer, "Ada"));
+                }));
+    }
+
+    @Then("the save of {string} fails with {string} naming {string} and {string}")
+    public void mixedFails(final String customer, final String code, final String first, final String second) {
+        assertThat(this.refused).isNotNull();
+        assertThat(this.refused.code()).isEqualTo(code);
+        assertThat(this.refused.getMessage()).contains("the " + first + ", which has asynchronous",
+                "the " + second + ", which has synchronous");
+        assertThat(this.session.statements()).noneMatch(statement -> statement.contains("customer"));
+    }
+
+    @Then("neither {string} nor {string} is stored")
+    public void neitherStored(final String payment, final String customer) {
+        assertThat(payments().findById(payment)).isEmpty();
+        assertThat(customers().findById(customer)).isEmpty();
+    }
+
+    private void add(final Concept concept) {
+        this.concepts.put(concept.name(), concept);
+        final SemanticModel model = new SemanticModel("urn:x#", "x", new ArrayList<>(this.concepts.values()),
+                List.of());
+        new SemanticGraphTemplate(new JdbcTemplate(this.session.dataSource()), new SemanticGraphTranslator(model,
+                new PostgresqlDatabase(), Optional.of(this.schema.schema()), this.schema.graph()))
+                .createRelationalSchema();
+        this.repositories = new SemanticGraphRepositories(this.session.dataSource(), model, new PostgresqlDatabase(),
+                Optional.of(this.schema.schema()), Customer.class, Payment.class);
+    }
+
+    private SemanticGraphRepository<Payment, String> payments() {
+        return this.repositories.repository(Payment.class);
+    }
+
+    private SemanticGraphRepository<Customer, String> customers() {
+        return this.repositories.repository(Customer.class);
+    }
+
+    private static Customer knowing(final String customer, final String name, final String... known) {
+        final Customer saved = new Customer(customer, name);
+        for (final String other : known) {
+            saved.knows.add(new Customer(other, ""));
+        }
+        return saved;
+    }
+
+    private JdbcTemplate jdbc() {
+        return new JdbcTemplate(this.session.dataSource());
+    }
+
+    private String table(final String name) {
+        return this.schema.schema() + "." + name;
+    }
+}

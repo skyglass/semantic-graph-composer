@@ -5,6 +5,8 @@ import java.math.BigDecimal;
 import java.util.Set;
 
 import net.skycomposer.semanticgraph.annotation.Aggregate;
+import net.skycomposer.semanticgraph.annotation.AggregateVersion;
+import net.skycomposer.semanticgraph.annotation.AsynchronousWrites;
 import net.skycomposer.semanticgraph.annotation.Attribute;
 import net.skycomposer.semanticgraph.annotation.Concept;
 import net.skycomposer.semanticgraph.annotation.Identity;
@@ -12,6 +14,7 @@ import net.skycomposer.semanticgraph.annotation.Relation;
 
 /** An account at the bank that holds money and sends and receives transfers. */
 @Aggregate("Account")
+@AsynchronousWrites
 @Concept(definition = "An account at the bank that holds money and sends and receives transfers.")
 public abstract class AccountBase {
     @Identity
@@ -26,6 +29,9 @@ public abstract class AccountBase {
 
     @Attribute
     protected BigDecimal balance;
+
+    @AggregateVersion
+    protected long version;
 
     @Relation
     protected Set<AccountBase> paidTo;

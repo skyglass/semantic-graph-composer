@@ -1,6 +1,6 @@
 {
   "release" : "2",
   "uses" : {
-    "Account.ownerName" : [ "net.skycomposer.moneytrail.OwnerReport.ownerOf:16" ]
+    "Account.ownerName" : [ "net.skycomposer.moneytrail.Account.afterBooking:44", "net.skycomposer.moneytrail.OwnerReport.ownerOf:16" ]
   }
 }
