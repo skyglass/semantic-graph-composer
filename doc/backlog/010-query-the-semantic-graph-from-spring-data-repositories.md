@@ -1,6 +1,13 @@
 # Query the Semantic Graph from Spring Data Repositories
 
-**Milestone:** OS-2
+**Milestone:** none (deferred; was OS-2)
+
+**Status: deferred (maintainer, 2026-12-17), after `give-hibernate-writes-their-idempotency-keys`.** Spring Data JPA
+needs a JPA provider, which in practice is Hibernate, and Hibernate is an experiment outside the product in this phase.
+The semantic queries themselves stay in the product through `SemanticGraphTemplate` and the library's own repository
+(`SemanticGraphRepositories`, GH-19). When the product returns to Hibernate, this issue returns with it; until then a
+repository method with a semantic query, if needed, belongs on the library's own repository instead (a new issue,
+confirmed with the maintainer).
 
 ## Goal
 
@@ -16,6 +23,7 @@ Let a Spring Data JPA repository declare semantic queries as methods, answered f
 ## Dependencies
 
 * `create-the-property-graph-through-the-gateway`
+* `give-hibernate-writes-their-idempotency-keys` (deferred), or the maintainer's decision to bring JPA back into the product
 
 ## Demo Slice (the driving example)
 
