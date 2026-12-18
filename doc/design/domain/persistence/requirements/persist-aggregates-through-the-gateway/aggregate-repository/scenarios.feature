@@ -1,5 +1,5 @@
 Feature: aggregate-repository
-  A client application must save, find, and delete its annotated aggregates through SQL Gateway Composer without an ORM, with statements the SQL module of its database generates from the semantic model: its attributes, its references, and the link tables of its relationships to many. A save of an aggregate with synchronous writes changes it only at the version the application loaded and refuses it when another instance changed it since; a transaction that saves an aggregate with asynchronous writes and one without is refused before a statement is sent. A read after a synchronous save sees the saved aggregate, and after an asynchronous one once the gateway applied it.
+  A client application must save, find, and delete its annotated aggregates through SQL Gateway Composer without an ORM, with statements the SQL module of its database generates from the semantic model: its attributes, its references, and the link tables of its relationships to many. A save of an aggregate with synchronous writes changes it only at the version the application loaded and refuses it when another instance changed it since; a save of an aggregate with asynchronous writes that another instance changed since is refused when the gateway applies it, none of its transaction's writes take effect, and the application reads the refusal from the outcome of its transaction's idempotency key and saves again after finding the aggregate again; a transaction that saves an aggregate with asynchronous writes and one without is refused before a statement is sent. A read after a synchronous save sees the saved aggregate, and after an asynchronous one once the gateway applied it.
 
   @gateway
   @id:scn~persistence.aggregate-repository-saves-and-finds-an-aggregate~1
@@ -41,3 +41,28 @@ Feature: aggregate-repository
     When the application saves the payment "p-1" and then the customer "c-1" in one transaction
     Then the save of "c-1" fails with "E-SGR-SPR-3" naming "Payment" and "Customer"
     And neither "p-1" nor "c-1" is stored
+
+  @gateway
+  @id:scn~persistence.aggregate-repository-refuses-a-stale-asynchronous-save-when-the-gateway-applies-it~1
+  # Covers: req~persist-aggregates-through-the-gateway~1
+  # Needs: at
+  Scenario: Refuse a stale asynchronous save when the gateway applies it
+    Given the aggregates "Payment" and "Wallet" with asynchronous writes
+    And the wallet "w-1" holds 100
+    And two instances loaded the wallet "w-1" at version 1
+    When the first instance pays 30 from "w-1" with the payment "p-1", and then the second pays 50 with the payment "p-2"
+    Then the outcome of the payment "p-2" is refused with "E-SGR-SPR-7" naming the wallet "w-1"
+    And the wallet "w-1" holds 70 at version 2, and the payments "p-1" are stored, but not "p-2"
+
+  @gateway
+  @id:scn~persistence.aggregate-repository-saves-again-after-reading-a-refused-save-again~1
+  # Covers: req~persist-aggregates-through-the-gateway~1
+  # Needs: at
+  Scenario: Save again after finding the aggregate of a refused save again
+    Given the aggregates "Payment" and "Wallet" with asynchronous writes
+    And the wallet "w-1" holds 100
+    And two instances loaded the wallet "w-1" at version 1
+    And the first instance pays 30 from "w-1" with the payment "p-1", and then the second pays 50 with the payment "p-2"
+    When the second instance finds "w-1" again and pays 50 with the payment "p-3"
+    Then the outcome of the payment "p-3" is applied
+    And the wallet "w-1" holds 20 at version 3, and the payments "p-1, p-3" are stored, but not "p-2"

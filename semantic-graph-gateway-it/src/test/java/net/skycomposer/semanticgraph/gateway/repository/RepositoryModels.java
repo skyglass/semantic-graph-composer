@@ -9,7 +9,7 @@ import net.skycomposer.semanticgraph.model.Concept;
 import net.skycomposer.semanticgraph.model.ConceptKind;
 import net.skycomposer.semanticgraph.model.Relationship;
 
-/** The concepts of {@link Payment} and {@link Customer}, as the annotation processor compiles them. */
+/** The concepts of {@link Payment}, {@link Wallet}, and {@link Customer}, as the annotation processor compiles them. */
 final class RepositoryModels {
     private RepositoryModels() {
     }
@@ -18,6 +18,13 @@ final class RepositoryModels {
         return new Concept("Payment", Payment.class.getName(), ConceptKind.AGGREGATE, "", "", List.of(),
                 new Attribute(identity, Datatype.TEXT, true), List.of(new Attribute(attribute, type, false),
                         new Attribute("version", Datatype.BIGINT, true)), List.of(), List.of(), true, "version");
+    }
+
+    static Concept wallet() {
+        return new Concept("Wallet", Wallet.class.getName(), ConceptKind.AGGREGATE, "", "", List.of(),
+                new Attribute("walletId", Datatype.TEXT, true), List.of(new Attribute("balance", Datatype.DECIMAL,
+                        false), new Attribute("version", Datatype.BIGINT, true)), List.of(), List.of(), true,
+                "version");
     }
 
     static Concept customer(final String identity, final String attribute, final Datatype type,

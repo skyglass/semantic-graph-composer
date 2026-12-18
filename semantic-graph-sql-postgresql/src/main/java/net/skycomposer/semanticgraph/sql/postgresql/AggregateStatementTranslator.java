@@ -23,6 +23,9 @@ import net.skycomposer.semanticgraph.sql.spi.SqlDialect;
  * instances in the tables of the relational schema (ADR-33): every value a parameter.
  */
 public final class AggregateStatementTranslator {
+    /** The trigger function of every version guard of a schema; a new behavior gets a new name. */
+    static final String GUARD_FUNCTION = "semantic_graph_version_guard_1";
+
     private final SqlDialect dialect;
     private final Optional<String> schema;
 
@@ -80,14 +83,56 @@ public final class AggregateStatementTranslator {
         final String identity = q(Names.column(concept.identity()));
         final Optional<String> version = concept.versionAttribute().map(Names::column);
         final String atVersion = version.map(column -> " AND " + q(column) + " = ?").orElse("");
+        final boolean guarded = concept.asynchronousWrites() && version.isPresent();
         final String names = columns.stream().map(column -> q(column.name())).collect(Collectors.joining(", "));
         return new AggregateStatements(concept.name(), columns, version,
                 "SELECT " + names + " FROM " + table + " WHERE " + identity + " = ?",
                 "INSERT INTO " + table + " (" + names + ") VALUES ("
                         + columns.stream().map(column -> "?").collect(Collectors.joining(", ")) + ")",
                 "UPDATE " + table + " SET " + columns.stream().skip(1).map(column -> q(column.name()) + " = ?")
-                        .collect(Collectors.joining(", ")) + " WHERE " + identity + " = ?" + atVersion,
-                "DELETE FROM " + table + " WHERE " + identity + " = ?" + atVersion, links, unmapped);
+                        .collect(Collectors.joining(", ")) + " WHERE " + identity + " = ?" + (guarded ? "" : atVersion),
+                "DELETE FROM " + table + " WHERE " + identity + " = ?" + atVersion,
+                version.filter(column -> guarded).map(column -> "UPDATE " + table + " SET " + q(column) + " = ? WHERE "
+                        + identity + " = ?"),
+                version.filter(column -> guarded).map(column -> guard(concept, column)), links, unmapped);
+    }
+
+    /**
+     * The version guard of an aggregate with asynchronous writes, one idempotent statement: a trigger on its table that
+     * refuses an update that writes the version column with anything but the stored version plus one. An asynchronous
+     * save has no row count, so without it a stale save would change nothing at apply and no one would know; with it
+     * the gateway keeps the stale transaction as a dead letter, and none of its writes is applied. A migration's update
+     * that does not write the version column passes. The trigger function is shared by the schema's tables and created
+     * once, under a lock, so two clients that start together create it once.
+     */
+    // [impl -> dsn~stale-asynchronous-saves-refused-at-apply~1]
+    private String guard(final Concept concept, final String version) {
+        final String table = Names.table(concept);
+        final String function = this.schema.map(name -> q(name) + ".").orElse("") + GUARD_FUNCTION;
+        final String trigger = table + "_" + version + "_guard";
+        return "DO $guard$ BEGIN\n"
+                + "PERFORM pg_advisory_xact_lock(hashtext('semantic_graph_version_guard'));\n"
+                + "IF to_regprocedure('" + function + "()') IS NULL THEN\n"
+                + "CREATE FUNCTION " + function + "() RETURNS trigger LANGUAGE plpgsql AS $function$\n"
+                + "DECLARE\n"
+                + "    stored bigint := (to_jsonb(OLD) ->> TG_ARGV[0])::bigint;\n"
+                + "    written bigint := (to_jsonb(NEW) ->> TG_ARGV[0])::bigint;\n"
+                + "BEGIN\n"
+                + "    IF written IS DISTINCT FROM stored + 1 THEN\n"
+                + "        RAISE EXCEPTION 'E-SGR-SQL-6: Another save changed the % % first: it is at version %, and this "
+                + "save writes version %. Find it again, apply the change to what is stored, and save it again.',\n"
+                + "            TG_TABLE_NAME, to_jsonb(OLD) ->> TG_ARGV[1], stored, written;\n"
+                + "    END IF;\n"
+                + "    RETURN NEW;\n"
+                + "END $function$;\n"
+                + "END IF;\n"
+                + "IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = to_regclass('" + qualified(table)
+                + "') AND tgname = '" + trigger + "') THEN\n"
+                + "CREATE TRIGGER " + q(trigger) + " BEFORE UPDATE OF " + q(version) + " ON " + qualified(table)
+                + " FOR EACH ROW EXECUTE FUNCTION " + function + "('" + version + "', '"
+                + Names.column(concept.identity()) + "');\n"
+                + "END IF;\n"
+                + "END $guard$";
     }
 
     private String q(final String identifier) {

@@ -13,14 +13,22 @@ import java.util.Optional;
  * @param version   the column of its version; empty when it has none
  * @param select    selects the columns of one row by the identity
  * @param insert    inserts a row with every column
- * @param update    sets every column but the identity of the row with the identity, and with the loaded version when
- *                  the aggregate has one, which is bound last
- * @param delete    deletes the row with the identity, and with the loaded version when the aggregate has one
+ * @param update    sets every column but the identity of the row with the identity; for an aggregate with synchronous
+ *                  writes and a version, only at the loaded version, which is bound last; for one with asynchronous
+ *                  writes at any version, which its version guard checks at apply
+ * @param delete    deletes the row with the identity, and with a version when the aggregate has one: the loaded one for
+ *                  synchronous writes, the one {@code advance} wrote for asynchronous writes
+ * @param advance   for an aggregate with asynchronous writes, sets the version of the row with the identity, the version
+ *                  bound first, so its version guard checks a delete too
+ * @param guard     for an aggregate with asynchronous writes, the idempotent statement that gives its table its version
+ *                  guard: a change that does not write the stored version plus one is refused when it is applied
+ *                  ({@code E-SGR-SQL-6}), so a stale save is a dead letter at the gateway instead of a lost update
  * @param links     the link tables of its relationships to many
  * @param unmapped  the relationships the statements do not save, such as those to value objects
  */
 public record AggregateStatements(String concept, List<Column> columns, Optional<String> version, String select,
-        String insert, String update, String delete, List<Link> links, List<String> unmapped) {
+        String insert, String update, String delete, Optional<String> advance, Optional<String> guard,
+        List<Link> links, List<String> unmapped) {
     /** Copies the lists. */
     public AggregateStatements {
         columns = List.copyOf(columns);

@@ -18,13 +18,37 @@ Record the domain events of every change of an aggregate in the same transaction
 * Each recorded event is also provenance (book, chapters 10 and 13): a `prov:Activity` associated with the gateway login as `prov:Agent`, that generated the aggregate's new state; `separate-schema-instances-and-provenance-into-named-graphs` puts it in a named graph.
 * **Security:** none beyond the data source's own login.
 
+## Design (from the gap review before merging GH-25, maintainer, 2026-12-18: "confirm all")
+
+* **G1, a refused save records no event:** the event rows share the change's transaction, so the version guard
+  (ADR-36) refuses them with it; a scenario proves it.
+* **G2, once by its key, not only by the idempotency key:** the primary key of an event row is the aggregate, its
+  identity, the aggregate's version, and the event's sequence within the change, so a duplicate refuses its whole
+  transaction even while the pinned gateway answers a different resend under the same key as a resend.
+* **G3, the provenance names the client:** the gateway applies an asynchronous transaction later under its own role,
+  so `current_user` or a column default would name the gateway; the library writes the client's login into the event
+  row itself (a note for SQL Gateway Composer asks which role it records at intake).
+* **G4, the recording time is the client's:** the event row holds the client's commit time, which
+  `partition-the-event-tables-by-recording-time` partitions by, and the gateway's apply time when the gateway exposes it.
+* **G5, two versions:** the event type's version (`@DomainEvent`) and the aggregate's version are separate columns,
+  and the scenarios name both.
+* **G6, deletes:** an asynchronous delete advances the version first (GH-25); deleting an aggregate records its
+  closing event, such as "account closed", at that version.
+* **G7, Money Trail:** the scenarios are written in Money Trail's words, "money transferred" on a booked transfer
+  (`specify-the-driving-example-from-the-book` is done).
+* **G8, GF-1:** after a committed synchronous transaction on its session, the gateway at `0a4ef5e` loses the next
+  asynchronous transaction, state and events together, without an error (gateway finding GF-1, OI-14); the outcome of a
+  key (`awaitOutcome`) covers the events, which share its transaction, until the gateway fixes it.
+* **G9, no event alone:** the repository offers no way to save an event outside a change, and an architecture test
+  keeps it so.
+
 ## Dependencies
 
 * `write-aggregates-asynchronously-with-idempotency-keys` (not the graph: domain events do not need it, P1, maintainer, 2026-12-16)
 
 ## Demo Slice (the driving example)
 
-Every change of a demo aggregate records its domain event. The example is chosen in `specify-the-driving-example-from-the-book`; until then this slice is written in neutral terms.
+A booked Money Trail transfer records "money transferred" once, also when the booking is resent; a stale booking refused at apply records nothing; closing an account records "account closed" (G1, G6, G7).
 
 ## Acceptance Criteria
 
@@ -32,7 +56,13 @@ Every change of a demo aggregate records its domain event. The example is chosen
 * The scenario "Record each event as a provenance activity" passes.
 * An event written outside its change's transaction is impossible through the library.
 * Money Trail records the fact "money transferred" once for a booked transfer, also when the booking is resent (moved
-  from `write-aggregates-asynchronously-with-idempotency-keys`, G8, maintainer, 2026-12-17).
+  from `write-aggregates-asynchronously-with-idempotency-keys`, G8, maintainer, 2026-12-17), and a second row of the
+  same event is refused by its key (G2).
+* A stale save refused when the gateway applies it records no event (G1).
+* The provenance activity names the client's login, not the gateway's role, also for an asynchronous write (G3).
+* Every event row holds the client's recording time, the event type's version, and the aggregate's version (G4, G5).
+* Deleting an aggregate records its closing event (G6).
+* The repository has no way to save an event outside a change; an architecture test keeps it so (G9).
 
 ## Tasks
 
@@ -47,17 +77,18 @@ Every change of a demo aggregate records its domain event. The example is chosen
 
 ## Planning Audit
 
-Overall: PENDING
+Overall: FAIL
 
-Sources read: none yet; the first workflow step of this issue completes the audit.
+Sources read: GH-25 (ADR-35, ADR-36, its changeset), gateway finding GF-1, ADR-19, the `domain-event-recorder`
+scenarios; gap review G1-G9 confirmed by the maintainer, 2026-12-18.
 
 | Gate | Kind | Status | Why | Fix target |
 |---|---|---|---|---|
-| acceptance-criteria-traced | REQUIRED | PENDING | | |
-| trace-targets-exist | REQUIRED | PENDING | | |
-| dependencies-done | REQUIRED | PENDING | | |
-| open-questions-resolved | REQUIRED | PENDING | | |
-| scope-stays-in-bounds | FLAG | PENDING | | |
-| failure-paths-tested | FLAG | PENDING | | |
-| one-semantic-model-for-every-store | FLAG | PENDING | | |
-| through-the-gateway | FLAG | PENDING | | |
+| acceptance-criteria-traced | REQUIRED | FAIL | the new criteria of G1-G6 and G9 have no scenario yet; the existing ones use neutral words (G7) | `domain-event-recorder` scenarios |
+| trace-targets-exist | REQUIRED | PASS | the requirement and ADR-19 exist | |
+| dependencies-done | REQUIRED | PASS | GH-19 and GH-25 done | |
+| open-questions-resolved | REQUIRED | FAIL | which role the gateway records at intake for an asynchronous transaction (G3) | note for SQL Gateway Composer |
+| scope-stays-in-bounds | FLAG | PASS | time travel, replay, and partitions stay in their issues | |
+| failure-paths-tested | FLAG | PENDING | refused save (G1), duplicate (G2), lost transaction (G8) | scenarios |
+| one-semantic-model-for-every-store | FLAG | PASS | event tables generated from `@DomainEvent` | |
+| through-the-gateway | FLAG | PASS | every scenario through a real gateway | |

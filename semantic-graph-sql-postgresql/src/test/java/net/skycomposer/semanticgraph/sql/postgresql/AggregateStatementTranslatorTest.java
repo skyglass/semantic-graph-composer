@@ -50,8 +50,9 @@ class AggregateStatementTranslatorTest {
                 + "FROM \"bank\".\"account\" WHERE \"account_number\" = ?");
         assertThat(account.insert()).isEqualTo("INSERT INTO \"bank\".\"account\" (\"account_number\", \"balance\", "
                 + "\"version\", \"branch_id\") VALUES (?, ?, ?, ?)");
+        // The account has asynchronous writes: its version guard checks the version at apply (ADR-36).
         assertThat(account.update()).isEqualTo("UPDATE \"bank\".\"account\" SET \"balance\" = ?, \"version\" = ?, "
-                + "\"branch_id\" = ? WHERE \"account_number\" = ? AND \"version\" = ?");
+                + "\"branch_id\" = ? WHERE \"account_number\" = ?");
         assertThat(account.delete()).isEqualTo("DELETE FROM \"bank\".\"account\" WHERE \"account_number\" = ? "
                 + "AND \"version\" = ?");
         assertThat(account.links()).containsExactly(new Link("paidTo",
@@ -59,6 +60,32 @@ class AggregateStatementTranslatorTest {
                 "INSERT INTO \"bank\".\"account_paid_to\" (\"source_id\", \"target_id\") VALUES (?, ?)",
                 "DELETE FROM \"bank\".\"account_paid_to\" WHERE \"source_id\" = ?"));
         assertThat(account.unmapped()).containsExactly("address");
+    }
+
+    // [utest -> dsn~stale-asynchronous-saves-refused-at-apply~1]
+    @Test
+    void guardsTheVersionOfAnAggregateWithAsynchronousWritesAndChecksAVersionedSynchronousOneByItsStatements() {
+        final AggregateStatements account = new PostgresqlDatabase().aggregateStatements(MODEL, "Account",
+                Optional.of("bank"));
+        final Concept synchronous = new Concept("Ledger", "x.Ledger", ConceptKind.AGGREGATE, "", "", List.of(),
+                new Attribute("ledgerId", Datatype.TEXT, true), List.of(new Attribute("version", Datatype.BIGINT,
+                        true)), List.of(), List.of(), false, "version");
+        final AggregateStatements ledger = new PostgresqlDatabase().aggregateStatements(new SemanticModel("urn:x#",
+                "x", List.of(synchronous), List.of()), "Ledger", Optional.empty());
+
+        assertThat(account.advance()).contains("UPDATE \"bank\".\"account\" SET \"version\" = ? WHERE "
+                + "\"account_number\" = ?");
+        assertThat(account.guard().orElseThrow()).startsWith("DO $guard$").contains(
+                "pg_advisory_xact_lock(hashtext('semantic_graph_version_guard'))",
+                "CREATE FUNCTION \"bank\".semantic_graph_version_guard_1() RETURNS trigger",
+                "IF written IS DISTINCT FROM stored + 1 THEN", "RAISE EXCEPTION 'E-SGR-SQL-6: ",
+                "tgrelid = to_regclass('\"bank\".\"account\"') AND tgname = 'account_version_guard'",
+                "CREATE TRIGGER \"account_version_guard\" BEFORE UPDATE OF \"version\" ON \"bank\".\"account\" "
+                        + "FOR EACH ROW EXECUTE FUNCTION \"bank\".semantic_graph_version_guard_1('version', "
+                        + "'account_number')").endsWith("END $guard$");
+        assertThat(ledger.update()).endsWith("WHERE \"ledger_id\" = ? AND \"version\" = ?");
+        assertThat(ledger.advance()).isEmpty();
+        assertThat(ledger.guard()).isEmpty();
     }
 
     @Test
