@@ -26,10 +26,9 @@ Feature: semantic-model-generator
     When the developer builds the application
     Then the build fails with "E-SGR-GEN-5" naming "Basket" in the domain model
 
-  # Implemented by: demonstrate-a-client-application-generated-from-its-backlog
-  @pending
   @id:scn~semantic-model.semantic-model-generator-generates-the-same-files-again~1
   # Covers: req~generate-the-semantic-model-from-the-specification~1
+  # Needs: at
   Scenario: Generate the same files again from the committed model and releases
     Given the client "Money Trail" committed its domain model and its released models of versions "1.0" and "1.1"
     And its generated base classes and migrations "V1" and "V2" were deleted

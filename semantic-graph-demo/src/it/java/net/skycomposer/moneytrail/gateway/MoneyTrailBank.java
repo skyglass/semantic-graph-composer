@@ -81,6 +81,15 @@ public final class MoneyTrailBank {
     }
 
     /**
+     * @param schema  the test schema of the bank
+     * @param release the release whose semantic model the client writes and asks with, such as "1"
+     * @return the bank as a client of that release sees it
+     */
+    public static MoneyTrailBank atRelease(final TestSchema schema, final String release) {
+        throw new UnsupportedOperationException("Not built yet: a client of release " + release);
+    }
+
+    /**
      * Opens a personal account with money on it.
      *
      * @param account the account number
@@ -116,6 +125,68 @@ public final class MoneyTrailBank {
                 }
             }
         });
+    }
+
+    /**
+     * @param source   the paying account
+     * @param target   the receiving account
+     * @param amount   the money sent
+     * @param bookedAt the moment of the booking
+     * @return the booking of a new transfer at the given moment
+     */
+    public Booking booking(final String source, final String target, final int amount, final Instant bookedAt) {
+        return new Booking(UUID.randomUUID(), stored(source), stored(target), BigDecimal.valueOf(amount), bookedAt);
+    }
+
+    /**
+     * Saves a new customer without accounts.
+     *
+     * @param fullName the customer's full name
+     */
+    public void customer(final String fullName) {
+        this.repositories.repository(Customer.class).save(Customer.named(fullName));
+    }
+
+    /**
+     * The customer opens an account: the account (asynchronous) and the customer (synchronous) on sessions of their
+     * own, until the pinned gateway has the fix of GF-1.
+     *
+     * @param fullName the customer's full name
+     * @param account  the new account's number
+     * @param kind     {@code personal} or {@code business}
+     */
+    public void opens(final String fullName, final String account, final String kind) {
+        final SemanticGraphRepository<Customer, String> customers = this.repositories.repository(Customer.class);
+        final Customer customer = customers.findById(fullName).orElseThrow();
+        accounts().save(customer.opens(account, kind));
+        customers.save(customer);
+    }
+
+    /**
+     * @param account an account number
+     * @return its kind and the full names of its owners, once the gateway applied it
+     */
+    public Map<String, Object> ownership(final String account) {
+        return await("the apply of " + account).atMost(Duration.ofSeconds(30)).until(() -> this.rows.queryForList(
+                "SELECT a.kind, string_agg(c.full_name, ',') AS owners FROM " + table("account") + " a JOIN "
+                        + table("customer_owns") + " o ON o.target_id = a.account_number JOIN " + table("customer")
+                        + " c ON c.customer_id = o.source_id WHERE a.account_number = ? GROUP BY a.kind", account),
+                found -> !found.isEmpty()).getFirst();
+    }
+
+    /**
+     * @param transferId a transfer's identity
+     * @return its trail: the rows of its recorded events, oldest first
+     */
+    public List<Map<String, Object>> trail(final UUID transferId) {
+        return this.rows.queryForList("SELECT " + Names.EVENT_TYPE_COLUMN + ", " + Names.RECORDED_BY_COLUMN + ", "
+                + Names.RECORDED_AT_COLUMN + " FROM " + table("transfer_event") + " WHERE transfer_id = ? ORDER BY "
+                + Names.AGGREGATE_VERSION_COLUMN + ", " + Names.SEQUENCE_COLUMN, transferId);
+    }
+
+    /** @return the login the bank's client connects with */
+    public String login() {
+        return this.schema.schema();
     }
 
     /**
