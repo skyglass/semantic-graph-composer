@@ -33,6 +33,10 @@
   works. A pooled connection that served a synchronous transaction loses the next asynchronous write without an error.
   The library runs its own synchronous setup (the version guard) in autocommit until this is fixed. Gateway finding
   GF-1; its contract test is `GatewayFindingsIT` (tagged `pending` and `gateway-finding`), which fails at `0a4ef5e`.
+* The role of an asynchronous transaction (`record-the-domain-events-of-every-aggregate`, G3): the gateway applies an
+  asynchronous transaction later under its own role, so `current_user` in it names the gateway, not the client.
+  Which role does the gateway record at intake (its GH-84 records the session role), and can a client read it with the
+  outcome of its key? Until then the library writes the client's login into each event row itself.
 * Dead letters per schema (ADR-36): to tell a client the outcome of its asynchronous transaction, the library reads
   `<apply schema>.dead_letter` by idempotency key, which needs `SELECT` on the dead letters of every schema. Offer a
   view limited to the schemas a login may write, or an answer channel for the outcome of a key.
