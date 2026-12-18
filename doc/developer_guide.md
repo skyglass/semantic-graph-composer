@@ -72,7 +72,8 @@ The test framework follows ADR-32. Two levels run the same rules:
   (`RealGatewayContractIT`), the generated statements (`GeneratedStatementsThroughTheGatewayIT`), fifty random schemas
   each applied twice (`RandomSchemasThroughTheGatewayIT`), the scenarios tagged `@gateway`
   (`PersistenceThroughTheGatewayCucumberIT`), and the scenarios of `@SemanticGraphTest`
-  (`ClientTestsThroughTheGatewayCucumberIT`). Without the profile, the tests of `semantic-graph-gateway-it` and the
+  (`ClientTestsThroughTheGatewayCucumberIT`), and the SQL features of a client's analytical reports
+  (`AnalyticalSqlThroughTheGatewayIT`). Without the profile, the tests of `semantic-graph-gateway-it` and the
   code of `semantic-graph-test-gateway` neither compile nor run; both modules stay in the build so the trace sees
   their tags.
 * **Weekly** (`mutation.yml`, or `./mvnw verify -Pmutation -pl <module> -am`): mutation testing with PIT of the

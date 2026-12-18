@@ -38,6 +38,10 @@ changes are written asynchronously in one transaction, with the transfer's idemp
 |---|---|---|---|
 | Which accounts received money from Anna? | joins over `customer_owns` and `account_paid_to` | `(:Customer)-[:OWNS]->(:Account)-[:PAID_TO]->(:Account)` | `follow-the-money` |
 | Directly or through others? | recursive SQL (later) | `-[:PAID_TO*1..]->` | `follow-the-money` |
+| What is each customer's monthly cash flow? | native `monthly-cash-flow.sql` | none | `report-the-banks-money-flows` |
+| How concentrated is each customer's outgoing money? | native `counterparty-concentration.sql` | none | `report-the-banks-money-flows` |
+| How do personal and business accounts compare? | native `account-kinds-compared.sql` | none | `report-the-banks-money-flows` |
+| Which dormant accounts woke up? | native `dormant-accounts-that-wake-up.sql` | none | `report-the-banks-money-flows` |
 
 ## Releases
 
