@@ -22,6 +22,7 @@ The demo builds against the published artifacts. The example is chosen in `speci
 ## Acceptance Criteria
 
 * A client application builds against the published artifacts and `sgc-jdbc` without a local checkout of either project.
+* Every Java snippet of every user-guide page compiles against a model that exists: `UserGuideSnippetsTest` covers every page (review of the plan before merging GH-36, maintainer, 2026-12-18).
 
 ## Tasks
 
