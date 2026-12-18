@@ -37,6 +37,10 @@
   asynchronous transaction later under its own role, so `current_user` in it names the gateway, not the client.
   Which role does the gateway record at intake (its GH-84 records the session role), and can a client read it with the
   outcome of its key? Until then the library writes the client's login into each event row itself.
+* The application as configuration data (`research-applying-a-changed-specification-without-redeployment`, question
+  7): may a client application keep its deployed configuration (the semantic model, rules, processes, and generated
+  statements as versioned rows) in the gateway's configuration database, or should it be a schema of the application
+  that the gateway replicates? Which one gives every instance the same version, in log order, with an as-of read?
 * Dead letters per schema (ADR-36): to tell a client the outcome of its asynchronous transaction, the library reads
   `<apply schema>.dead_letter` by idempotency key, which needs `SELECT` on the dead letters of every schema. Offer a
   view limited to the schemas a login may write, or an answer channel for the outcome of a key.
