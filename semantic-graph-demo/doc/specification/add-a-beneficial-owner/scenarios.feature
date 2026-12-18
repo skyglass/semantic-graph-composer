@@ -3,6 +3,7 @@ Feature: add-a-beneficial-owner
   name while a deployed version still uses it.
 
   @release-one
+  @demo-step-6
   @id:scn~add-a-beneficial-owner.rolls-out-version-two-without-a-pause~1
   # Covers: req~add-a-beneficial-owner~1
   # Criterion: add-a-beneficial-owner/1
@@ -15,6 +16,7 @@ Feature: add-a-beneficial-owner
 
   # Runs in the build, without the gateway.
   @build
+  @demo-step-6
   @id:scn~add-a-beneficial-owner.refuses-an-early-removal~1
   # Covers: req~add-a-beneficial-owner~1
   # Criterion: add-a-beneficial-owner/2

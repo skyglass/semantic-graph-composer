@@ -65,9 +65,8 @@ verify_library() {
 }
 
 verify_demo() {
-    # shellcheck disable=SC1091
-    source scripts/testcontainers-env.sh
-    "${MAVEN[@]}" -f semantic-graph-demo/pom.xml verify -Psql-gateway-composer
+    # Every test of the demo, and the story of its steps in the step's log.
+    semantic-graph-demo/demo.sh --no-install
 }
 
 cd "$PROJECT_ROOT"

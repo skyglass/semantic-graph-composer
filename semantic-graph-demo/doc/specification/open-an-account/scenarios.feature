@@ -1,6 +1,7 @@
 Feature: open-an-account
   A customer must be able to open a personal or business account, alone or together with another customer.
 
+  @demo-step-1
   @id:scn~open-an-account.opens-a-personal-account~1
   # Covers: req~open-an-account~1
   # Criterion: open-an-account/1

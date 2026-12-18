@@ -2,6 +2,7 @@ Feature: transfer-money
   A customer must be able to send money from one account to another; the transfer is written asynchronously through
   the gateway and takes effect once, even when it is resent.
 
+  @demo-step-1
   @id:scn~transfer-money.books-a-transfer~1
   # Covers: req~transfer-money~1
   # Criterion: transfer-money/1
@@ -12,6 +13,7 @@ Feature: transfer-money
     When 300 are transferred from "MT-01" to "MT-02"
     Then "MT-01" holds 700 and "MT-02" holds 300
 
+  @demo-step-1
   @id:scn~transfer-money.takes-a-resent-transfer-once~1
   # Covers: req~transfer-money~1
   # Criterion: transfer-money/2
@@ -23,6 +25,7 @@ Feature: transfer-money
     When the client sends it again
     Then "MT-01" holds 700 and "MT-02" holds 300
 
+  @demo-step-6
   @id:scn~transfer-money.books-again-a-transfer-refused-as-stale~1
   # Covers: req~transfer-money~1
   # Criterion: transfer-money/3
@@ -35,6 +38,7 @@ Feature: transfer-money
     And its clerk reads the accounts again and books again
     Then "MT-01" holds 400 and "MT-02" holds 600
 
+  @demo-step-6
   @id:scn~transfer-money.books-every-transfer-once-under-load~1
   # Covers: req~transfer-money~1
   # Criterion: transfer-money/3

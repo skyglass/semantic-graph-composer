@@ -79,7 +79,9 @@ jobs:
         run: |
           source scripts/testcontainers-env.sh
           ./mvnw -B -ntp install -Psql-gateway-composer
-          ./mvnw -B -ntp -f semantic-graph-demo/pom.xml verify -Psql-gateway-composer
+      - name: Run Money Trail's demo through the gateway
+        # Every test of the demo, and the story of its steps in the run's summary.
+        run: semantic-graph-demo/demo.sh --no-install | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Keep the gateway's log and the test reports of a failed run
         if: failure()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
@@ -90,4 +92,5 @@ jobs:
             semantic-graph-gateway-it/target/failsafe-reports/
             semantic-graph-demo/target/semantic-graph-gateway/gateway.log
             semantic-graph-demo/target/failsafe-reports/
+            semantic-graph-demo/target/demo/maven.log
           retention-days: 7

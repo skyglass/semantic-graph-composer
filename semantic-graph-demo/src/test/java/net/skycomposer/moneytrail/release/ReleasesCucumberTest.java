@@ -18,7 +18,7 @@ import org.junit.platform.suite.api.Suite;
 @IncludeTags("build")
 @ExcludeTags("pending")
 @ConfigurationParameter(key = GLUE_PROPERTY_NAME, value = "net.skycomposer.moneytrail.release")
-@ConfigurationParameter(key = PLUGIN_PROPERTY_NAME, value = "pretty")
+@ConfigurationParameter(key = PLUGIN_PROPERTY_NAME, value = "pretty, message:target/cucumber/releases.ndjson")
 @ConfigurationParameter(key = PLUGIN_PUBLISH_QUIET_PROPERTY_NAME, value = "true")
 class ReleasesCucumberTest {
 }

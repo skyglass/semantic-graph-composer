@@ -16,7 +16,7 @@ import org.junit.platform.suite.api.Suite;
 @SelectDirectories("doc/specification")
 @ExcludeTags({"pending", "build"})
 @ConfigurationParameter(key = GLUE_PROPERTY_NAME, value = "net.skycomposer.moneytrail.gateway")
-@ConfigurationParameter(key = PLUGIN_PROPERTY_NAME, value = "pretty")
+@ConfigurationParameter(key = PLUGIN_PROPERTY_NAME, value = "pretty, message:target/cucumber/gateway.ndjson")
 @ConfigurationParameter(key = PLUGIN_PUBLISH_QUIET_PROPERTY_NAME, value = "true")
 class FollowTheMoneyCucumberIT {
 }

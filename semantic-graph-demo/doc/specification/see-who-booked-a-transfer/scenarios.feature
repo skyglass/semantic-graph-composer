@@ -2,6 +2,7 @@ Feature: see-who-booked-a-transfer
   An auditor must be able to see who booked a transfer and when, from its recorded fact "money transferred", also
   when the transfer was written asynchronously.
 
+  @demo-step-7
   @id:scn~see-who-booked-a-transfer.names-the-clerk-and-the-moment~1
   # Covers: req~see-who-booked-a-transfer~1
   # Criterion: see-who-booked-a-transfer/1
