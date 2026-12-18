@@ -10,8 +10,9 @@ In practice:
 
 * **Describe the subject area once.** Mark the domain-driven design classes of your application with the composer's
   annotations: `@Aggregate`, `@DomainEntity`, `@ValueObject`, `@Concept` (label, definition, broader concepts),
-  `@Identity`, `@Attribute`, `@Relation` (inverse, cardinality, transitive, symmetric), `@DomainEvent`, `@Rule`,
-  and `@AsynchronousWrites`.
+  `@Identity`, `@Attribute`, `@Relation` (inverse, cardinality, transitive, symmetric), `@DomainEvent` (with its
+  `@RecordedAt` time), `@Rule`, `@AsynchronousWrites`, `@AggregateVersion`, and `@RegisteredEvents`, the events an
+  aggregate registers for its next save or delete, which records them in the same transaction.
 * **Get a semantic model and an ontology from the build.** The annotation processor validates the model, fails the
   build with errors that say what to change, and puts the model (JSON) and its OWL ontology (Turtle) into your jar.
 * **One question, two stores.** The model becomes a relational schema and a property graph (Apache AGE) on the

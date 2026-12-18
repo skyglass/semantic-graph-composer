@@ -15,7 +15,9 @@ Record the domain events of every change of an aggregate in the same transaction
 * The library's own aggregate repository collects the events an aggregate registered (jMolecules `@DomainEvent` style) and writes them with the change, with SQL from the database's module (ADR-33).
 * Moved to OS-1 (handoff of SQL Gateway Composer, maintainer, 2026-12-17), so the gateway's OS-1 demo of time travel and replay runs on the library's annotations; it was in OS-2 for `run-several-applications-of-one-account-together-in-a-business-process` (maintainer, 2026-12-16), which still uses it. Time travel and replay themselves are `replay-from-event-sourcing-checkpoints` and `query-current-state-and-history-in-the-analytical-database` (OS-3); time partitions are `partition-the-event-tables-by-recording-time`.
 * The ontology publishes each event type (already done by ADR-4); the graph gets an edge from the event to its aggregate later, when the book asks for it.
-* Each recorded event is also provenance (book, chapters 10 and 13): a `prov:Activity` associated with the gateway login as `prov:Agent`, that generated the aggregate's new state; `separate-schema-instances-and-provenance-into-named-graphs` puts it in a named graph.
+* Each recorded event is also provenance (book, chapters 10 and 13): a `prov:Activity` associated with the client's
+  login (`recorded_by`) as `prov:Agent`, that generated the aggregate's new state; the first proposal named the gateway
+  login, which G3 superseded; `separate-schema-instances-and-provenance-into-named-graphs` puts it in a named graph.
 * **Security:** none beyond the data source's own login.
 
 ## Design (from the gap review before merging GH-25, maintainer, 2026-12-18: "confirm all")
