@@ -32,3 +32,4 @@ Handed over by the maintainer on 2026-12-16; each is settled by its issue.
 | RM-3 | Every value a cited sentence states equals its fact's value (same review) | `answer-with-graph-facts-and-their-provenance` |
 | RM-4 | Every rule a target store cannot enforce is listed, never lost silently (same review) | `run-the-property-graph-on-a-native-graph-database` |
 | RM-5 | A starting semantic model from an existing database schema (same review) | `derive-the-semantic-model-from-an-existing-database-schema` |
+| RM-6 | The specification as data: schema modes, held changes, lineage, who decided, idempotent activations, loss reports, typed data migration (same review) | `research-applying-a-changed-specification-without-redeployment` |
