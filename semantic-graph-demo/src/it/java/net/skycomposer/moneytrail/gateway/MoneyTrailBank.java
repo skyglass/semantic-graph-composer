@@ -12,6 +12,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import javax.sql.DataSource;
+
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -19,6 +21,7 @@ import org.springframework.jdbc.core.SqlParameterValue;
 
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.SemanticModels;
+import net.skycomposer.semanticgraph.spring.SaveOutcome;
 import net.skycomposer.semanticgraph.spring.SemanticGraphMigrations;
 import net.skycomposer.moneytrail.Account;
 import net.skycomposer.moneytrail.Booking;
@@ -31,6 +34,7 @@ import net.skycomposer.semanticgraph.test.gateway.GatewayEnvironment.TestSchema;
 import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
 import net.skycomposer.semanticgraph.model.query.SemanticQuery;
 import net.skycomposer.semanticgraph.sql.postgresql.PostgresqlDatabase;
+import net.skycomposer.semanticgraph.sql.spi.WriteMarker;
 import net.skycomposer.semanticgraph.model.Names;
 
 /**
@@ -65,13 +69,15 @@ public final class MoneyTrailBank {
         this.schema = schema;
         this.model = model;
         this.rows = new JdbcTemplate(schema.dataSource());
-        this.graph = new JdbcTemplate(schema.postgresqlDataSource());
+        // One data source for the transaction and the repositories, so their saves join the one Spring transaction.
+        final DataSource gateway = schema.postgresqlDataSource();
+        this.graph = new JdbcTemplate(gateway);
         this.overSql = new SemanticGraphTemplate(this.rows, translator());
         this.overGraph = new SemanticGraphTemplate(this.graph, translator());
         // Accounts and transfers are written asynchronously: through the gateway's PostgreSQL protocol (RI-10).
-        this.repositories = new SemanticGraphRepositories(schema.postgresqlDataSource(), MODEL, new PostgresqlDatabase(),
+        this.repositories = new SemanticGraphRepositories(gateway, MODEL, new PostgresqlDatabase(),
                 Optional.of(schema.schema()), Account.class, Customer.class, Transfer.class);
-        this.transaction = new TransactionTemplate(new DataSourceTransactionManager(schema.postgresqlDataSource()));
+        this.transaction = new TransactionTemplate(new DataSourceTransactionManager(gateway));
     }
 
     /**
@@ -113,6 +119,16 @@ public final class MoneyTrailBank {
     }
 
     /**
+     * @param booking a booking the bank sent
+     * @return what became of it once the gateway applied it, or pending after 30 seconds
+     */
+    public SaveOutcome outcome(final Booking booking) {
+        // The transfer is the booking's first save, so its key is the transaction's (ADR-35).
+        return this.repositories.awaitOutcome(WriteMarker.idempotencyKey("Transfer", booking.transferId(), 1),
+                Duration.ofSeconds(30));
+    }
+
+    /**
      * @param account an account number
      * @return the money it holds once the gateway applied the account's saves, as far as the given balance shows
      */
@@ -145,6 +161,8 @@ public final class MoneyTrailBank {
         final int applied = SemanticGraphMigrations.apply(this.schema.dataSource(), Optional.of(this.schema.schema()),
                 MoneyTrailBank.class.getClassLoader()).migrationsExecuted;
         this.overGraph.createGraphSchema();
+        // A stale booking is refused when the gateway applies it (ADR-35).
+        this.repositories.guardVersions();
         return applied;
     }
 
@@ -155,6 +173,11 @@ public final class MoneyTrailBank {
     public List<String> paidByNatively(final String customer) {
         return this.overSql.nativeQuery("accounts-paid-by", Map.of("customer", customer)).stream()
                 .map(row -> String.valueOf(row.get("account_number"))).toList();
+    }
+
+    /** @return the identities of the stored transfers */
+    public List<String> transfers() {
+        return this.rows.queryForList("SELECT transfer_id::text FROM " + table("transfer"), String.class);
     }
 
     /** @return the bank's tables */

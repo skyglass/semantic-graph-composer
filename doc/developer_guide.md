@@ -223,7 +223,13 @@ application's data source:
 * **Idempotency key:** a transaction of asynchronous writes is sent with `/* sgc: async key='<Aggregate>:<identity>:<version>' */`
   on its first write (ADR-35), so a resend after a lost answer is applied once. In a Spring transaction the first save
   gives the key; saving an aggregate with the other write mode in it fails with `E-SGR-SPR-3`.
-* **Conflicts:** a synchronous save of a version another instance changed fails with `E-SGR-SPR-2`.
+* **Conflicts:** a synchronous save of a version another instance changed fails with `E-SGR-SPR-2`. An asynchronous one
+  is refused when the gateway applies it, by the table's version guard (`E-SGR-SQL-6`, ADR-36), and none of its
+  transaction's writes take effect: call `SemanticGraphRepositories.guardVersions()` once the migrations ran, and ask
+  `outcome(key)` or `awaitOutcome(key, timeout)` with the key of the transaction's first save
+  (`repository.idempotencyKey(saved)`): applied, pending, or refused with `E-SGR-SPR-7` (another save changed it
+  first; find it again and save anew) or `E-SGR-SPR-8`. The application's login needs `SELECT` on the gateway's
+  `dead_letter` table (`deadLetters(table)` names it when the apply schema is not `sgc_apply`).
 * **Switching releases (ADR-24):** the statements leave out every attribute deprecated for removal that the release's
   uses file (`uses-<release>.json`) says the client no longer uses, so the next release may drop its column while this
   one runs; without a uses file every attribute stays in. A client refuses to start against a database two or more
@@ -261,11 +267,11 @@ Highest number in use:
 | `E-SGR-PROC` | `semantic-graph-processor` | 12 |
 | `E-SGR-TRN` | `semantic-graph-model` and `semantic-graph-sql-postgresql` (semantic queries) | 5 |
 | `E-SGR-HIB` | `semantic-graph-hibernate` | 2 |
-| `E-SGR-SPR` | `semantic-graph-spring` (native queries, the aggregate repository, the migrations) | 6 |
+| `E-SGR-SPR` | `semantic-graph-spring` (native queries, the aggregate repository, the migrations) | 9 |
 | `E-SGR-TEST` | `semantic-graph-test-gateway` | 1 |
 | `E-SGR-SPEC` | `semantic-graph-test` (specification checks) | 10 |
 | `E-SGR-GEN` | `semantic-graph-maven-plugin` | 7 |
-| `E-SGR-SQL` | `semantic-graph-sql-postgresql` (native queries) | 5 |
+| `E-SGR-SQL` | `semantic-graph-sql-postgresql` (native queries; 6: the version guard) | 6 |
 | `E-SGR-MIG` | `semantic-graph-model` (changes of the semantic model) and `semantic-graph-maven-plugin` (released migrations, uses of deprecated members) | 7 |
 
 ## The reference project

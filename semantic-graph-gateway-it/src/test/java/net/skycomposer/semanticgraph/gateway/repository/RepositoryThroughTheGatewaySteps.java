@@ -28,6 +28,7 @@ import net.skycomposer.semanticgraph.annotation.Datatype;
 import net.skycomposer.semanticgraph.model.Concept;
 import net.skycomposer.semanticgraph.model.SemanticGraphException;
 import net.skycomposer.semanticgraph.model.SemanticModel;
+import net.skycomposer.semanticgraph.spring.SaveOutcome;
 import net.skycomposer.semanticgraph.spring.SemanticGraphRepositories;
 import net.skycomposer.semanticgraph.spring.SemanticGraphRepository;
 import net.skycomposer.semanticgraph.spring.SemanticGraphTemplate;
@@ -54,6 +55,11 @@ public class RepositoryThroughTheGatewaySteps {
     private Customer copy;
     private Payment sent;
     private SemanticGraphException refused;
+    private RecordingDataSource otherSession;
+    private SemanticGraphRepositories otherRepositories;
+    private SemanticModel model;
+    private final Map<String, Wallet> loaded = new LinkedHashMap<>();
+    private final Map<String, String> keys = new LinkedHashMap<>();
 
     @BeforeAll
     public static void leaseTheGateway() {
@@ -75,6 +81,99 @@ public class RepositoryThroughTheGatewaySteps {
     @After
     public void closeTheSession() {
         this.session.close();
+        if (this.otherSession != null) {
+            this.otherSession.close();
+        }
+    }
+
+    @Given("the aggregates {string} and {string} with asynchronous writes")
+    public void paymentsAndWallets(final String payment, final String wallet) throws SQLException {
+        assertThat(List.of(payment, wallet)).containsExactly("Payment", "Wallet");
+        add(RepositoryModels.payment("paymentId", "amount", Datatype.DECIMAL));
+        add(RepositoryModels.wallet());
+        this.otherSession = new RecordingDataSource(this.schema.postgresqlDataSource());
+        this.otherRepositories = new SemanticGraphRepositories(this.otherSession.dataSource(),
+                this.model, new PostgresqlDatabase(), Optional.of(this.schema.schema()), Wallet.class,
+                Payment.class).guardVersions();
+    }
+
+    @Given("the wallet {string} holds {int}")
+    public void walletHolds(final String wallet, final int balance) {
+        wallets(this.repositories).save(new Wallet(wallet, balance));
+        assertThat(awaitWallet(wallet, 1).balance).isEqualByComparingTo(BigDecimal.valueOf(balance));
+    }
+
+    @Given("two instances loaded the wallet {string} at version {int}")
+    public void twoInstancesLoaded(final String wallet, final int version) {
+        this.loaded.put("first", wallets(this.repositories).findById(wallet).orElseThrow());
+        this.loaded.put("second", wallets(this.otherRepositories).findById(wallet).orElseThrow());
+        assertThat(this.loaded.values()).allSatisfy(copy -> assertThat(copy.version).isEqualTo(version));
+    }
+
+    // [at -> scn~persistence.aggregate-repository-refuses-a-stale-asynchronous-save-when-the-gateway-applies-it~1]
+    // [itest -> dsn~stale-asynchronous-saves-refused-at-apply~1]
+    @When("the first instance pays {int} from {string} with the payment {string}, and then the second pays {int} with the payment {string}")
+    public void bothPay(final int first, final String wallet, final String firstPayment, final int second,
+            final String secondPayment) {
+        pay(this.repositories, this.session, this.loaded.get("first"), firstPayment, first);
+        assertThat(this.repositories.awaitOutcome(this.keys.get(firstPayment), APPLIED))
+                .isEqualTo(SaveOutcome.APPLIED);
+        pay(this.otherRepositories, this.otherSession, this.loaded.get("second"), secondPayment, second);
+    }
+
+    // [at -> scn~persistence.aggregate-repository-saves-again-after-reading-a-refused-save-again~1]
+    @When("the second instance finds {string} again and pays {int} with the payment {string}")
+    public void payAgain(final String wallet, final int amount, final String payment) {
+        // The refused payment is the last one the second instance sent.
+        final String refusedKey = List.copyOf(this.keys.values()).getLast();
+        assertThat(this.otherRepositories.awaitOutcome(refusedKey, APPLIED).state())
+                .isEqualTo(SaveOutcome.State.REFUSED);
+        pay(this.otherRepositories, this.otherSession, wallets(this.otherRepositories).findById(wallet)
+                .orElseThrow(), payment, amount);
+    }
+
+    @Then("the outcome of the payment {string} is refused with {string} naming the wallet {string}")
+    public void refusedOutcome(final String payment, final String code, final String wallet) {
+        final SaveOutcome outcome = this.otherRepositories.awaitOutcome(this.keys.get(payment), APPLIED);
+        assertThat(outcome.state()).isEqualTo(SaveOutcome.State.REFUSED);
+        assertThat(outcome.refusal().orElseThrow().code()).isEqualTo(code);
+        assertThat(outcome.refusal().orElseThrow().getMessage()).contains(this.keys.get(payment), "wallet " + wallet,
+                "at version 2", "writes version 2");
+    }
+
+    @Then("the outcome of the payment {string} is applied")
+    public void appliedOutcome(final String payment) {
+        assertThat(this.otherRepositories.awaitOutcome(this.keys.get(payment), APPLIED))
+                .isEqualTo(SaveOutcome.APPLIED);
+    }
+
+    @Then("the wallet {string} holds {int} at version {int}, and the payments {string} are stored, but not {string}")
+    public void walletAfter(final String wallet, final int balance, final int version, final String stored,
+            final String missing) {
+        assertThat(awaitWallet(wallet, version).balance).isEqualByComparingTo(BigDecimal.valueOf(balance));
+        assertThat(jdbc().queryForList("SELECT payment_id FROM " + table("payment") + " ORDER BY payment_id",
+                String.class)).containsExactly(stored.split(", "));
+        assertThat(payments().findById(missing)).isEmpty();
+    }
+
+    private void pay(final SemanticGraphRepositories instance, final RecordingDataSource from, final Wallet wallet,
+            final String payment, final int amount) {
+        final Payment paid = new Payment(payment, amount);
+        new TransactionTemplate(new DataSourceTransactionManager(from.dataSource())).executeWithoutResult(status -> {
+            instance.repository(Payment.class).save(paid);
+            wallet.balance = wallet.balance.subtract(BigDecimal.valueOf(amount));
+            wallets(instance).save(wallet);
+        });
+        this.keys.put(payment, instance.<Payment, String>repository(Payment.class).idempotencyKey(paid));
+    }
+
+    private Wallet awaitWallet(final String wallet, final int version) {
+        return await("version " + version + " of " + wallet).atMost(APPLIED).until(() -> wallets(this.repositories)
+                .findById(wallet), found -> found.isPresent() && found.get().version >= version).orElseThrow();
+    }
+
+    private static SemanticGraphRepository<Wallet, String> wallets(final SemanticGraphRepositories instance) {
+        return instance.repository(Wallet.class);
     }
 
     @Given("the aggregate {string} with asynchronous writes, identity {string}, and attribute {string} of type {string}")
@@ -242,13 +341,13 @@ public class RepositoryThroughTheGatewaySteps {
 
     private void add(final Concept concept) {
         this.concepts.put(concept.name(), concept);
-        final SemanticModel model = new SemanticModel("urn:x#", "x", new ArrayList<>(this.concepts.values()),
-                List.of());
+        this.model = new SemanticModel("urn:x#", "x", new ArrayList<>(this.concepts.values()), List.of());
+        final SemanticModel model = this.model;
         new SemanticGraphTemplate(new JdbcTemplate(this.session.dataSource()), new SemanticGraphTranslator(model,
                 new PostgresqlDatabase(), Optional.of(this.schema.schema()), this.schema.graph()))
                 .createRelationalSchema();
         this.repositories = new SemanticGraphRepositories(this.session.dataSource(), model, new PostgresqlDatabase(),
-                Optional.of(this.schema.schema()), Customer.class, Payment.class);
+                Optional.of(this.schema.schema()), Customer.class, Payment.class, Wallet.class).guardVersions();
     }
 
     private SemanticGraphRepository<Payment, String> payments() {

@@ -464,10 +464,36 @@ column, `NOT NULL DEFAULT 0`), and a transaction of asynchronous writes is sent 
 reads a key only without spaces and quotes. A resend after a lost answer has the same key and the gateway applies it
 once; the next change has the next version and so a new key. The annotation processor refuses an aggregate with
 asynchronous writes and no version (`E-SGR-PROC-11`). A synchronous save changes the row only at the loaded version
-and is refused when another instance changed it (`E-SGR-SPR-2`); an asynchronous save has no row count, so a stale one
-changes nothing at apply, and two instances that change one version send one key, which the gateway takes as a resend
-until it compares the statements (note for SQL Gateway Composer). Hibernate's statements carry no values, so its key is
+and is refused when another instance changed it (`E-SGR-SPR-2`); an asynchronous save has no row count, so its version
+guard refuses a stale one at apply (ADR-36), and two instances that change one version send one key, which the gateway
+takes as a resend until it compares the statements (note for SQL Gateway Composer). Hibernate's statements carry no values, so its key is
 `give-hibernate-writes-their-idempotency-keys` (maintainer, 2026-12-17, GH-19).
+
+Status: draft
+
+Needs: impl, utest, itest
+
+Covers:
+- `constr~sql-gateway-composer-as-the-database~1`
+
+#### ADR-36: A version guard refuses a stale asynchronous save when the gateway applies it
+`dsn~stale-asynchronous-saves-refused-at-apply~1`
+
+An asynchronous save has no row count, and at `0a4ef5e` the gateway counts an `UPDATE` that changes no row as applied,
+so a save from a version another instance already changed would be lost unnoticed (probe, GH-25). The table of an
+aggregate with asynchronous writes and a version therefore gets a version guard: a trigger `BEFORE UPDATE OF version`
+that refuses a row whose version is not the stored version plus one (`E-SGR-SQL-6`), and the asynchronous `UPDATE`
+names the identity only. The gateway keeps the refused transaction as a dead letter with its idempotency key and applies
+none of its writes, so a booking is applied whole or not at all. An asynchronous delete first sets the next version,
+which the guard checks, then deletes at it. An update that does not write the version column, such as a migration's
+backfill, passes. The guard is one idempotent `DO` statement under an advisory lock, created by
+`SemanticGraphRepositories.guardVersions()` (or by a repository asked for outside a transaction) in autocommit, because
+at `0a4ef5e` a committed synchronous transaction makes the gateway lose the session's next asynchronous one (OI-14).
+`SemanticGraphRepositories.outcome(key)` reads the gateway's dead letters and answers `E-SGR-SPR-7` for a conflict,
+`E-SGR-SPR-8` for another refusal, so the application finds the aggregates again and saves anew, never resending the
+refused transaction (maintainer, 2026-12-17, GH-25 option A). Limits: two instances that change one version of the
+same first aggregate send one key, which the gateway takes as a resend until its digest check; a stale update of a
+row already deleted changes nothing.
 
 Status: draft
 

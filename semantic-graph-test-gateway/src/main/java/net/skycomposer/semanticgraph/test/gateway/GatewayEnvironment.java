@@ -161,7 +161,13 @@ public final class GatewayEnvironment {
                     "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ag_catalog TO " + schema,
                     "GRANT USAGE ON SCHEMA " + schema + " TO " + this.applyLogin,
                     "ALTER DEFAULT PRIVILEGES FOR ROLE " + schema + " IN SCHEMA " + schema
-                            + " GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO " + this.applyLogin)) {
+                            + " GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO " + this.applyLogin,
+                    // The repository reads the dead letters of its asynchronous saves (E-SGR-SPR-7); a test role
+                    // sees every schema's, which production narrows (note for SQL Gateway Composer).
+                    "GRANT USAGE ON SCHEMA " + this.applyLogin + " TO " + schema,
+                    "GRANT SELECT ON ALL TABLES IN SCHEMA " + this.applyLogin + " TO " + schema,
+                    "ALTER DEFAULT PRIVILEGES FOR ROLE " + this.applyLogin + " IN SCHEMA " + this.applyLogin
+                            + " GRANT SELECT ON TABLES TO " + schema)) {
                 statement.execute(sql);
             }
         } catch (final SQLException exception) {
