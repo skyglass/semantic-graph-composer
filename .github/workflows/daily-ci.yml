@@ -31,7 +31,7 @@ jobs:
         run: |
           gh workflow enable ci-build.yml
           for _ in $(seq 1 12); do
-            [ "$(gh workflow view ci-build.yml --json state --jq .state || true)" = active ] && break
+            [ "$(gh api "repos/$GH_REPO/actions/workflows/ci-build.yml" --jq .state || true)" = active ] && break
             sleep 5
           done
           sleep 15
