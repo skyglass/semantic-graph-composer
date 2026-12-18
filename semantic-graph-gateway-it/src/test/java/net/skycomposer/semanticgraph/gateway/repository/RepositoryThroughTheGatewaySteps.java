@@ -24,9 +24,12 @@ import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import net.skycomposer.semanticgraph.annotation.Datatype;
+import net.skycomposer.semanticgraph.model.Attribute;
 import net.skycomposer.semanticgraph.model.Concept;
+import net.skycomposer.semanticgraph.model.ConceptKind;
 import net.skycomposer.semanticgraph.model.SemanticGraphException;
 import net.skycomposer.semanticgraph.model.SemanticModel;
+import net.skycomposer.semanticgraph.sql.spi.WriteMarker;
 import net.skycomposer.semanticgraph.spring.SaveOutcome;
 import net.skycomposer.semanticgraph.spring.SemanticGraphRepositories;
 import net.skycomposer.semanticgraph.spring.SemanticGraphRepository;
@@ -55,6 +58,7 @@ public class RepositoryThroughTheGatewaySteps {
     private Customer copy;
     private Payment sent;
     private SemanticGraphException refused;
+    private SaveOutcome outcome;
     private RecordingDataSource otherSession;
     private SemanticGraphRepositories otherRepositories;
     private SemanticModel model;
@@ -132,13 +136,75 @@ public class RepositoryThroughTheGatewaySteps {
                 .orElseThrow(), payment, amount);
     }
 
-    @Then("the outcome of the payment {string} is refused with {string} naming the wallet {string}")
-    public void refusedOutcome(final String payment, final String code, final String wallet) {
+    @Then("the outcome of the payment {string} is refused with {string} naming its key")
+    public void refusedOutcome(final String payment, final String code) {
+        // SHOW GATEWAY OUTCOME answers a dead letter's SQLSTATE without the database's message: the guard's own.
         final SaveOutcome outcome = this.otherRepositories.awaitOutcome(this.keys.get(payment), APPLIED);
         assertThat(outcome.state()).isEqualTo(SaveOutcome.State.REFUSED);
         assertThat(outcome.refusal().orElseThrow().code()).isEqualTo(code);
-        assertThat(outcome.refusal().orElseThrow().getMessage()).contains(this.keys.get(payment), "wallet " + wallet,
-                "at version 2", "writes version 2");
+        assertThat(outcome.refusal().orElseThrow().getMessage()).contains(this.keys.get(payment),
+                "applied none of its writes");
+    }
+
+    // [at -> scn~persistence.aggregate-repository-reports-a-save-that-changed-no-row~1]
+    // [itest -> dsn~stale-asynchronous-saves-refused-at-apply~1]
+    @When("the first instance deletes {string}, and then the second pays {int} from {string} with the payment {string}")
+    public void deletedThenPaid(final String wallet, final int amount, final String same, final String payment) {
+        assertThat(same).isEqualTo(wallet);
+        final Wallet first = this.loaded.get("first");
+        wallets(this.repositories).delete(first);
+        assertThat(this.repositories.awaitOutcome(WriteMarker.idempotencyKey("Wallet", wallet, first.version + 1),
+                APPLIED)).isEqualTo(SaveOutcome.APPLIED);
+        pay(this.otherRepositories, this.otherSession, this.loaded.get("second"), payment, amount);
+    }
+
+    @Then("the outcome of the payment {string} is unchanged with {string} naming its statement {int}")
+    public void unchangedOutcome(final String payment, final String code, final int statement) {
+        final SaveOutcome outcome = this.otherRepositories.awaitOutcome(this.keys.get(payment), APPLIED);
+        assertThat(outcome.state()).isEqualTo(SaveOutcome.State.UNCHANGED);
+        assertThat(outcome.refusal().orElseThrow().code()).isEqualTo(code);
+        assertThat(outcome.refusal().orElseThrow().getMessage()).contains(this.keys.get(payment),
+                "statements [" + statement + "] changed no row", "reversing booking");
+    }
+
+    @Then("the payment {string} is stored, and the wallet {string} is not")
+    public void paymentWithoutWallet(final String payment, final String wallet) {
+        assertThat(payments().findById(payment)).isPresent();
+        assertThat(wallets(this.repositories).findById(wallet)).isEmpty();
+    }
+
+    // [at -> scn~persistence.aggregate-repository-reports-an-outcome-the-gateway-does-not-answer-as-unknown~1]
+    @When("the application asks for the outcome of the key {string}")
+    public void asksForTheOutcome(final String key) {
+        this.outcome = this.repositories.outcome(key);
+    }
+
+    @Then("the outcome is unknown")
+    public void outcomeUnknown() {
+        assertThat(this.outcome).isEqualTo(SaveOutcome.UNKNOWN);
+    }
+
+    // [at -> scn~persistence.aggregate-repository-refuses-the-repository-of-an-asynchronous-aggregate-without-a-version~1]
+    @Given("a released model whose aggregate {string} has asynchronous writes and no version")
+    public void unversioned(final String name) {
+        assertThat(name).isEqualTo("Payment");
+        this.model = new SemanticModel("urn:x#", "x", List.of(new Concept("Payment", Payment.class.getName(),
+                ConceptKind.AGGREGATE, "", "", List.of(), new Attribute("paymentId", Datatype.TEXT, true), List.of(
+                        new Attribute("amount", Datatype.DECIMAL, false)), List.of(), List.of(), true)), List.of());
+    }
+
+    @When("the application asks for the repository of {string}")
+    public void asksForTheRepository(final String name) {
+        final SemanticGraphRepositories released = new SemanticGraphRepositories(this.session.dataSource(),
+                this.model, new PostgresqlDatabase(), Optional.of(this.schema.schema()), Payment.class);
+        this.refused = catchThrowableOfType(SemanticGraphException.class, () -> released.repository(Payment.class));
+    }
+
+    @Then("it fails with {string} naming {string} and {string}")
+    public void itFails(final String code, final String aggregate, final String decision) {
+        assertThat(this.refused).isNotNull();
+        assertThat(this.refused.code()).isEqualTo(code);
+        assertThat(this.refused.getMessage()).contains(aggregate, decision);
     }
 
     @Then("the outcome of the payment {string} is applied")
@@ -244,8 +310,7 @@ public class RepositoryThroughTheGatewaySteps {
     // [at -> scn~persistence.idempotent-asynchronous-writer-writes-a-new-version-with-a-new-key~1]
     @When("the application changes the amount of {string} to {int} and saves it")
     public void change(final String payment, final int amount) {
-        final Payment found = await("the apply of " + payment).atMost(APPLIED).until(() -> payments().findById(
-                payment), Optional::isPresent).orElseThrow();
+        final Payment found = payments().findById(payment).orElseThrow();
         found.amount = BigDecimal.valueOf(amount);
         this.session.clear();
         payments().save(found);
@@ -274,10 +339,9 @@ public class RepositoryThroughTheGatewaySteps {
 
     @Then("the payment {string} has the amount {int} at version {int}")
     public void hasAmount(final String payment, final int amount, final int version) {
-        // The gateway applies an asynchronous write later; the test gateway does not let the session's read wait for
-        // it yet (note for SQL Gateway Composer), so the test waits for the apply.
-        final Payment found = await("the apply of " + payment).atMost(APPLIED).until(() -> payments().findById(payment)
-                .filter(each -> each.version == version), Optional::isPresent).orElseThrow();
+        // The gateway applies an asynchronous write later, and a read in the session that wrote it waits for the apply
+        // (G7, proven at the gateway 7d81688).
+        final Payment found = payments().findById(payment).orElseThrow();
         assertThat(found.amount).isEqualByComparingTo(BigDecimal.valueOf(amount));
         assertThat(found.version).isEqualTo(version);
     }

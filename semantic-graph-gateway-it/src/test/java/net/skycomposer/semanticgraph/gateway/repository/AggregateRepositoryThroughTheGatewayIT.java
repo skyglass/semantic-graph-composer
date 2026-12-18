@@ -1,14 +1,12 @@
 package net.skycomposer.semanticgraph.gateway.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.SQLWarning;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -65,10 +63,8 @@ class AggregateRepositoryThroughTheGatewayIT {
         final Payment payment = repository.save(new Payment(identity, 12));
 
         assertThat(payment.version).isOne();
-        // The test gateway does not let the session's read wait for its asynchronous write yet (note for SQL Gateway
-        // Composer), so the test waits for the apply.
-        assertThat(await("the apply of " + identity).atMost(Duration.ofSeconds(30)).until(() -> repository.findById(
-                identity), Optional::isPresent)).hasValueSatisfying(found -> {
+        // A read in the session of an asynchronous commit waits for its apply (G7, proven at the gateway 7d81688).
+        assertThat(repository.findById(identity)).hasValueSatisfying(found -> {
             assertThat(found.amount).isEqualByComparingTo(BigDecimal.valueOf(12));
             assertThat(found.version).isOne();
         });

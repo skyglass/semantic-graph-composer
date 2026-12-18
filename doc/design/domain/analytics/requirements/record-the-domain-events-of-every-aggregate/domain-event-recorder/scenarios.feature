@@ -27,7 +27,7 @@ Feature: domain-event-recorder
   Scenario: Refuse a second row of the same event
     Given the event "MoneyTransferred" of the transfer "t-1" at the aggregate version 1 is recorded
     When another transaction records the same event of "t-1" at the aggregate version 1
-    Then the gateway refuses that transaction when it applies it, with "E-SGR-SPR-8" naming the event
+    Then the gateway refuses that transaction when it applies it, with "E-SGR-SPR-8" and the SQLSTATE "23505"
     And none of its writes takes effect
 
   @gateway

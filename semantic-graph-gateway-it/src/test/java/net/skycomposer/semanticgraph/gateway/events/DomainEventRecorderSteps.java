@@ -180,12 +180,13 @@ public class DomainEventRecorderSteps {
         }
     }
 
-    @Then("the gateway refuses that transaction when it applies it, with {string} naming the event")
-    public void refusedNamingTheEvent(final String code) {
+    @Then("the gateway refuses that transaction when it applies it, with {string} and the SQLSTATE {string}")
+    public void refusedWithTheSqlState(final String code, final String sqlState) {
+        // SHOW GATEWAY OUTCOME answers a dead letter's SQLSTATE, never the database's message, which names the table.
         final SaveOutcome outcome = this.firstInstance.awaitOutcome(this.otherKey, APPLIED);
         assertThat(outcome.state()).isEqualTo(SaveOutcome.State.REFUSED);
         assertThat(outcome.refusal().orElseThrow().code()).isEqualTo(code);
-        assertThat(outcome.refusal().orElseThrow().getMessage()).contains("transfer_event");
+        assertThat(outcome.refusal().orElseThrow().getMessage()).contains(this.otherKey, "SQLSTATE " + sqlState);
     }
 
     @Then("none of its writes takes effect")

@@ -509,14 +509,21 @@ which the guard checks, then deletes at it. An update that does not write the ve
 backfill, passes. The guard is one idempotent `DO` statement under an advisory lock, created by
 `SemanticGraphRepositories.guardVersions()` (or by a repository asked for outside a transaction) on a connection of its
 own, committed at once (in autocommit until GF-1 was fixed in the pinned gateway, OI-14).
-`SemanticGraphRepositories.outcome(key)` reads the gateway's dead letters and answers `E-SGR-SPR-7` for a conflict,
+`SemanticGraphRepositories.outcome(key)` reads the outcome of the key from the gateway (its dead letters until GH-40)
+and answers `E-SGR-SPR-7` for a conflict,
 `E-SGR-SPR-8` for another refusal, so the application finds the aggregates again and saves anew, never resending the
 refused transaction (maintainer, 2026-12-17, GH-25 option A). Two instances that change one version of the same first
 aggregate send one key: since the pin `7d81688` the gateway keeps a digest of each key's first transaction and refuses
 another under the key at `COMMIT` (`E-SGC-131`), applying none of it; the repository maps the refusal to `E-SGR-SPR-12`
 when it commits itself, and `SemanticGraphTransactionManager`, the JDBC transaction manager the Spring Boot
 auto-configuration provides, maps it when an application's transaction commits, since only the transaction manager sees
-that commit (GH-38, maintainer, 2026-12-18: "confirm a"). A stale update of a row already deleted changes nothing.
+that commit (GH-38, maintainer, 2026-12-18: "confirm a"). Since GH-40 the outcome is read with the gateway's
+`SHOW GATEWAY OUTCOME` on a connection of its own, outside any transaction, waiting in the gateway in steps of at most
+5 s; it answers a dead letter's SQLSTATE without the database's message, so the guard raises its own, `SGR06`, which
+the outcome maps to `E-SGR-SPR-7`, and a guard created before it is replaced. A stale update of a row already deleted
+changes nothing and is no refusal: the outcome compares the applied row counts with what each statement this process
+sent had to change and answers unchanged (`E-SGR-SPR-13`) when one changed no row; preventing it is
+`keep-a-deleted-aggregate-as-a-tombstone`.
 
 Status: draft
 

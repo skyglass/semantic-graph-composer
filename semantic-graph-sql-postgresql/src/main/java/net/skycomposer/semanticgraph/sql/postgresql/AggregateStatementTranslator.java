@@ -23,7 +23,16 @@ import net.skycomposer.semanticgraph.sql.spi.SqlDialect;
  * instances in the tables of the relational schema (ADR-33): every value a parameter.
  */
 public final class AggregateStatementTranslator {
-    /** The trigger function of every version guard of a schema; a new behavior gets a new name. */
+    /**
+     * The SQLSTATE of the version guard's refusal, of a class PostgreSQL does not use, which the gateway keeps with the
+     * dead letter and {@code SHOW GATEWAY OUTCOME} answers without the message.
+     */
+    public static final String GUARD_SQLSTATE = "SGR06";
+    /**
+     * The trigger function of every version guard of a schema; a new behavior gets a new name. Its own SQLSTATE is no
+     * new behavior for a client of an earlier release, whose message stays the same, so the function keeps its name
+     * and is replaced in place: a new name would leave the earlier trigger on the table during a rollout.
+     */
     static final String GUARD_FUNCTION = "semantic_graph_version_guard_1";
 
     private final SqlDialect dialect;
@@ -123,8 +132,10 @@ public final class AggregateStatementTranslator {
         final String trigger = table + "_" + version + "_guard";
         return "DO $guard$ BEGIN\n"
                 + "PERFORM pg_advisory_xact_lock(hashtext('semantic_graph_version_guard'));\n"
-                + "IF to_regprocedure('" + function + "()') IS NULL THEN\n"
-                + "CREATE FUNCTION " + function + "() RETURNS trigger LANGUAGE plpgsql AS $function$\n"
+                // A guard created before its own SQLSTATE is replaced, so a dead letter tells a stale save by it.
+                + "IF to_regprocedure('" + function + "()') IS NULL OR position('" + GUARD_SQLSTATE + "' IN (SELECT "
+                + "prosrc FROM pg_proc WHERE oid = to_regprocedure('" + function + "()'))) = 0 THEN\n"
+                + "CREATE OR REPLACE FUNCTION " + function + "() RETURNS trigger LANGUAGE plpgsql AS $function$\n"
                 + "DECLARE\n"
                 + "    stored bigint := (to_jsonb(OLD) ->> TG_ARGV[0])::bigint;\n"
                 + "    written bigint := (to_jsonb(NEW) ->> TG_ARGV[0])::bigint;\n"
@@ -132,7 +143,8 @@ public final class AggregateStatementTranslator {
                 + "    IF written IS DISTINCT FROM stored + 1 THEN\n"
                 + "        RAISE EXCEPTION 'E-SGR-SQL-6: Another save changed the % % first: it is at version %, and this "
                 + "save writes version %. Find it again, apply the change to what is stored, and save it again.',\n"
-                + "            TG_TABLE_NAME, to_jsonb(OLD) ->> TG_ARGV[1], stored, written;\n"
+                + "            TG_TABLE_NAME, to_jsonb(OLD) ->> TG_ARGV[1], stored, written USING ERRCODE = '"
+                + GUARD_SQLSTATE + "';\n"
                 + "    END IF;\n"
                 + "    RETURN NEW;\n"
                 + "END $function$;\n"

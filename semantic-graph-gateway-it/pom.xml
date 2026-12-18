@@ -162,10 +162,12 @@
                                             <groupId>net.skycomposer.sgc</groupId>
                                             <artifactId>sgc-gateway</artifactId>
                                             <destFileName>sgc-gateway.jar</destFileName>
+                                            <!-- Always: the pinned gateway is rebuilt under the same version, and its reproducible jar is dated 1980,
+                                                 so "if newer" never replaces an earlier copy. -->
+                                            <overWrite>true</overWrite>
                                         </artifactItem>
                                     </artifactItems>
                                     <outputDirectory>${project.build.directory}/sgc-gateway</outputDirectory>
-                                    <!-- The pinned gateway is rebuilt under the same version: the newer jar replaces the copy. -->
                                     <overWriteIfNewer>true</overWriteIfNewer>
                                 </configuration>
                             </execution>

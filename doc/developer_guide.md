@@ -233,9 +233,10 @@ application's data source:
   is refused when the gateway applies it, by the table's version guard (`E-SGR-SQL-6`, ADR-36), and none of its
   transaction's writes take effect: call `SemanticGraphRepositories.guardVersions()` once the migrations ran, and ask
   `outcome(key)` or `awaitOutcome(key, timeout)` with the key of the transaction's first save
-  (`repository.idempotencyKey(saved)`): applied, pending, or refused with `E-SGR-SPR-7` (another save changed it
-  first; find it again and save anew) or `E-SGR-SPR-8`. The application's login needs `SELECT` on the gateway's
-  `dead_letter` table (`deadLetters(table)` names it when the apply schema is not `sgc_apply`).
+  (`repository.idempotencyKey(saved)`): applied, pending, unchanged (`E-SGR-SPR-13`, a statement that had to change a
+  row changed none), refused with `E-SGR-SPR-7` (another save changed it first; find it again and save anew) or
+  `E-SGR-SPR-8`, or unknown. The repositories ask the gateway's `SHOW GATEWAY OUTCOME` on a connection of their own, so
+  the login needs no grant on the dead letters; `deadLetters(table)` is deprecated.
 * **Switching releases (ADR-24):** the statements leave out every attribute deprecated for removal that the release's
   uses file (`uses-<release>.json`) says the client no longer uses, so the next release may drop its column while this
   one runs; without a uses file every attribute stays in. A client refuses to start against a database two or more

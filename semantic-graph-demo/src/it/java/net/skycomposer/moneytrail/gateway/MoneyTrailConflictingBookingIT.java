@@ -38,7 +38,8 @@ class MoneyTrailConflictingBookingIT {
 
         assertThat(refused.state()).isEqualTo(SaveOutcome.State.REFUSED);
         assertThat(refused.refusal().orElseThrow().code()).isEqualTo("E-SGR-SPR-7");
-        assertThat(refused.refusal().orElseThrow().getMessage()).contains("account MT-01");
+        // SHOW GATEWAY OUTCOME answers the guard's own SQLSTATE, not the database's message naming the account.
+        assertThat(refused.refusal().orElseThrow().getMessage()).contains("version guard");
         assertThat(second.outcome(again)).isEqualTo(SaveOutcome.APPLIED);
         assertThat(first.balance("MT-01")).isEqualByComparingTo(BigDecimal.valueOf(20));
         assertThat(first.balance("MT-02")).isEqualByComparingTo(BigDecimal.valueOf(80));
