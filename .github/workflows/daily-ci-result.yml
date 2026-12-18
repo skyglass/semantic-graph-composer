@@ -27,7 +27,11 @@ jobs:
       - name: Disable the CI build again
         # daily-ci.yml disables it already when the build did not start.
         run: |
-          [ "$(gh workflow view ci-build.yml --json state --jq .state)" = active ] && gh workflow disable ci-build.yml || true
+          # gh workflow view has no --json; the REST API names the state. A failed call fails the step.
+          state="$(gh api "repos/$GH_REPO/actions/workflows/ci-build.yml" --jq .state)"
+          if [ "$state" = active ]; then
+            gh workflow disable ci-build.yml
+          fi
       - name: Report the CI build's result
         env:
           CONCLUSION: ${{ steps.find.outputs.conclusion }}

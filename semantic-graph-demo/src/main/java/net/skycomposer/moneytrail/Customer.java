@@ -25,4 +25,15 @@ public class Customer extends CustomerBase {
         this.owns.add(account);
         return account;
     }
+
+    /**
+     * @param accountNumber the new account's number
+     * @param kind          {@code personal} or {@code business}
+     * @return the new account, owned by this customer, who is also its beneficial owner, not saved yet
+     */
+    public Account holds(final String accountNumber, final String kind) {
+        final Account account = opens(accountNumber, kind);
+        account.beneficialOwner = this;
+        return account;
+    }
 }

@@ -19,6 +19,7 @@ import io.cucumber.java.en.When;
 import net.skycomposer.semanticgraph.maven.DeprecatedUses;
 import net.skycomposer.semanticgraph.maven.ModelReleaseException;
 import net.skycomposer.semanticgraph.maven.ModelReleases;
+import net.skycomposer.semanticgraph.maven.SqlArtifacts;
 import net.skycomposer.semanticgraph.model.Concept;
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.SemanticModels;
@@ -30,6 +31,8 @@ public class ReleasesSteps {
 
     private Path copy;
     private ModelReleaseException refused;
+    private Path queries;
+    private List<String> problems;
 
     @Before
     public void copyTheReleasedFiles() throws IOException {
@@ -77,6 +80,28 @@ public class ReleasesSteps {
         assertThat(this.refused).isNotNull();
         assertThat(this.refused.problems()).singleElement().asString().startsWith(code + ":").contains(member,
                 "release 2", use + ":");
+    }
+
+    @Given("the report {string} names the column {string} of a customer")
+    public void theReportNamesTheColumn(final String report, final String column) throws IOException {
+        this.queries = this.copy.resolve("resources/semanticgraph/queries");
+        // The bank's own reports pass the check before one of them is changed.
+        assertThat(SqlArtifacts.checkNativeQueries(MODEL, this.queries)).isEmpty();
+        final Path query = this.queries.resolve(report + ".sql");
+        final String sql = Files.readString(query);
+        assertThat(sql).contains("c.full_name");
+        Files.writeString(query, sql.replaceFirst("c\\.full_name", "c." + column));
+    }
+
+    // [at -> scn~report-the-banks-money-flows.refuses-a-report-with-an-unknown-column~1]
+    @When("the build checks the bank's reports")
+    public void theBuildChecksTheReports() {
+        this.problems = SqlArtifacts.checkNativeQueries(MODEL, this.queries);
+    }
+
+    @Then("the build refuses the report with {string} naming {string} and {string}")
+    public void refusesTheReport(final String code, final String report, final String column) {
+        assertThat(this.problems).singleElement().asString().startsWith(code + ":").contains(report, column);
     }
 
     private static Concept withoutOwnerName(final Concept concept) {

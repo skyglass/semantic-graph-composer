@@ -17,11 +17,13 @@ until the issue named in its comment makes it work. All names and numbers are ma
 
 `demo.sh` tells the story of the OS-1 steps 1, 2, 6, and 7 (the library's backlog issue
 `demonstrate-a-client-application-generated-from-its-backlog`): each step prints one sentence of what it shows, then
-its scenarios' checks. It needs JDK 25 and Docker or podman, and builds the pinned gateway once when `~/.m2` lacks it:
+its scenarios' checks; a part "Reports" prints the bank's four money flow reports, each with the rows its scenario read
+through the gateway (`print-the-banks-money-flow-reports-in-the-demo`). It needs JDK 25 and Docker or podman, and builds the pinned gateway once when `~/.m2` lacks it:
 
 ```bash
 semantic-graph-demo/demo.sh                 # every step, with the demo's whole build
 semantic-graph-demo/demo.sh 6               # one step, or several: demo.sh 1 7
+semantic-graph-demo/demo.sh reports         # the money flow reports and their rows
 semantic-graph-demo/demo.sh --no-install 2  # with the library already installed
 ```
 
