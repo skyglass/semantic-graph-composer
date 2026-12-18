@@ -23,6 +23,7 @@ translated into SQL and into Apache AGE's property graph, with Hibernate and Spr
 * GH-30: Record the Domain Events of Every Aggregate
 * GH-32: Demonstrate a Client Application Generated from Its Backlog: Money Trail
 * GH-34: Print the Bank's Money Flow Reports in the Demo
+* GH-36: Guide Client Developers through the Aggregate Repository
 
 ## Refactoring
 

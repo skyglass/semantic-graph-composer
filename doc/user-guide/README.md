@@ -77,11 +77,13 @@ Without `@Ontology`, the namespace is `urn:semantic-graph:<package>#`, or the pr
 ## Use the sgc-jdbc driver
 
 `sgc-jdbc` is the JDBC driver of SQL Gateway Composer. It is not published yet; build it from the reference
-project:
+project at the commit this library is checked against, the one in `sql-gateway-composer.commit` of this repository
+(`scripts/build-pinned-gateway.sh` does the same):
 
 ```shell
 git clone https://github.com/skyglass/sql-gateway-composer.git
-cd sql-gateway-composer && ./mvnw -pl sgc-jdbc -am install -DskipTests
+cd sql-gateway-composer && git checkout <the commit in sql-gateway-composer.commit>
+./mvnw -pl sgc-jdbc -am install -DskipTests
 ```
 
 ```xml
@@ -136,6 +138,12 @@ with `E-SGR-TRN-5` until recursive SQL is supported.
 
 `semanticGraph.createRelationalSchema()` and `semanticGraph.createGraphSchema()` apply the generated statements; each
 can run again without effect. The graph needs Apache AGE loaded in the database (`shared_preload_libraries = 'age'`).
+
+## Save aggregates
+
+* [The Aggregate Repository](aggregate-repository.md): save, find, and delete aggregates, asynchronous writes and
+  their outcome, domain events, clients of earlier releases, native queries, and every error code, in Money Trail's
+  words.
 
 ## Deployment
 

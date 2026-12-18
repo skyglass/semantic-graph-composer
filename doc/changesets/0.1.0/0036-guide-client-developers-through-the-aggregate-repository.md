@@ -1,4 +1,4 @@
-# Guide Client Developers through the Aggregate Repository
+# GH-36 Guide Client Developers through the Aggregate Repository
 
 **Milestone:** OS-1
 
@@ -62,9 +62,21 @@ A developer new to the library books a Money Trail transfer and reads its events
 
 ## Tasks
 
-- [ ] Write the page and its link.
-- [ ] Add the snippet test.
-- [ ] Run `./mvnw verify`; record the acceptance evidence.
+- [x] Write the page and its link.
+- [x] Add the snippet test.
+- [x] Run `./mvnw verify`; record the acceptance evidence.
+
+## Acceptance Evidence
+
+| Criterion | Evidence | Result |
+|---|---|---|
+| Save, find, delete, asynchronous writes, the outcome of a key, and domain events, each with a Money Trail example. | `doc/user-guide/aggregate-repository.md` sections 2 to 5: Anna Weiss and her account MT-01, a booking of a transfer with its key `Transfer:<id>:1`, `awaitOutcome` with its three states, `MoneyTransferred` with `@RecordedAt`. | Verified |
+| A client of an earlier release, the separate transactions, and the version an asynchronous aggregate needs, each with a Money Trail example. | Section 6 (`schemaGeneration(1)`, ADR-39); section 3 "One way only" (`E-SGR-SPR-3`, the customer and its account saved apart) and "A version" (Account's and Transfer's `version`, `E-SGR-PROC-11`). | Verified |
+| Every `E-SGR-SPR` code (`-1` to `-11`) with its meaning and mitigation, matching its `ErrorMessage`. | Section 9; `UserGuideSnippetsTest.everyErrorCodeWithItsMitigation` checks that the table lists exactly the codes of `semantic-graph-spring` and `NativeQueryCheck`, and that each mitigation is the text of its `ErrorMessage`; changing "it may be private" to "it may be hidden" makes it fail. | Verified |
+| A native query with its build check and named parameters, and `E-SGR-SQL-1` to `-5` with their mitigations. | Section 7 (`monthly-cash-flow`, `:zone` and `:noOwner`), section 9; the same test checks the `E-SGR-SQL` rows, also `E-SGR-SQL-6`, the version guard a client reads inside `E-SGR-SPR-7`. | Verified |
+| Two bookings from one account in a row, the second after the first's outcome. | Section 4, "Bookings in a row", with the clerk's retry on `E-SGR-SPR-7` as the alternative. | Verified |
+| The gateway version the page was checked against, and when sessions of their own are needed. | Section 8: `sql-gateway-composer.commit` 0a4ef5ec34597b30b1bcadbfe3375c728ef8affb, GF-1, and the retry after a missing grant (`E-SGC-122`). | Verified |
+| A test in `semantic-graph-demo` compiles every Java snippet of the page; a snippet that no longer compiles fails the build. | `UserGuideSnippetsTest.everySnippetCompiles` compiles the page's statements in order as one method, and each type as its own class, against the test class path (`semantic-graph-spring` and `spring-jdbc` are now test dependencies of the demo outside the gateway profile); renaming `awaitOutcome` to `awaitResult` in the page makes it fail with "cannot find symbol". | Verified |
 
 ## Trace Targets
 

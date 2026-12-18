@@ -717,6 +717,22 @@ Status: proposed
 Covers:
 - `constr~orm-neutral-core~1`
 
+#### ADR-40: The user guide's code is compiled by the build
+`dsn~the-user-guides-code-compiles-in-the-build~1`
+
+A page of the user guide that shows the library's API is checked by a test of a client application: its Java snippets
+are compiled, in the order of the page, against the library and the client's classes, and its table of error codes is
+compared with the codes and mitigations of the library's `ErrorMessage`s, so the page cannot drift from the API. The
+first page is `doc/user-guide/aggregate-repository.md`, checked by `UserGuideSnippetsTest` of `semantic-graph-demo`
+against Money Trail (GH-36); every page follows before the library is published (`publish-the-library-to-maven-central`).
+The test lives in the demo, whose trace is its own, so the library's trace cannot see it yet; the issue that covers every
+page promotes this decision to `draft` with a test the library's trace reads.
+
+Status: proposed
+
+Covers:
+- `constr~spec-driven-development~1`
+
 ## Workspace Studio
 
 The decisions of the [workspace studio blueprint](saas_blueprint.md), confirmed by the maintainer on 2026-12-16; each
