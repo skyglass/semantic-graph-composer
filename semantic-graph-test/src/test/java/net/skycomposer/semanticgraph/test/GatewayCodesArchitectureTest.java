@@ -15,10 +15,12 @@ import org.junit.jupiter.api.Test;
 /**
  * No module but this test kit writes a code of the gateway ({@code E-SGC-<n>}, {@code W-SGC-<n>}) into a string of its
  * production code, so the library never raises a code of the gateway as its own (ADR-15). Comments may name the
- * gateway's codes they explain.
+ * gateway's codes they explain. One class, {@code GatewayAnswers}, holds the codes the library reads to translate the
+ * gateway's answers into its own errors, and never builds an error message (maintainer, 2026-12-18, GH-38).
  */
 class GatewayCodesArchitectureTest {
     private static final Pattern GATEWAY_CODE = Pattern.compile("\"[^\"\\n]*[EW]-SGC-[0-9]");
+    private static final String READER = "GatewayAnswers.java";
 
     // [utest -> dsn~errors-with-codes-and-mitigations~1]
     @Test
@@ -30,8 +32,23 @@ class GatewayCodesArchitectureTest {
                     .map(module -> module.resolve("src/main/java")).filter(Files::isDirectory).toList();
             assertThat(sources).as("the production sources of the modules").isNotEmpty();
             assertThat(sources.stream().flatMap(GatewayCodesArchitectureTest::javaFiles)
+                    .filter(file -> !file.getFileName().toString().equals(READER))
                     .filter(file -> GATEWAY_CODE.matcher(read(file)).find()).map(root::relativize)).isEmpty();
         }
+    }
+
+    // [utest -> dsn~errors-with-codes-and-mitigations~1]
+    @Test
+    void theClassThatReadsTheGatewaysCodesOnlyRecognizesThem() throws IOException {
+        final Path root = Path.of("..").toAbsolutePath().normalize();
+        final List<Path> readers;
+        try (Stream<Path> modules = Files.list(root)) {
+            readers = modules.map(module -> module.resolve("src/main/java")).filter(Files::isDirectory)
+                    .flatMap(GatewayCodesArchitectureTest::javaFiles)
+                    .filter(file -> file.getFileName().toString().equals(READER)).toList();
+        }
+        assertThat(readers).as("the one class that reads the gateway's codes").hasSize(1);
+        assertThat(read(readers.getFirst())).doesNotContain("ErrorMessage", "SemanticGraphException", "throw ");
     }
 
     private static Stream<Path> javaFiles(final Path directory) {

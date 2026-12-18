@@ -507,13 +507,16 @@ names the identity only. The gateway keeps the refused transaction as a dead let
 none of its writes, so a booking is applied whole or not at all. An asynchronous delete first sets the next version,
 which the guard checks, then deletes at it. An update that does not write the version column, such as a migration's
 backfill, passes. The guard is one idempotent `DO` statement under an advisory lock, created by
-`SemanticGraphRepositories.guardVersions()` (or by a repository asked for outside a transaction) in autocommit, because
-at `0a4ef5e` a committed synchronous transaction makes the gateway lose the session's next asynchronous one (OI-14).
+`SemanticGraphRepositories.guardVersions()` (or by a repository asked for outside a transaction) on a connection of its
+own, committed at once (in autocommit until GF-1 was fixed in the pinned gateway, OI-14).
 `SemanticGraphRepositories.outcome(key)` reads the gateway's dead letters and answers `E-SGR-SPR-7` for a conflict,
 `E-SGR-SPR-8` for another refusal, so the application finds the aggregates again and saves anew, never resending the
-refused transaction (maintainer, 2026-12-17, GH-25 option A). Limits: two instances that change one version of the
-same first aggregate send one key, which the gateway takes as a resend until its digest check; a stale update of a
-row already deleted changes nothing.
+refused transaction (maintainer, 2026-12-17, GH-25 option A). Two instances that change one version of the same first
+aggregate send one key: since the pin `7d81688` the gateway keeps a digest of each key's first transaction and refuses
+another under the key at `COMMIT` (`E-SGC-131`), applying none of it; the repository maps the refusal to `E-SGR-SPR-12`
+when it commits itself, and `SemanticGraphTransactionManager`, the JDBC transaction manager the Spring Boot
+auto-configuration provides, maps it when an application's transaction commits, since only the transaction manager sees
+that commit (GH-38, maintainer, 2026-12-18: "confirm a"). A stale update of a row already deleted changes nothing.
 
 Status: draft
 

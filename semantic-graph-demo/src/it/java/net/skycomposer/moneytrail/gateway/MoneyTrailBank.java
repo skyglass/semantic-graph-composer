@@ -15,7 +15,6 @@ import java.util.UUID;
 import javax.sql.DataSource;
 
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.jdbc.core.SqlParameterValue;
 
@@ -30,6 +29,7 @@ import net.skycomposer.moneytrail.Transfer;
 import net.skycomposer.semanticgraph.spring.SemanticGraphRepositories;
 import net.skycomposer.semanticgraph.spring.SemanticGraphRepository;
 import net.skycomposer.semanticgraph.spring.SemanticGraphTemplate;
+import net.skycomposer.semanticgraph.spring.SemanticGraphTransactionManager;
 import net.skycomposer.semanticgraph.test.gateway.GatewayEnvironment.TestSchema;
 import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
 import net.skycomposer.semanticgraph.model.query.SemanticQuery;
@@ -85,7 +85,7 @@ public final class MoneyTrailBank {
         this.repositories = new SemanticGraphRepositories(gateway, model, new PostgresqlDatabase(),
                 Optional.of(schema.schema()), Account.class, Customer.class, Transfer.class)
                 .schemaGeneration(schemaGeneration);
-        this.transaction = new TransactionTemplate(new DataSourceTransactionManager(gateway));
+        this.transaction = new TransactionTemplate(new SemanticGraphTransactionManager(gateway));
     }
 
     /**

@@ -15,9 +15,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Logger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import javax.sql.DataSource;
 
@@ -29,8 +34,9 @@ import javax.sql.DataSource;
  * <li>{@link #answering()} answers by the rules of {@link GatewayContract}: an asynchronous write without a row count and
  * with the warning {@code W-SGC-96}; a synchronous write after an asynchronous one in the same transaction refused with
  * {@code E-SGC-94}; an asynchronous statement that is no plain write (an {@code INSERT ... SELECT}, a {@code RETURNING},
- * a graph write through {@code cypher(...)}) refused with {@code E-SGC-93}; a synchronous write with one row. It holds
- * no data, so it refuses queries.</li>
+ * a graph write through {@code cypher(...)}) refused with {@code E-SGC-93}; a different transaction under an idempotency
+ * key it already holds refused at {@code COMMIT} with {@code E-SGC-131} (SQLSTATE {@code 22023}), the same one again
+ * taken as a resend; a synchronous write with one row. It holds no data, so it refuses queries.</li>
  * <li>{@link #forwardingTo(DataSource)} sends every statement to the real gateway and passes on its answers.</li>
  * </ul>
  * The same contract runs against both, so the answering stand-in cannot drift from the gateway.
@@ -44,9 +50,14 @@ public final class GatewayStandIn implements DataSource {
     private static final Set<String> WRITES = Set.of("INSERT", "UPDATE", "DELETE", "MERGE");
     private static final String FEATURE_NOT_SUPPORTED = "0A000";
     private static final String INVALID_TRANSACTION_STATE = "25000";
+    private static final String KEY_IN_USE = "22023";
+    private static final Pattern MARKER = Pattern.compile("^/\\*\\s*sgc:\\s*(async|sync)(?:\\s+key='([^']+)')?\\s*\\*/",
+            Pattern.CASE_INSENSITIVE);
 
     private final Optional<DataSource> gateway;
     private final List<String> statements = new CopyOnWriteArrayList<>();
+    /** Each idempotency key with the statements and values of the first transaction that carried it. */
+    private final Map<String, List<String>> keys = new ConcurrentHashMap<>();
     private volatile boolean withoutRowCount;
 
     private GatewayStandIn(final Optional<DataSource> gateway) {
@@ -138,14 +149,15 @@ public final class GatewayStandIn implements DataSource {
      * write: one {@code INSERT} of a {@code VALUES} list, {@code UPDATE}, {@code DELETE}, or {@code MERGE}, without
      * {@code RETURNING}. A graph statement ({@code cypher(...)}) counts as a write that is not plain.
      */
-    record Kind(boolean asynchronous, boolean write, boolean plain) {
+    record Kind(boolean asynchronous, boolean write, boolean plain, Optional<String> key) {
         static Kind of(final String sql) {
             String text = sql.strip();
-            final boolean asynchronous = text.startsWith(ASYNCHRONOUS);
-            if (asynchronous) {
-                text = text.substring(ASYNCHRONOUS.length()).strip();
-            } else if (text.startsWith(SYNCHRONOUS)) {
-                text = text.substring(SYNCHRONOUS.length()).strip();
+            final Matcher marker = MARKER.matcher(text);
+            final boolean marked = marker.find();
+            final boolean asynchronous = marked && "async".equalsIgnoreCase(marker.group(1));
+            final Optional<String> key = asynchronous ? Optional.ofNullable(marker.group(2)) : Optional.empty();
+            if (marked) {
+                text = text.substring(marker.end()).strip();
             }
             final int end = text.indexOf(' ');
             final String verb = (end < 0 ? text : text.substring(0, end)).toUpperCase(Locale.ROOT);
@@ -154,7 +166,7 @@ public final class GatewayStandIn implements DataSource {
             final boolean write = WRITES.contains(verb) || graph;
             final boolean plain = WRITES.contains(verb) && !upper.contains(" RETURNING ")
                     && !(verb.equals("INSERT") && !upper.contains(" VALUES"));
-            return new Kind(asynchronous, write, plain);
+            return new Kind(asynchronous, write, plain, key);
         }
     }
 
@@ -162,6 +174,8 @@ public final class GatewayStandIn implements DataSource {
     private final class AnsweringConnection {
         private boolean autoCommit = true;
         private boolean asynchronousTransaction;
+        private Optional<String> key = Optional.empty();
+        private final List<String> written = new ArrayList<>();
         private boolean closed;
 
         Connection proxy() {
@@ -179,12 +193,20 @@ public final class GatewayStandIn implements DataSource {
                     .proxy(Statement.class);
             case "setAutoCommit" -> {
                 this.autoCommit = (Boolean) arguments[0];
-                this.asynchronousTransaction = false;
+                end();
                 yield null;
             }
             case "getAutoCommit" -> this.autoCommit;
-            case "commit", "rollback" -> {
-                this.asynchronousTransaction = false;
+            case "commit" -> {
+                try {
+                    decide();
+                } finally {
+                    end();
+                }
+                yield null;
+            }
+            case "rollback" -> {
+                end();
                 yield null;
             }
             case "close" -> {
@@ -199,8 +221,33 @@ public final class GatewayStandIn implements DataSource {
             };
         }
 
+        private void end() {
+            this.asynchronousTransaction = false;
+            this.key = Optional.empty();
+            this.written.clear();
+        }
+
+        /** Takes the transaction's key, or refuses it when the key belongs to another transaction, as the gateway does. */
+        private void decide() throws SQLException {
+            if (this.key.isEmpty()) {
+                return;
+            }
+            final List<String> first = GatewayStandIn.this.keys.putIfAbsent(this.key.get(), List.copyOf(this.written));
+            if (first != null && !first.equals(this.written)) {
+                throw new SQLException("E-SGC-131: The idempotency key '" + this.key.get() + "' belongs to another "
+                        + "transaction: a resend must repeat the same statements, values, search path, and role. Send "
+                        + "a new change with a new idempotency key; never resend a refused or changed transaction "
+                        + "under the old key.", KEY_IN_USE);
+            }
+        }
+
         /** @return the row count of the answer, as the gateway answers the statement */
         int answer(final String sql, final List<SQLWarning> warnings) throws SQLException {
+            return answer(sql, Map.of(), warnings);
+        }
+
+        int answer(final String sql, final Map<Integer, Object> values, final List<SQLWarning> warnings)
+                throws SQLException {
             final Kind kind = Kind.of(sql);
             if (kind.asynchronous() && kind.write()) {
                 if (!kind.plain()) {
@@ -208,8 +255,18 @@ public final class GatewayStandIn implements DataSource {
                             + "a VALUES list, UPDATE, DELETE, or MERGE without RETURNING can. Send it synchronously.",
                             FEATURE_NOT_SUPPORTED);
                 }
+                if (kind.key().isPresent() && this.key.isEmpty()) {
+                    this.key = kind.key();
+                }
+                this.written.add(values.isEmpty() ? sql : sql + " " + values);
                 if (!this.autoCommit) {
                     this.asynchronousTransaction = true;
+                } else {
+                    try {
+                        decide();
+                    } finally {
+                        end();
+                    }
                 }
                 warnings.add(new SQLWarning("W-SGC-96: The asynchronous write is accepted into the write log and "
                         + "applied later; it reports no row count."));
@@ -230,6 +287,7 @@ public final class GatewayStandIn implements DataSource {
         private final Optional<String> prepared;
         private final List<String> batch = new ArrayList<>();
         private final List<SQLWarning> warnings = new ArrayList<>();
+        private final Map<Integer, Object> values = new TreeMap<>();
         private int updateCount = -1;
 
         AnsweringStatement(final AnsweringConnection connection, final Connection owner, final Optional<String> prepared) {
@@ -245,7 +303,16 @@ public final class GatewayStandIn implements DataSource {
         private Object invoke(final Object proxy, final Method method, final Object[] arguments) throws SQLException {
             final Optional<String> given = arguments != null && arguments.length > 0
                     && arguments[0] instanceof final String sql ? Optional.of(sql) : Optional.empty();
+            if (method.getName().startsWith("set") && arguments != null && arguments.length >= 2
+                    && arguments[0] instanceof final Integer index) {
+                this.values.put(index, arguments[1]);
+                return null;
+            }
             return switch (method.getName()) {
+            case "clearParameters" -> {
+                this.values.clear();
+                yield null;
+            }
             case "executeUpdate", "executeLargeUpdate" -> {
                 final int rows = execute(sql(given));
                 yield method.getReturnType() == long.class ? (Object) (long) rows : (Object) rows;
@@ -286,7 +353,7 @@ public final class GatewayStandIn implements DataSource {
         }
 
         private int execute(final String sql) throws SQLException {
-            this.updateCount = this.connection.answer(sql, this.warnings);
+            this.updateCount = this.connection.answer(sql, Map.copyOf(this.values), this.warnings);
             return this.updateCount;
         }
 

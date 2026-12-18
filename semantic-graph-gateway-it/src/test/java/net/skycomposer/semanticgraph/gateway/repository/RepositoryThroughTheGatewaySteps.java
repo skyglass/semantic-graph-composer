@@ -14,7 +14,6 @@ import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import io.cucumber.java.After;
@@ -32,6 +31,7 @@ import net.skycomposer.semanticgraph.spring.SaveOutcome;
 import net.skycomposer.semanticgraph.spring.SemanticGraphRepositories;
 import net.skycomposer.semanticgraph.spring.SemanticGraphRepository;
 import net.skycomposer.semanticgraph.spring.SemanticGraphTemplate;
+import net.skycomposer.semanticgraph.spring.SemanticGraphTransactionManager;
 import net.skycomposer.semanticgraph.sql.postgresql.PostgresqlDatabase;
 import net.skycomposer.semanticgraph.test.gateway.GatewayEnvironment;
 import net.skycomposer.semanticgraph.test.gateway.GatewayEnvironment.TestSchema;
@@ -159,7 +159,7 @@ public class RepositoryThroughTheGatewaySteps {
     private void pay(final SemanticGraphRepositories instance, final RecordingDataSource from, final Wallet wallet,
             final String payment, final int amount) {
         final Payment paid = new Payment(payment, amount);
-        new TransactionTemplate(new DataSourceTransactionManager(from.dataSource())).executeWithoutResult(status -> {
+        new TransactionTemplate(new SemanticGraphTransactionManager(from.dataSource())).executeWithoutResult(status -> {
             instance.repository(Payment.class).save(paid);
             wallet.balance = wallet.balance.subtract(BigDecimal.valueOf(amount));
             wallets(instance).save(wallet);
@@ -206,6 +206,39 @@ public class RepositoryThroughTheGatewaySteps {
         // The client knows only what it sent: the same payment at the same version as before.
         this.session.clear();
         payments().save(new Payment(this.sent.paymentId, this.sent.amount.intValueExact()));
+    }
+
+    // [at -> scn~persistence.idempotent-asynchronous-writer-refuses-a-different-save-under-a-used-key~1]
+    // [itest -> dsn~stale-asynchronous-saves-refused-at-apply~1]
+    @When("another instance saves the new payment {string} of {int}")
+    public void anotherInstanceSaves(final String payment, final int amount) throws SQLException {
+        // The gateway refuses it at COMMIT (E-SGC-131), which the repository commits itself here.
+        this.refused = catchThrowableOfType(SemanticGraphException.class, () -> otherInstance()
+                .<Payment, String>repository(Payment.class).save(new Payment(payment, amount)));
+    }
+
+    // [at -> scn~persistence.idempotent-asynchronous-writer-refuses-a-different-save-under-a-used-key-in-a-transaction~1]
+    @When("another instance saves the new payment {string} of {int} in a transaction of the application")
+    public void anotherInstanceSavesInATransaction(final String payment, final int amount) throws SQLException {
+        final SemanticGraphRepositories other = otherInstance();
+        this.refused = catchThrowableOfType(SemanticGraphException.class, () -> new TransactionTemplate(
+                new SemanticGraphTransactionManager(this.otherSession.dataSource())).executeWithoutResult(status -> other
+                        .<Payment, String>repository(Payment.class).save(new Payment(payment, amount))));
+    }
+
+    @Then("the save fails with {string} naming the key {string}")
+    public void saveFailsNamingTheKey(final String code, final String key) {
+        assertThat(this.refused).as("the refusal").isNotNull();
+        assertThat(this.refused.code()).isEqualTo(code);
+        assertThat(this.refused.getMessage()).contains(key, "applied none of it", "Find the aggregates again");
+    }
+
+    private SemanticGraphRepositories otherInstance() throws SQLException {
+        if (this.otherSession == null) {
+            this.otherSession = new RecordingDataSource(this.schema.postgresqlDataSource());
+        }
+        return new SemanticGraphRepositories(this.otherSession.dataSource(), this.model, new PostgresqlDatabase(),
+                Optional.of(this.schema.schema()), Customer.class, Payment.class, Wallet.class).guardVersions();
     }
 
     // [at -> scn~persistence.idempotent-asynchronous-writer-writes-a-new-version-with-a-new-key~1]
@@ -315,7 +348,7 @@ public class RepositoryThroughTheGatewaySteps {
     // [at -> scn~persistence.aggregate-repository-refuses-mixing-write-modes-in-one-transaction~1]
     @When("the application saves the payment {string} and then the customer {string} in one transaction")
     public void savesBoth(final String payment, final String customer) {
-        final TransactionTemplate transaction = new TransactionTemplate(new DataSourceTransactionManager(
+        final TransactionTemplate transaction = new TransactionTemplate(new SemanticGraphTransactionManager(
                 this.session.dataSource()));
         this.refused = catchThrowableOfType(SemanticGraphException.class, () -> transaction.executeWithoutResult(
                 status -> {

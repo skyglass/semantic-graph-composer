@@ -78,8 +78,10 @@ class AggregateRepositoryThroughTheGatewayIT {
     @Test
     void takesAResendWithoutAKeyAsANewTransaction() throws SQLException {
         final String identity = "p-" + UUID.randomUUID();
+        // No ON CONFLICT: the gateway decides an asynchronous write from its grant snapshot and refuses one that reads
+        // another relation, as ON CONFLICT does, with E-SGC-126 (since the pin 7d81688); the library never writes it.
         final String insert = "/* sgc: async */ INSERT INTO " + payments.schema() + ".payment (payment_id, amount)"
-                + " VALUES (?, 1) ON CONFLICT DO NOTHING";
+                + " VALUES (?, 1)";
 
         final List<String> first = sent(insert, identity);
         final List<String> second = sent(insert, identity);
@@ -87,6 +89,50 @@ class AggregateRepositoryThroughTheGatewayIT {
         assertThat(first).singleElement().asString().contains("W-SGC-96").doesNotContain("already");
         assertThat(second).as("a resend without a key is a transaction of its own").singleElement().asString()
                 .contains("W-SGC-96").doesNotContain("already");
+    }
+
+    /**
+     * Where an application sees the gateway refuse a different transaction under a key it already has (E-SGC-131): in a
+     * transaction of two statements, at the statement that carries the key or at COMMIT.
+     */
+    @Test
+    void refusesADifferentTransactionUnderAUsedKeyAtCommit() throws SQLException {
+        final String identity = "p-" + UUID.randomUUID();
+        final String key = "Payment:" + identity + ":1";
+        final String insert = "/* sgc: async key='" + key + "' */ INSERT INTO " + payments.schema()
+                + ".payment (payment_id, amount) VALUES (?, %d)";
+        final String second = "/* sgc: async */ UPDATE " + payments.schema()
+                + ".payment SET amount = amount + %d WHERE payment_id = ?";
+
+        assertThat(sentInOneTransaction(insert, second, identity, 1)).isEqualTo("committed");
+        assertThat(sentInOneTransaction(insert, second, identity, 1)).as("the same transaction again is a resend")
+                .isEqualTo("committed");
+        assertThat(sentInOneTransaction(insert, second, identity, 2)).as("another value under the key")
+                .startsWith("refused at commit").contains("E-SGC-131").contains(key);
+    }
+
+    private static String sentInOneTransaction(final String keyed, final String next, final String identity,
+            final int amount) throws SQLException {
+        try (Connection connection = payments.postgresqlDataSource().getConnection()) {
+            connection.setAutoCommit(false);
+            // The values are in the text: the gateway refuses a parameter bound in binary (E-PG-10), as setInt binds it.
+            try (PreparedStatement first = connection.prepareStatement(keyed.formatted(amount));
+                    PreparedStatement then = connection.prepareStatement(next.formatted(amount))) {
+                first.setString(1, identity);
+                first.executeUpdate();
+                then.setString(1, identity);
+                then.executeUpdate();
+            } catch (final SQLException refused) {
+                connection.rollback();
+                return "refused at a statement: " + refused.getSQLState() + " " + refused.getMessage();
+            }
+            try {
+                connection.commit();
+                return "committed";
+            } catch (final SQLException refused) {
+                return "refused at commit: " + refused.getSQLState() + " " + refused.getMessage();
+            }
+        }
     }
 
     private static List<String> sent(final String sql, final String identity) throws SQLException {

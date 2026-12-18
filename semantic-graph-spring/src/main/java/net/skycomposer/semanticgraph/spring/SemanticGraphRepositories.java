@@ -203,6 +203,28 @@ public final class SemanticGraphRepositories {
         return outcome;
     }
 
+    /**
+     * @param exception what the gateway answered to a statement or a commit
+     * @return {@code E-SGR-SPR-12} when the gateway refused the transaction because another one holds its idempotency
+     *         key ({@code E-SGC-131}, SQLSTATE {@code 22023}): a different transaction under a used key, never a resend
+     */
+    // [impl -> dsn~stale-asynchronous-saves-refused-at-apply~1]
+    static Optional<SemanticGraphException> differentTransactionUnderAUsedKey(final SQLException exception) {
+        for (SQLException each = exception; each != null; each = each.getNextException()) {
+            final String message = each.getMessage();
+            if (GatewayAnswers.differentTransactionUnderAUsedKey(each)) {
+                return Optional.of(new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-12", "The gateway refused the "
+                        + "transaction and applied none of it: another transaction holds its idempotency key, saved "
+                        + "first by another instance or by an earlier attempt that differed: " + message.replaceFirst(
+                                "^ERROR:\\s*", ""), "Find the aggregates again and save the change on the stored "
+                                        + "version; never resend the refused transaction, and set the time of an event "
+                                        + "once per business operation, so that a true resend stays the same."),
+                        exception));
+            }
+        }
+        return Optional.empty();
+    }
+
     static SemanticGraphException refusal(final String key, final String sqlState, final String message) {
         if (message != null && message.contains(VERSION_GUARD)) {
             return new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-7", "The gateway refused the transaction "
@@ -245,13 +267,13 @@ public final class SemanticGraphRepositories {
         if (!this.guarded.add(concept)) {
             return;
         }
-        // One statement in autocommit, atomic on its own: after a committed synchronous transaction, the gateway at
-        // 0a4ef5e loses the session's next asynchronous transaction (OI-14, gateway finding GF-1, GatewayFindingsIT).
+        // One statement on a connection of its own, committed at once (GF-1, which needed autocommit here, is fixed in
+        // the pinned gateway, OI-14).
         try (Connection connection = this.dataSource.getConnection(); Statement statement = connection.createStatement()) {
-            if (!connection.getAutoCommit()) {
-                throw new SQLException("the connection is in a transaction, and the guard runs on its own");
-            }
             statement.execute(guard);
+            if (!connection.getAutoCommit()) {
+                connection.commit();
+            }
         } catch (final SQLException exception) {
             this.guarded.remove(concept);
             throw new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-9", "Giving the table of the " + concept
