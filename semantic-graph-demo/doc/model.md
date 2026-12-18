@@ -28,7 +28,8 @@ written asynchronously in one transaction, with the transfer's idempotency key, 
 
 | Event | Aggregate | Version | Fields |
 |---|---|---|---|
-| MoneyTransferred | Transfer | 1 | `transferId`: UUID; `source`: TEXT; `target`: TEXT; `amount`: DECIMAL; `bookedAt`: TIMESTAMP |
+| MoneyTransferred | Transfer | 1 | `transferId`: UUID; `source`: TEXT; `target`: TEXT; `amount`: DECIMAL; `bookedAt`: TIMESTAMP, recording time |
+| AccountClosed | Account | 1 | `accountNumber`: TEXT; `closedAt`: TIMESTAMP, recording time |
 
 ## Questions
 

@@ -26,6 +26,7 @@ import net.skycomposer.semanticgraph.model.change.ModelChangeStep.Deprecate;
 import net.skycomposer.semanticgraph.model.change.ModelChangeStep.MakeOptional;
 import net.skycomposer.semanticgraph.model.change.ModelChangeStep.RemoveAttribute;
 import net.skycomposer.semanticgraph.model.change.ModelChangeStep.RemoveRelationship;
+import net.skycomposer.semanticgraph.sql.spi.SqlDatabase;
 import net.skycomposer.semanticgraph.sql.spi.SqlDialect;
 
 /**
@@ -42,6 +43,8 @@ import net.skycomposer.semanticgraph.sql.spi.SqlDialect;
 public final class RelationalSchemaTranslator {
     /** The version of an aggregate is 0 before its first save, also in the rows stored before it had one (ADR-35). */
     private static final String VERSION_DEFAULT = " NOT NULL DEFAULT 0";
+    /** The schema generation that adds the event tables (ADR-38, ADR-39). */
+    private static final int EVENT_TABLES = 2;
 
     private final SqlDialect dialect;
     private final Optional<String> schema;
@@ -62,10 +65,25 @@ public final class RelationalSchemaTranslator {
     // [impl -> dsn~concepts-mapped-to-tables-and-link-tables~1]
     // [impl -> dsn~references-between-aggregates-by-identity-only~1]
     public List<String> translate(final SemanticModel model) {
+        return translate(model, SqlDatabase.SCHEMA_GENERATION);
+    }
+
+    /**
+     * @param model      a valid semantic model
+     * @param generation the schema generation to write (ADR-39)
+     * @return the statements that create its tables and indexes as that generation has them, in order
+     */
+    // [impl -> dsn~released-models-keep-their-schema-generation~1]
+    public List<String> translate(final SemanticModel model, final int generation) {
         final List<String> statements = new ArrayList<>();
         for (final Concept concept : model.concepts()) {
             if (concept.stored()) {
                 table(model, concept, statements);
+            }
+        }
+        for (final Concept concept : model.concepts()) {
+            if (generation >= EVENT_TABLES && !model.eventsOf(concept.name()).isEmpty()) {
+                statements.add(eventTable(concept));
             }
         }
         return List.copyOf(statements);
@@ -96,6 +114,12 @@ public final class RelationalSchemaTranslator {
                 }
             }
             tables.put(Names.table(concept), columns);
+            if (!model.eventsOf(concept.name()).isEmpty()) {
+                tables.put(Names.eventTable(concept), new TreeSet<>(Set.of(Names.column(concept.identity()),
+                        Names.AGGREGATE_VERSION_COLUMN, Names.SEQUENCE_COLUMN, Names.EVENT_TYPE_COLUMN,
+                        Names.EVENT_VERSION_COLUMN, Names.RECORDED_AT_COLUMN, Names.RECORDED_BY_COLUMN,
+                        Names.PAYLOAD_COLUMN)));
+            }
         }
         return tables;
     }
@@ -106,6 +130,17 @@ public final class RelationalSchemaTranslator {
      */
     // [impl -> dsn~migrations-from-the-difference-of-two-semantic-models~1]
     public List<String> change(final ModelChange change) {
+        return change(change, SqlDatabase.SCHEMA_GENERATION, SqlDatabase.SCHEMA_GENERATION);
+    }
+
+    /**
+     * @param change   a safe change of a released model
+     * @param released the schema generation of the released model's tables
+     * @param next     the schema generation to write
+     * @return the statements of the change, then those that bring the tables from the released generation to the next
+     */
+    // [impl -> dsn~released-models-keep-their-schema-generation~1]
+    public List<String> change(final ModelChange change, final int released, final int next) {
         final List<String> statements = new ArrayList<>();
         for (final ModelChangeStep step : change.steps()) {
             final Concept concept = step.concept();
@@ -130,6 +165,12 @@ public final class RelationalSchemaTranslator {
                         + q(Names.column(remove.attribute())));
                 case RemoveRelationship remove -> statements.add(removeRelation(change.previous(), concept,
                         remove.relation()));
+            }
+        }
+        for (final Concept concept : change.next().concepts()) {
+            final boolean hadTable = released >= EVENT_TABLES && !change.previous().eventsOf(concept.name()).isEmpty();
+            if (next >= EVENT_TABLES && !change.next().eventsOf(concept.name()).isEmpty() && !hadTable) {
+                statements.add(eventTable(concept));
             }
         }
         return List.copyOf(statements);
@@ -195,6 +236,26 @@ public final class RelationalSchemaTranslator {
                 + "\n)");
         statements.addAll(indexes);
         statements.addAll(links);
+    }
+
+    /**
+     * The append-only event table of an aggregate with domain events: one row per event, identified by the aggregate's
+     * identity, the version its change writes, and the event's sequence in the change, so a second row of the same
+     * event refuses its whole transaction.
+     */
+    // [impl -> dsn~events-recorded-with-their-change~1]
+    private String eventTable(final Concept concept) {
+        return "CREATE TABLE IF NOT EXISTS " + qualified(Names.eventTable(concept)) + " (\n    "
+                + q(Names.column(concept.identity())) + " " + type(concept.identity()) + " NOT NULL,\n    "
+                + q(Names.AGGREGATE_VERSION_COLUMN) + " " + this.dialect.columnType(Datatype.BIGINT) + " NOT NULL,\n    "
+                + q(Names.SEQUENCE_COLUMN) + " " + this.dialect.columnType(Datatype.INTEGER) + " NOT NULL,\n    "
+                + q(Names.EVENT_TYPE_COLUMN) + " " + this.dialect.columnType(Datatype.TEXT) + " NOT NULL,\n    "
+                + q(Names.EVENT_VERSION_COLUMN) + " " + this.dialect.columnType(Datatype.INTEGER) + " NOT NULL,\n    "
+                + q(Names.RECORDED_AT_COLUMN) + " " + this.dialect.columnType(Datatype.TIMESTAMP) + " NOT NULL,\n    "
+                + q(Names.RECORDED_BY_COLUMN) + " " + this.dialect.columnType(Datatype.TEXT) + " NOT NULL,\n    "
+                + q(Names.PAYLOAD_COLUMN) + " " + this.dialect.columnType(Datatype.JSON) + " NOT NULL,\n    PRIMARY KEY ("
+                + q(Names.column(concept.identity())) + ", " + q(Names.AGGREGATE_VERSION_COLUMN) + ", "
+                + q(Names.SEQUENCE_COLUMN) + ")\n)";
     }
 
     private List<String> linkTable(final Concept source, final Relationship relation, final Concept target) {

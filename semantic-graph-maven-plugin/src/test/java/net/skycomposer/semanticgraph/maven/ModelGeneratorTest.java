@@ -54,10 +54,11 @@ class ModelGeneratorTest {
     void writesTheSameSourcesTwice() throws IOException {
         final String model = HEADER + "| Order | aggregate | `orderId`: TEXT | none | none | none | none |\n"
                 + "\n## Events\n\n| Event | Aggregate | Version | Fields |\n|---|---|---|---|\n"
-                + "| OrderPlaced | Order | 2 | `orderId`: TEXT |\n";
+                + "| OrderPlaced | Order | 2 | `orderId`: TEXT; `placedAt`: TIMESTAMP, recording time |\n";
         assertThat(generate(model)).isEqualTo(generate(model));
         assertThat(generate(model).sources().get("com/example/OrderPlaced.java"))
-                .contains("@DomainEvent(aggregate = OrderBase.class, version = 2)\npublic record OrderPlaced(String orderId)");
+                .contains("@DomainEvent(aggregate = OrderBase.class, version = 2)\npublic record OrderPlaced(String orderId, "
+                        + "@RecordedAt Instant placedAt)");
     }
 
     @ParameterizedTest
@@ -99,7 +100,7 @@ class ModelGeneratorTest {
                 + "| Order | aggregate | `orderId`: TEXT | none | none | none | none |\n\n## Rules\n\n"
                 + "* an order is never empty\n* `dom~basket-limit~1` on Basket: at most ten\n\n## Events\n\n"
                 + "| Event | Aggregate | Version | Fields |\n|---|---|---|---|\n| OrderPlaced | Order | first | none |\n"
-                + "| BasketFilled | Basket | 1 | none |\n");
+                + "| BasketFilled | Basket | 1 | `filledAt`: TIMESTAMP, recording time |\n");
 
         assertThat(generated.problems()).hasSize(4).anySatisfy(problem -> assertThat(problem)
                 .startsWith("E-SGR-GEN-1:").contains("an order is never empty")).anySatisfy(problem -> assertThat(
@@ -131,5 +132,22 @@ class ModelGeneratorTest {
         final Path file = Files.createDirectories(this.project.resolve("doc")).resolve("model.md");
         Files.writeString(file, model);
         return ModelGenerator.generate(this.project, List.of(Path.of("doc/model.md")), "com.example");
+    }
+
+    // [utest -> dsn~events-recorded-with-their-change~1]
+    @Test
+    void givesAnAggregateWithEventsItsRegistryAndRefusesAnEventWithoutOneRecordingTime() throws IOException {
+        final String order = HEADER + "| Order | aggregate | `orderId`: TEXT | `version`: BIGINT, aggregate version | none "
+                + "| none | none |\n\n## Events\n\n| Event | Aggregate | Version | Fields |\n|---|---|---|---|\n";
+        final ModelGenerator.Generated generated = generate(order + "| OrderPlaced | Order | 1 | `placedAt`: TIMESTAMP, recording time |\n");
+        assertThat(generated.problems()).isEmpty();
+        assertThat(generated.sources().get("com/example/OrderBase.java")).contains("@RegisteredEvents\n"
+                + "    protected final List<Object> registeredEvents = new ArrayList<>();",
+                "protected void registerEvent(final Object event) {");
+
+        assertThat(generate(order + "| OrderPlaced | Order | 1 | `orderId`: TEXT |\n").problems()).singleElement()
+                .asString().startsWith("E-SGR-GEN-8:").contains("OrderPlaced", "0 fields");
+        assertThat(generate(order + "| OrderPlaced | Order | 1 | `placedAt`: TEXT, recording time |\n").problems())
+                .singleElement().asString().startsWith("E-SGR-GEN-8:").contains("no TIMESTAMP");
     }
 }

@@ -7,3 +7,27 @@ ALTER TABLE "account" ADD COLUMN IF NOT EXISTS "beneficial_owner_id" TEXT;
 CREATE INDEX IF NOT EXISTS "account_beneficial_owner_id_idx" ON "account" ("beneficial_owner_id");
 
 ALTER TABLE "transfer" ADD COLUMN IF NOT EXISTS "version" BIGINT NOT NULL DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS "account_event" (
+    "account_number" TEXT NOT NULL,
+    "aggregate_version" BIGINT NOT NULL,
+    "sequence" INTEGER NOT NULL,
+    "event_type" TEXT NOT NULL,
+    "event_version" INTEGER NOT NULL,
+    "recorded_at" TIMESTAMP WITH TIME ZONE NOT NULL,
+    "recorded_by" TEXT NOT NULL,
+    "payload" JSONB NOT NULL,
+    PRIMARY KEY ("account_number", "aggregate_version", "sequence")
+);
+
+CREATE TABLE IF NOT EXISTS "transfer_event" (
+    "transfer_id" UUID NOT NULL,
+    "aggregate_version" BIGINT NOT NULL,
+    "sequence" INTEGER NOT NULL,
+    "event_type" TEXT NOT NULL,
+    "event_version" INTEGER NOT NULL,
+    "recorded_at" TIMESTAMP WITH TIME ZONE NOT NULL,
+    "recorded_by" TEXT NOT NULL,
+    "payload" JSONB NOT NULL,
+    PRIMARY KEY ("transfer_id", "aggregate_version", "sequence")
+);

@@ -35,7 +35,7 @@ class SemanticModelProcessorTest {
                         + "@ValueObject(\"PostalAddress\") public record Address(@Attribute String city) {}\n",
                 "com.example.shop.OrderPlaced", "package com.example.shop;\n" + IMPORTS
                         + "@DomainEvent(aggregate = Order.class, version = 2) public record OrderPlaced(String orderId, "
-                        + "java.math.BigDecimal total) {}\n"));
+                        + "java.math.BigDecimal total, @RecordedAt java.time.Instant placedAt) {}\n"));
 
         assertThat(result.errors()).isEmpty();
         final SemanticModel model = SemanticModelJson.read(result.model().orElseThrow());
@@ -56,7 +56,7 @@ class SemanticModelProcessorTest {
         assertThat(model.events()).singleElement().satisfies(event -> {
             assertThat(event.aggregate()).isEqualTo("Order");
             assertThat(event.version()).isEqualTo(2);
-            assertThat(event.fields()).hasSize(2);
+            assertThat(event.fields()).hasSize(3);
         });
         assertThat(result.ontology().orElseThrow()).contains("@prefix shop: <https://shop.example/ontology#> .");
     }
@@ -141,5 +141,28 @@ class SemanticModelProcessorTest {
                         "second version"))
                 .anySatisfy(error -> assertThat(error).startsWith("E-SGR-PROC-12: ").contains("com.example.Line",
                         "no aggregate"));
+    }
+
+    // [utest -> dsn~events-recorded-with-their-change~1]
+    @Test
+    void refusesAnEventWithoutExactlyOneRecordingTimeThatIsAnInstant() {
+        final String order = "package com.example;\n" + IMPORTS + "@Aggregate public class Order {\n"
+                + "  @Identity String orderId;\n  @AggregateVersion long version;\n}\n";
+        final ProcessorCompilation.Result result = ProcessorCompilation.compile(Map.of(
+                "com.example.Order", order,
+                "com.example.OrderPlaced", "package com.example;\n" + IMPORTS
+                        + "@DomainEvent(aggregate = Order.class) public record OrderPlaced(String orderId) {}\n",
+                "com.example.OrderShipped", "package com.example;\n" + IMPORTS
+                        + "@DomainEvent(aggregate = Order.class) public record OrderShipped(@RecordedAt String at) {}\n",
+                "com.example.OrderPaid", "package com.example;\n" + IMPORTS
+                        + "@DomainEvent(aggregate = Order.class) public record OrderPaid(@RecordedAt java.time.Instant a, "
+                        + "@RecordedAt java.time.Instant b) {}\n"));
+
+        assertThat(result.errors()).anySatisfy(error -> assertThat(error).startsWith("E-SGR-PROC-13: ")
+                .contains("com.example.OrderPlaced", "0 fields annotated with @RecordedAt"))
+                .anySatisfy(error -> assertThat(error).startsWith("E-SGR-PROC-13: ").contains("com.example.OrderShipped",
+                        "no Instant"))
+                .anySatisfy(error -> assertThat(error).startsWith("E-SGR-PROC-13: ").contains("com.example.OrderPaid",
+                        "2 fields"));
     }
 }

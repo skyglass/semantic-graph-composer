@@ -5,6 +5,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.RecordComponent;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -19,6 +20,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -35,10 +37,13 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import net.skycomposer.semanticgraph.annotation.AggregateVersion;
 import net.skycomposer.semanticgraph.annotation.Attribute;
 import net.skycomposer.semanticgraph.annotation.Identity;
+import net.skycomposer.semanticgraph.annotation.RecordedAt;
+import net.skycomposer.semanticgraph.annotation.RegisteredEvents;
 import net.skycomposer.semanticgraph.annotation.Relation;
 import net.skycomposer.semanticgraph.model.Concept;
 import net.skycomposer.semanticgraph.model.ConceptKind;
 import net.skycomposer.semanticgraph.model.ErrorMessage;
+import net.skycomposer.semanticgraph.model.EventType;
 import net.skycomposer.semanticgraph.model.SemanticGraphException;
 import net.skycomposer.semanticgraph.sql.spi.AggregateStatements;
 import net.skycomposer.semanticgraph.sql.spi.AggregateStatements.Column;
@@ -70,6 +75,7 @@ public final class SemanticGraphRepository<T, I> {
     private final Concept concept;
     private final AggregateStatements statements;
     private final Map<String, Field> fields;
+    private final Optional<Field> registeredEvents;
 
     SemanticGraphRepository(final SemanticGraphRepositories repositories, final Class<T> type) {
         this.repositories = repositories;
@@ -82,6 +88,7 @@ public final class SemanticGraphRepository<T, I> {
                     + " to value objects, which the repository does not save yet");
         }
         this.fields = fields(type);
+        this.registeredEvents = registeredEvents(type);
         for (final Column column : this.statements.columns()) {
             if (!this.fields.containsKey(column.member())) {
                 throw unmappable("no field for " + column.member());
@@ -139,8 +146,12 @@ public final class SemanticGraphRepository<T, I> {
                     execute(connection, link.insert(), List.of(identity, target));
                 }
             }
+            recordEvents(connection, aggregate, identity, next);
         });
-        afterCommit(() -> setVersion(aggregate, next));
+        afterCommit(() -> {
+            setVersion(aggregate, next);
+            registered(aggregate).clear();
+        });
         return aggregate;
     }
 
@@ -169,7 +180,119 @@ public final class SemanticGraphRepository<T, I> {
                     && this.statements.version().isPresent()) {
                 throw changedByAnother(identity, loaded);
             }
+            // The closing event is recorded at the version the deletion advances to.
+            recordEvents(connection, aggregate, identity, next);
         });
+        afterCommit(() -> registered(aggregate).clear());
+    }
+
+    /**
+     * Writes the events the aggregate registered for this change into its event table, in the change's transaction:
+     * the version the change writes, each event's sequence in it, the client's recording time from the event's
+     * {@code @RecordedAt} field, and the login the client connected with, since the gateway applies an asynchronous
+     * write with its own.
+     */
+    // [impl -> dsn~events-recorded-with-their-change~1]
+    private void recordEvents(final Connection connection, final T aggregate, final Object identity, final long version)
+            throws SQLException {
+        final List<Object> events = registered(aggregate);
+        if (events.isEmpty()) {
+            return;
+        }
+        final String login = connection.getMetaData().getUserName();
+        int sequence = 0;
+        for (final Object event : events) {
+            final EventType type = eventType(event);
+            sequence++;
+            execute(connection, this.statements.recordEvent().orElseThrow(), List.of(identity, version, sequence,
+                    type.name(), type.version(), recordedAt(event), login, JSON.writeValueAsString(payload(event))));
+        }
+    }
+
+    private List<Object> registered(final T aggregate) {
+        if (this.registeredEvents.isEmpty()) {
+            return new ArrayList<>();
+        }
+        @SuppressWarnings("unchecked")
+        final List<Object> events = (List<Object>) get(aggregate, this.registeredEvents.get());
+        return events == null ? new ArrayList<>() : events;
+    }
+
+    private EventType eventType(final Object event) {
+        final String name = event.getClass().getName();
+        return this.repositories.model().eventsOf(this.concept.name()).stream().filter(type -> name.equals(
+                type.javaType())).findFirst().orElseThrow(() -> new SemanticGraphException(ErrorMessage.of(
+                        "E-SGR-SPR-10", "The " + this.concept.name() + " registered the event " + name + ", which is "
+                                + "no domain event of the " + this.concept.name() + " in the semantic model.",
+                        "Annotate the event with @DomainEvent(aggregate = ...) naming this aggregate, and register "
+                                + "it only on that aggregate.")));
+    }
+
+    private static Instant recordedAt(final Object event) {
+        Object value = null;
+        if (event.getClass().isRecord()) {
+            for (final RecordComponent component : event.getClass().getRecordComponents()) {
+                if (component.isAnnotationPresent(RecordedAt.class)) {
+                    value = componentValue(event, component);
+                }
+            }
+        } else {
+            for (final Field field : event.getClass().getDeclaredFields()) {
+                if (field.isAnnotationPresent(RecordedAt.class)) {
+                    value = get(event, field);
+                }
+            }
+        }
+        if (value instanceof final Instant instant) {
+            return instant;
+        }
+        throw new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-11", "The event " + event.getClass().getName()
+                + " has no recording time: " + (value == null ? "no field annotated with @RecordedAt holds one"
+                        : "its @RecordedAt field holds no Instant") + ".", "Annotate the event's time field (an "
+                                + "Instant) with @RecordedAt and set it once per business operation, so that a resend "
+                                + "repeats it."));
+    }
+
+    private static Map<String, Object> payload(final Object event) {
+        final Map<String, Object> payload = new LinkedHashMap<>();
+        if (event.getClass().isRecord()) {
+            for (final RecordComponent component : event.getClass().getRecordComponents()) {
+                payload.put(component.getName(), jsonValue(componentValue(event, component)));
+            }
+        } else {
+            for (final Field field : event.getClass().getDeclaredFields()) {
+                if (!Modifier.isStatic(field.getModifiers())) {
+                    payload.put(field.getName(), jsonValue(get(event, field)));
+                }
+            }
+        }
+        return payload;
+    }
+
+    private static Object jsonValue(final Object value) {
+        return value instanceof Number || value instanceof Boolean || value instanceof String || value == null
+                || value instanceof Map ? value : value.toString();
+    }
+
+    private static Object componentValue(final Object record, final RecordComponent component) {
+        try {
+            final java.lang.reflect.Method accessor = component.getAccessor();
+            accessor.setAccessible(true);
+            return accessor.invoke(record);
+        } catch (final ReflectiveOperationException exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+
+    private static Optional<Field> registeredEvents(final Class<?> type) {
+        for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
+            for (final Field field : current.getDeclaredFields()) {
+                if (field.isAnnotationPresent(RegisteredEvents.class)) {
+                    return Optional.of(field);
+                }
+            }
+        }
+        return Optional.empty();
     }
 
     /**

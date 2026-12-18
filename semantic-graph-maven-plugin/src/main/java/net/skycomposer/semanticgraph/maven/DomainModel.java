@@ -66,13 +66,29 @@ public record DomainModel(Path file, Optional<String> namespace, String prefix, 
      * @param deprecatedSince the version since which it is deprecated for removal; empty when it is not
      * @param replacedBy      the member that replaces it; empty when it has none
      * @param aggregateVersion whether it is the aggregate's version ({@code , aggregate version})
+     * @param recordingTime    whether it is an event's recording time ({@code , recording time})
      */
     public record Field(String name, String datatype, boolean required, String deprecatedSince, String replacedBy,
-            boolean aggregateVersion) {
+            boolean aggregateVersion, boolean recordingTime) {
         /** Replaces a missing deprecation with empty strings. */
         public Field {
             deprecatedSince = deprecatedSince == null ? "" : deprecatedSince;
             replacedBy = replacedBy == null ? "" : replacedBy;
+        }
+
+        /**
+         * A field that is no recording time.
+         *
+         * @param name             its name
+         * @param datatype         its datatype
+         * @param required         whether it is required
+         * @param deprecatedSince  the version since which it is deprecated for removal
+         * @param replacedBy       the member that replaces it
+         * @param aggregateVersion whether it is the aggregate's version
+         */
+        public Field(final String name, final String datatype, final boolean required, final String deprecatedSince,
+                final String replacedBy, final boolean aggregateVersion) {
+            this(name, datatype, required, deprecatedSince, replacedBy, aggregateVersion, false);
         }
 
         /**

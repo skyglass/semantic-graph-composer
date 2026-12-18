@@ -11,6 +11,8 @@ Prove that the core is ORM-neutral by adding a second adapter (EclipseLink or jO
 * An ArchUnit test: no class of `annotations`, `model`, `processor`, or `translator` imports an ORM or a framework (ADR-17).
 * The adapter gets the same asynchronous-write marker and dialect choice as Hibernate.
 * **Security:** none beyond the data source's own login.
+* **Events with the change (review of the plan before merging GH-30, maintainer, 2026-12-18):** the port records an aggregate's registered domain events in the
+  change's transaction, as the library's own repository does (ADR-38), so every adapter writes them.
 
 ## Dependencies
 
@@ -24,6 +26,8 @@ The demo runs on a second ORM through the persistence port. The example is chose
 
 * The ArchUnit test passes and fails on an ORM import in the core.
 * The persistence scenarios pass with the second adapter.
+* Every adapter of the port records the registered domain events with their change, and a test of the port proves it
+  for each adapter (review of the plan before merging GH-30, maintainer, 2026-12-18).
 
 ## Tasks
 

@@ -53,6 +53,29 @@ public final class Names {
         return snake(concept.name());
     }
 
+    /** The columns of an event table after the aggregate's identity, in order (`record-the-domain-events-of-every-aggregate`). */
+    public static final String AGGREGATE_VERSION_COLUMN = "aggregate_version";
+    /** The event's place in its change, from 1. */
+    public static final String SEQUENCE_COLUMN = "sequence";
+    /** The event's name in the semantic model. */
+    public static final String EVENT_TYPE_COLUMN = "event_type";
+    /** The version of the event's type. */
+    public static final String EVENT_VERSION_COLUMN = "event_version";
+    /** The client's recording time. */
+    public static final String RECORDED_AT_COLUMN = "recorded_at";
+    /** The client's login. */
+    public static final String RECORDED_BY_COLUMN = "recorded_by";
+    /** The event's fields. */
+    public static final String PAYLOAD_COLUMN = "payload";
+
+    /**
+     * @param aggregate an aggregate with domain events
+     * @return its append-only event table
+     */
+    public static String eventTable(final Concept aggregate) {
+        return table(aggregate) + "_event";
+    }
+
     /**
      * @param attribute an attribute or identity
      * @return its column

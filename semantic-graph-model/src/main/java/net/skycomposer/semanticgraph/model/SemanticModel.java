@@ -52,6 +52,14 @@ public record SemanticModel(String namespace, String prefix, List<Concept> conce
                 "Use one of its concepts: " + conceptNames() + ".")));
     }
 
+    /**
+     * @param aggregate an aggregate's name
+     * @return the domain events of that aggregate, in the model's order
+     */
+    public List<EventType> eventsOf(final String aggregate) {
+        return this.events.stream().filter(event -> event.aggregate().equals(aggregate)).toList();
+    }
+
     /** @return the names of the concepts, separated by commas */
     public String conceptNames() {
         return this.concepts.stream().map(Concept::name).collect(Collectors.joining(", "));
