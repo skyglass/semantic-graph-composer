@@ -26,7 +26,8 @@ Renamed on 2026-12-16 (maintainer): SG-1 became OS-1 (the first MVP) and OS-2, S
   (`run-several-applications-of-one-account-together-in-a-business-process`). **Demo 2, People Ontology**, comes first:
   a client application of people, families, employers, and places whose ontology classifies, follows relationships
   both ways and at any depth, derives relationships by rules, and keeps facts on a relationship
-  (`demonstrate-the-semantic-graph-on-a-people-ontology`). **Demo 4, Need to Know**, follows: a
+  (`demonstrate-the-semantic-graph-on-a-people-ontology`), then **demo 3, Data Catalog**, the data products of a
+  company and who depends on whom (`demonstrate-a-data-catalog-of-who-depends-on-whom`). **Demo 6, Need to Know**, follows: a
   collaboration platform where every person sees only the data their relationships allow
   (`demonstrate-relationship-based-access-on-a-collaboration-platform`). Also: the specification traced
   to the code, the property graph kept in step, Spring Data repositories, the deployment pipeline, and SQL generation
@@ -49,9 +50,11 @@ The book the maintainer sends chapter by chapter refines these milestones and th
 Every issue makes one slice of the driving example work (its `## Demo Slice` section), the way Rewind Bank drives
 the reference project. The driving examples (maintainer, 2026-12-16), numbered: **demo 1, Money Trail**, the OS-1 demo, a small bank whose
 client is generated from its backlog ("follow the money, ask the graph, rewind the past"), **demo 2, People Ontology**,
-OS-2, people, their families, employers, and places ("who is related to whom, and why"), **demo 3, Ask Why**, the OS-2
-demo, the workspace studio with two applications of one account and a context graph that explains their decisions,
-and **demo 4, Need to Know**, also OS-2, a collaboration platform whose role-based access is a path in the graph
+OS-2, people, their families, employers, and places ("who is related to whom, and why"), **demo 3, Data Catalog**, OS-2, data
+products, their bounded contexts, contracts, and versions ("who depends on whom"), **demo 4, Trusted Intake**, OS-4, a
+daily file ingested with its provenance and its shapes ("where did this fact come from, and may we trust it?"),
+**demo 5, Ask Why**, the OS-2 demo, the workspace studio with two applications of one account and a context graph that explains their decisions,
+and **demo 6, Need to Know**, also OS-2, a collaboration platform whose role-based access is a path in the graph
 ("permissions are paths in the graph").
 
 ## The pipeline first (maintainer, 2026-12-16)
@@ -65,7 +68,7 @@ asynchronously and idempotently, so it scales. The property graph and the semant
 
 ## Delivery sequence
 
-**Next issues:** OS-1: `print-the-banks-money-flow-reports-in-the-demo`, `guide-client-developers-through-the-aggregate-repository`; OS-2: `deploy-the-demo-and-its-gateways-through-a-safe-pipeline`, `deploy-from-github-actions-without-stored-cloud-credentials`, `provision-a-workspace-for-every-registered-account`, `connect-a-github-repository-to-a-workspace`, `build-and-verify-every-pushed-version`, `research-applying-a-changed-specification-without-redeployment`, `migrate-and-redeploy-every-verified-version`, `demonstrate-the-workspace-studio-with-a-repository-per-account`, `run-several-applications-of-one-account-together-in-a-business-process`, `trace-every-concept-from-specification-to-code`, `load-the-sql-generation-of-each-database-as-a-plugin`, `create-the-property-graph-through-the-gateway`, `show-the-semantic-knowledge-graph-of-a-project-folder-live`, `keep-the-graph-in-step-with-committed-aggregates`, `describe-concepts-with-synonyms-in-several-languages`, `publish-one-ontology-module-per-bounded-context`, `follow-inverse-and-symmetric-relationships-in-queries`, `translate-relationships-that-carry-their-own-facts`, `tag-aggregates-with-governed-concepts`, `follow-transitive-relationships-with-recursive-sql`, `demonstrate-the-semantic-graph-on-a-people-ontology`; OS-3: `measure-graph-queries-against-the-quality-goals`, `tune-the-property-graph-on-postgresql`; OS-4: `run-the-property-graph-on-a-native-graph-database`, `project-the-transaction-log-into-a-native-graph-database`; OS-5: `ask-the-semantic-graph-in-natural-language`, `answer-with-graph-facts-and-their-provenance`
+**Next issues:** OS-1: `print-the-banks-money-flow-reports-in-the-demo`, `guide-client-developers-through-the-aggregate-repository`; OS-2: `deploy-the-demo-and-its-gateways-through-a-safe-pipeline`, `deploy-from-github-actions-without-stored-cloud-credentials`, `provision-a-workspace-for-every-registered-account`, `connect-a-github-repository-to-a-workspace`, `build-and-verify-every-pushed-version`, `research-applying-a-changed-specification-without-redeployment`, `migrate-and-redeploy-every-verified-version`, `demonstrate-the-workspace-studio-with-a-repository-per-account`, `run-several-applications-of-one-account-together-in-a-business-process`, `trace-every-concept-from-specification-to-code`, `load-the-sql-generation-of-each-database-as-a-plugin`, `create-the-property-graph-through-the-gateway`, `show-the-semantic-knowledge-graph-of-a-project-folder-live`, `keep-the-graph-in-step-with-committed-aggregates`, `describe-concepts-with-synonyms-in-several-languages`, `check-the-ontologys-quality-in-the-build`, `publish-one-ontology-module-per-bounded-context`, `follow-inverse-and-symmetric-relationships-in-queries`, `translate-relationships-that-carry-their-own-facts`, `tag-aggregates-with-governed-concepts`, `follow-transitive-relationships-with-recursive-sql`, `demonstrate-the-semantic-graph-on-a-people-ontology`, `demonstrate-a-data-catalog-of-who-depends-on-whom`; OS-3: `measure-graph-queries-against-the-quality-goals`, `tune-the-property-graph-on-postgresql`; OS-4: `run-the-property-graph-on-a-native-graph-database`, `project-the-transaction-log-into-a-native-graph-database`; OS-5: `ask-the-semantic-graph-in-natural-language`, `answer-with-graph-facts-and-their-provenance`
 
 **Deferred:** `run-an-existing-jpa-application-through-the-gateway-unchanged`, then
 `give-hibernate-writes-their-idempotency-keys` and `query-the-semantic-graph-from-spring-data-repositories` (Spring Data

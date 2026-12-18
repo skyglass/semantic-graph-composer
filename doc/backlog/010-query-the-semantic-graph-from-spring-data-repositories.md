@@ -34,6 +34,8 @@ A Spring Data repository of the demo answers one of its competency questions. Th
 
 * The scenarios of `semantic-repository-query-runner` pass.
 * Every competency question of the demo is answered by a repository method against its test data, in SQL and in the graph alike.
+* A question with neither a starting instance nor a limit is answered page by page, and an optional relationship never
+  repeats a row (maintainer, 2026-12-18).
 
 ## Tasks
 
