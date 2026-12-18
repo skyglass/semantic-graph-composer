@@ -67,29 +67,50 @@ A booked Money Trail transfer records "money transferred" once, also when the bo
 
 ## Tasks
 
-- [ ] Generate the event tables, write the event collector, and test both.
-- [ ] Promote ADR-19 to `draft`.
-- [ ] Run `./mvnw verify`; record the acceptance evidence.
+- [x] Generate the event tables, write the event collector, and test both (ADR-38).
+- [x] ADR-38 details ADR-19's event tables; ADR-19 becomes `draft` with `replay-from-event-sourcing-checkpoints`, which
+  implements its checkpoints and replay (maintainer, 2026-12-18, option a).
+- [x] Keep every released migration as released when the library writes more for the same model (ADR-39).
+- [x] Run `./mvnw verify`; record the acceptance evidence.
 
 ## Trace Targets
 
 * req~record-the-domain-events-of-every-aggregate~1
-* dsn~event-sourcing-checkpoints-on-the-gateways-transaction-log~1
+* dsn~events-recorded-with-their-change~1 (ADR-38)
+* dsn~released-models-keep-their-schema-generation~1 (ADR-39)
 
 ## Planning Audit
 
-Overall: FAIL
+Overall: PASS
 
-Sources read: GH-25 (ADR-35, ADR-36, its changeset), gateway finding GF-1, ADR-19, the `domain-event-recorder`
+Sources read: GH-25 (ADR-35, ADR-36, its changeset), gateway finding GF-1, ADR-19, ADR-23, the `domain-event-recorder`
 scenarios; gap review G1-G9 confirmed by the maintainer, 2026-12-18.
 
 | Gate | Kind | Status | Why | Fix target |
 |---|---|---|---|---|
-| acceptance-criteria-traced | REQUIRED | FAIL | the new criteria of G1-G6 and G9 have no scenario yet; the existing ones use neutral words (G7) | `domain-event-recorder` scenarios |
-| trace-targets-exist | REQUIRED | PASS | the requirement and ADR-19 exist | |
+| acceptance-criteria-traced | REQUIRED | PASS | each criterion has a scenario in Money Trail's words, or the architecture test (G9) | |
+| trace-targets-exist | REQUIRED | PASS | the requirement, ADR-38, ADR-39 | |
 | dependencies-done | REQUIRED | PASS | GH-19 and GH-25 done | |
-| open-questions-resolved | REQUIRED | PASS | the gateway applies with its own login; the library writes the client's login (G3) | |
-| scope-stays-in-bounds | FLAG | PASS | time travel, replay, and partitions stay in their issues | |
-| failure-paths-tested | FLAG | PENDING | refused save (G1), duplicate (G2), lost transaction (G8) | scenarios |
-| one-semantic-model-for-every-store | FLAG | PASS | event tables generated from `@DomainEvent` | |
+| open-questions-resolved | REQUIRED | PASS | registration, recording time, provenance column, schema generation decided (2026-12-18) | |
+| scope-stays-in-bounds | FLAG | PASS | time travel, replay, partitions, and the `prov:Activity` triples stay in their issues | |
+| failure-paths-tested | FLAG | PASS | refused save (G1), duplicate (G2), SPR-10 and SPR-11, the build's refusals | |
+| one-semantic-model-for-every-store | FLAG | PASS | event tables generated from the semantic model's events | |
 | through-the-gateway | FLAG | PASS | every scenario through a real gateway | |
+
+## Acceptance Evidence
+
+| Criterion | Evidence | Result |
+|---|---|---|
+| The scenarios of `domain-event-recorder` pass against the gateway. | `DomainEventRecorderThroughTheGatewayCucumberIT`: 6 scenarios, 6 passed through the gateway (red first: 6 errors before the code, `95f44ab`). | Verified |
+| The scenario "Record each event as a provenance activity" passes. | "Record each event as a provenance activity of the client's login": the row's `recorded_by` is the client's login, not `sgc_apply`, at the transfer's version. | Verified |
+| An event written outside its change's transaction is impossible through the library. | `DomainEventsArchitectureTest`: only `SemanticGraphRepository` calls `recordEvent()`, and its private `recordEvents` is called only by `save` and `delete`; a public method calling it fails the test (checked by hand). | Verified |
+| Money Trail records "money transferred" once for a booked transfer, also when resent, and a second row of the same event is refused by its key. | "Record the events of a change with the change", "Record a resent booking's event once", "Refuse a second row of the same event" (`E-SGR-SPR-8` naming `transfer_event`, none of its writes applied). | Verified |
+| A stale save refused when the gateway applies it records no event. | "Record no event for a stale booking refused when the gateway applies it": `E-SGR-SPR-7`, no row of `t-2`. | Verified |
+| The provenance activity names the client's login, not the gateway's role, also for an asynchronous write. | As the provenance scenario above, with asynchronous writes applied by the gateway's login. | Verified |
+| Every event row holds the client's recording time, the event type's version, and the aggregate's version. | "Record the events of a change with the change": event version 1, aggregate version 1, `recorded_at` 2026-12-18T10:00:00Z, sequence 1. | Verified |
+| Deleting an aggregate records its closing event. | "Record the closing event when an account is closed": `AccountClosed` at aggregate version 2, the account gone. | Verified |
+| The repository has no way to save an event outside a change; an architecture test keeps it so. | `DomainEventsArchitectureTest` (as above); `RefusedEventsThroughTheGatewayIT`: an event of another aggregate (`E-SGR-SPR-10`) and one without a recording time (`E-SGR-SPR-11`) are refused before the gateway gets the change. | Verified |
+
+Also: `ModelReleasesTest` keeps a generation-1 migration and adds the event tables in the next version (ADR-39);
+Money Trail's V1 stays as released, its V2 adds `account_event` and `transfer_event`; `scripts/local-ci.sh` passed
+(library 327 s, demo 107 s, no warnings) before the pre-merge additions.

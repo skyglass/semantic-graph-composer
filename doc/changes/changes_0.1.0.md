@@ -20,6 +20,7 @@ translated into SQL and into Apache AGE's property graph, with Hibernate and Spr
 * GH-19: Write Aggregates Asynchronously with Idempotency Keys
 * GH-23: Switch a Client Application to a New Model Version through the Gateway
 * GH-25: Answer a Conflicting Asynchronous Save
+* GH-30: Record the Domain Events of Every Aggregate
 
 ## Refactoring
 
