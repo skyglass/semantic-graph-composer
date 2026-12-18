@@ -27,7 +27,8 @@ Record the domain events of every change of an aggregate in the same transaction
   transaction even while the pinned gateway answers a different resend under the same key as a resend.
 * **G3, the provenance names the client:** the gateway applies an asynchronous transaction later under its own role,
   so `current_user` or a column default would name the gateway; the library writes the client's login into the event
-  row itself (a note for SQL Gateway Composer asks which role it records at intake).
+  row itself. Confirmed: the gateway applies with its own login, and the client's role, kept with its idempotency key,
+  is not readable by the client (maintainer, 2026-12-18).
 * **G4, the recording time is the client's:** the event row holds the client's commit time, which
   `partition-the-event-tables-by-recording-time` partitions by, and the gateway's apply time when the gateway exposes it.
 * **G5, two versions:** the event type's version (`@DomainEvent`) and the aggregate's version are separate columns,
@@ -87,7 +88,7 @@ scenarios; gap review G1-G9 confirmed by the maintainer, 2026-12-18.
 | acceptance-criteria-traced | REQUIRED | FAIL | the new criteria of G1-G6 and G9 have no scenario yet; the existing ones use neutral words (G7) | `domain-event-recorder` scenarios |
 | trace-targets-exist | REQUIRED | PASS | the requirement and ADR-19 exist | |
 | dependencies-done | REQUIRED | PASS | GH-19 and GH-25 done | |
-| open-questions-resolved | REQUIRED | FAIL | which role the gateway records at intake for an asynchronous transaction (G3) | note for SQL Gateway Composer |
+| open-questions-resolved | REQUIRED | PASS | the gateway applies with its own login; the library writes the client's login (G3) | |
 | scope-stays-in-bounds | FLAG | PASS | time travel, replay, and partitions stay in their issues | |
 | failure-paths-tested | FLAG | PENDING | refused save (G1), duplicate (G2), lost transaction (G8) | scenarios |
 | one-semantic-model-for-every-store | FLAG | PASS | event tables generated from `@DomainEvent` | |

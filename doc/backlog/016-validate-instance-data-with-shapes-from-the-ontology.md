@@ -30,6 +30,8 @@ Invalid demo instance data is refused by a shape derived from its ontology. The 
 
 * The scenarios of `shape-validator` pass against the gateway.
 * A violation names the instance, the concept, and the shape, and no statement reaches the gateway.
+* Shapes that cannot all hold, such as a minimum count above the maximum, fail the build with an error code that
+  names the concept and both rules (maintainer, 2026-12-18).
 
 ## Tasks
 
