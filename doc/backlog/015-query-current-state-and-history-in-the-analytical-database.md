@@ -25,6 +25,8 @@ The history of one demo aggregate is queried in the analytical database. The exa
 ## Acceptance Criteria
 
 * The scenarios of `analytical-state-reader` pass.
+* Money Trail's four money flow reports (`semanticgraph/queries/*.sql`) run unchanged on the analytical database and
+  give the same rows as through the gateway (review of the plan before merging GH-34, maintainer, 2026-12-18).
 
 ## Tasks
 
