@@ -11,9 +11,9 @@ migration, and rolls the new version out through the gateway while the old one k
 
 ## Design (proposed, to be confirmed with the maintainer)
 
-* **Like the reference project's demo:** the same Docker Compose shape and the same kind of script, `demo.sh`, with
-  numbered steps that each print what happened and check it: PostgreSQL (with Apache AGE), the gateway built from the
-  pinned commit of the reference project, its configuration database and object storage, and the client application.
+* **Like the reference project's demo:** the same kind of script, `demo.sh`, with numbered steps that each print what
+  happened and check it, on PostgreSQL (with Apache AGE) and the gateway built from the pinned commit of the reference
+  project, which Testcontainers starts (no Compose file, maintainer, 2026-12-18).
   The demo is **Money Trail** (maintainer, 2026-12-16): "follow the money, ask the graph, rewind the past".
 * **The client's own backlog:** `semantic-graph-demo/doc/backlog/` holds the client's issues in this project's format,
   with acceptance criteria and nothing else written by hand but the rules' behaviour.
@@ -40,7 +40,7 @@ migration, and rolls the new version out through the gateway while the old one k
   5. **The ring:** the transfers A → B → C → A are found by one graph query, and the rule flags the three accounts
      (`follow-transitive-relationships-with-recursive-sql`).
   6. **Change without a pause:** a new issue adds "beneficial owner" and deprecates "owner name"; version 2 rolls out
-     while transfers keep flowing, and removing "owner name" too early fails the build naming the client code (OS-1).
+     while clerks keep opening accounts, and removing "owner name" too early fails the build naming the client code (OS-1).
   7. **Who said so?** The trail of one transfer: who wrote it and when, from its domain events
      (`record-the-domain-events-of-every-aggregate`, done): the rows of `transfer_event` with their `recorded_by` and
      `recorded_at` (OS-1); the `prov:Activity` triples join with `separate-schema-instances-and-provenance-into-named-graphs`.
@@ -110,9 +110,9 @@ This issue is the OS-1 demo: every step above runs on the driving example.
 
 - [x] Write the client's backlog and `demo.sh`; no Compose file: Testcontainers starts PostgreSQL and the gateway
   from Docker or podman, and a build inside a container would have to reach their socket (maintainer, 2026-12-18).
-- [ ] Run the pipeline from the backlog and check the generated files are reproducible.
-- [ ] Run the demo in the daily workflow and in the local check; record the demo's output as the acceptance evidence.
-- [ ] Run `./mvnw verify`; record the acceptance evidence.
+- [x] Run the pipeline from the backlog and check the generated files are reproducible.
+- [x] Run the demo in the daily workflow and in the local check; record the demo's output as the acceptance evidence.
+- [x] Run `./mvnw verify`; record the acceptance evidence.
 
 ## Trace Targets
 
@@ -140,3 +140,14 @@ ADR-37, ADR-38, ADR-39, gateway finding GF-1; gap review G1-G8 and the scenarios
 | failure-paths-tested | FLAG | PASS | a stale booking booked again, early removal refused, no lost account under rollout, every booking once under load | |
 | one-semantic-model-for-every-store | FLAG | PASS | every file generated from `model.md` | |
 | through-the-gateway | FLAG | PASS | the demo runs only through the gateway | |
+
+## Acceptance Evidence
+
+| Criterion | Evidence | Result |
+|---|---|---|
+| `demo.sh` runs steps 1, 2, 6, and 7 on a clean machine with JDK 25 and Docker or podman, each on its own too, each printing its sentence before its check. | `semantic-graph-demo/demo.sh --no-install`: the four steps print their sentences and 9 scenarios, 9 passed ("Every step of the demo is green", Maven 1:59); `demo.sh --no-install 6` runs step 6 alone (4 scenarios passed); it builds the pinned gateway when `~/.m2` lacks it. The daily workflow runs it on a fresh GitHub runner (below). | Verified |
+| The generators are reproducible: deleting the base classes, the SQL, and the migrations and generating them again gives the same files byte for byte. | "The semantic model generator generates the same files again" (`semantic-model.semantic-model-generator-generates-the-same-files-again`) in `SemanticModelGeneratorCucumberTest`: release 1 then 2, the files deleted, generated again, equal (red first: the released V1 and V2 were missing, `924dc94`); `ModelReleases` writes a missing released migration again (ADR-39). | Verified |
+| Step 6 rolls version 2 out while version-1 clerks open accounts, none lost or twice; version-2 clerks booking at once have every booking applied once, a stale one booked again, every key's outcome checked. | "Roll out version 2 without a pause": 100 accounts opened by two clerks of release 1 while the migration of release 2 runs, each stored once; "Book every transfer once under load": 100 bookings of two clerks, each key `APPLIED` by `awaitOutcome`, the refused ones (`E-SGR-SPR-7`) booked again, `MT-01` 99000 and `MT-02` 1000; "Book again a transfer refused as stale". Release-1 clients record no events (`RepositoriesOfASchemaGenerationTest`, ADR-39). | Verified |
+| Removing "owner name" too early fails the build with an `E-SGR` error naming the client code. | "Refuse to remove the owner name too early" in `ReleasesCucumberTest`: `E-SGR-MIG-7` naming `Account.ownerName` and `net.skycomposer.moneytrail.OwnerReport.ownerOf`. | Verified |
+| Step 7 prints the trail of one transfer: who booked it and when. | "Name the clerk and the moment of a transfer": one `MoneyTransferred` row of `transfer_event` with `recorded_by` the client's login (never `sgc_apply`) and `recorded_at` the booking's moment. | Verified |
+| The daily `gateway-it.yml` runs the demo when `main` changed, and `scripts/local-ci.sh` before every merge. | `gateway-it.yml` runs `semantic-graph-demo/demo.sh --no-install` and writes its story into the run's summary (run on issue32, 2026-12-18: [50289541035](https://github.com/skyglass/semantic-graph-composer/actions/runs/50289541035), success); `scripts/local-ci.sh`'s step `demo` runs `demo.sh --no-install` (passed: library 309 s, demo 115 s, no warnings). | Verified |
