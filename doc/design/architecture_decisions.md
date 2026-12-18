@@ -509,7 +509,8 @@ which the guard checks, then deletes at it. An update that does not write the ve
 backfill, passes. The guard is one idempotent `DO` statement under an advisory lock, created by
 `SemanticGraphRepositories.guardVersions()` (or by a repository asked for outside a transaction) on a connection of its
 own, committed at once (in autocommit until GF-1 was fixed in the pinned gateway, OI-14).
-`SemanticGraphRepositories.outcome(key)` reads the gateway's dead letters and answers `E-SGR-SPR-7` for a conflict,
+`SemanticGraphRepositories.outcome(key)` reads the outcome of the key from the gateway (its dead letters until GH-40)
+and answers `E-SGR-SPR-7` for a conflict,
 `E-SGR-SPR-8` for another refusal, so the application finds the aggregates again and saves anew, never resending the
 refused transaction (maintainer, 2026-12-17, GH-25 option A). Two instances that change one version of the same first
 aggregate send one key: since the pin `7d81688` the gateway keeps a digest of each key's first transaction and refuses
