@@ -1,12 +1,12 @@
 Feature: open-an-account
   A customer must be able to open a personal or business account, alone or together with another customer.
 
-  # Implemented by: apply-the-relational-schema-through-the-gateway
-  @pending
+  @demo-step-1
   @id:scn~open-an-account.opens-a-personal-account~1
   # Covers: req~open-an-account~1
   # Criterion: open-an-account/1
   # Uses: Customer.fullName, Customer.owns, Account.kind
+  # Needs: at
   Scenario: Open a personal account
     Given the customer "Anna Weiss" has no account
     When she opens the personal account "MT-01"

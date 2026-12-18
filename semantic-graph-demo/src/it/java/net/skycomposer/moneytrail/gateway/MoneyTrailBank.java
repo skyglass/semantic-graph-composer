@@ -66,6 +66,10 @@ public final class MoneyTrailBank {
      *               of that release asks them
      */
     public MoneyTrailBank(final TestSchema schema, final SemanticModel model) {
+        this(schema, model, net.skycomposer.semanticgraph.sql.spi.SqlDatabase.SCHEMA_GENERATION);
+    }
+
+    private MoneyTrailBank(final TestSchema schema, final SemanticModel model, final int schemaGeneration) {
         this.schema = schema;
         this.model = model;
         this.rows = new JdbcTemplate(schema.dataSource());
@@ -75,9 +79,35 @@ public final class MoneyTrailBank {
         this.overSql = new SemanticGraphTemplate(this.rows, translator());
         this.overGraph = new SemanticGraphTemplate(this.graph, translator());
         // Accounts and transfers are written asynchronously: through the gateway's PostgreSQL protocol (RI-10).
-        this.repositories = new SemanticGraphRepositories(gateway, MODEL, new PostgresqlDatabase(),
-                Optional.of(schema.schema()), Account.class, Customer.class, Transfer.class);
+        this.repositories = new SemanticGraphRepositories(gateway, model, new PostgresqlDatabase(),
+                Optional.of(schema.schema()), Account.class, Customer.class, Transfer.class)
+                .schemaGeneration(schemaGeneration);
         this.transaction = new TransactionTemplate(new DataSourceTransactionManager(gateway));
+    }
+
+    /**
+     * @param schema  the test schema of the bank
+     * @param release the release whose semantic model the client writes and asks with, such as "1"
+     * @return the bank as a client of that release sees it
+     */
+    public static MoneyTrailBank atRelease(final TestSchema schema, final String release) {
+        final tools.jackson.databind.JsonNode released = releasedModel(release);
+        // A client of release 1 writes to release 1's schema, of the first generation: it has no event tables.
+        final MoneyTrailBank bank = new MoneyTrailBank(schema, net.skycomposer.semanticgraph.model.SemanticModelJson
+                .read(released.get("model").toString()), released.hasNonNull("schemaGeneration")
+                        ? released.get("schemaGeneration").asInt() : 1);
+        bank.repositories.guardVersions();
+        return bank;
+    }
+
+    private static tools.jackson.databind.JsonNode releasedModel(final String release) {
+        final String version = "1." + (Integer.parseInt(release) - 1);
+        try (java.io.InputStream in = MoneyTrailBank.class.getClassLoader().getResourceAsStream(
+                "META-INF/semantic-graph/releases/model-" + version + ".json")) {
+            return tools.jackson.databind.json.JsonMapper.builder().build().readTree(in);
+        } catch (final java.io.IOException exception) {
+            throw new java.io.UncheckedIOException(exception);
+        }
     }
 
     /**
@@ -116,6 +146,68 @@ public final class MoneyTrailBank {
                 }
             }
         });
+    }
+
+    /**
+     * @param source   the paying account
+     * @param target   the receiving account
+     * @param amount   the money sent
+     * @param bookedAt the moment of the booking
+     * @return the booking of a new transfer at the given moment
+     */
+    public Booking booking(final String source, final String target, final int amount, final Instant bookedAt) {
+        return new Booking(UUID.randomUUID(), stored(source), stored(target), BigDecimal.valueOf(amount), bookedAt);
+    }
+
+    /**
+     * Saves a new customer without accounts.
+     *
+     * @param fullName the customer's full name
+     */
+    public void customer(final String fullName) {
+        this.repositories.repository(Customer.class).save(Customer.named(fullName));
+    }
+
+    /**
+     * The customer opens an account: the account (asynchronous) and the customer (synchronous) on sessions of their
+     * own, until the pinned gateway has the fix of GF-1.
+     *
+     * @param fullName the customer's full name
+     * @param account  the new account's number
+     * @param kind     {@code personal} or {@code business}
+     */
+    public void opens(final String fullName, final String account, final String kind) {
+        final SemanticGraphRepository<Customer, String> customers = this.repositories.repository(Customer.class);
+        final Customer customer = customers.findById(fullName).orElseThrow();
+        accounts().save(customer.opens(account, kind));
+        customers.save(customer);
+    }
+
+    /**
+     * @param account an account number
+     * @return its kind and the full names of its owners, once the gateway applied it
+     */
+    public Map<String, Object> ownership(final String account) {
+        return await("the apply of " + account).atMost(Duration.ofSeconds(30)).until(() -> this.rows.queryForList(
+                "SELECT a.kind, string_agg(c.full_name, ',') AS owners FROM " + table("account") + " a JOIN "
+                        + table("customer_owns") + " o ON o.target_id = a.account_number JOIN " + table("customer")
+                        + " c ON c.customer_id = o.source_id WHERE a.account_number = ? GROUP BY a.kind", account),
+                found -> !found.isEmpty()).getFirst();
+    }
+
+    /**
+     * @param transferId a transfer's identity
+     * @return its trail: the rows of its recorded events, oldest first
+     */
+    public List<Map<String, Object>> trail(final UUID transferId) {
+        return this.rows.queryForList("SELECT " + Names.EVENT_TYPE_COLUMN + ", " + Names.RECORDED_BY_COLUMN + ", "
+                + Names.RECORDED_AT_COLUMN + " FROM " + table("transfer_event") + " WHERE transfer_id = ? ORDER BY "
+                + Names.AGGREGATE_VERSION_COLUMN + ", " + Names.SEQUENCE_COLUMN, transferId);
+    }
+
+    /** @return the login the bank's client connects with */
+    public String login() {
+        return this.schema.schema();
     }
 
     /**
@@ -178,6 +270,15 @@ public final class MoneyTrailBank {
     /** @return the identities of the stored transfers */
     public List<String> transfers() {
         return this.rows.queryForList("SELECT transfer_id::text FROM " + table("transfer"), String.class);
+    }
+
+    /**
+     * @param prefix the start of account numbers
+     * @return the numbers of the stored accounts that start with it
+     */
+    public List<String> accountsStartingWith(final String prefix) {
+        return this.rows.queryForList("SELECT account_number FROM " + table("account") + " WHERE account_number LIKE ?",
+                String.class, prefix + "%");
     }
 
     /** @return the bank's tables */

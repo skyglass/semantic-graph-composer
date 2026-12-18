@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The check of every change before its merge (ADR-37): the library with every unit, Cucumber, and integration test
-# through a real gateway, the trace, and the demo, as the daily workflows ci.yml and gateway-it.yml run them on main.
+# through a real gateway, the trace, and the demo, as the daily CI build ci-build.yml runs them on main.
 # It stops at the first failure and lists the warnings of each step, which must be fixed or explained in the pull
 # request.
 #
@@ -65,9 +65,8 @@ verify_library() {
 }
 
 verify_demo() {
-    # shellcheck disable=SC1091
-    source scripts/testcontainers-env.sh
-    "${MAVEN[@]}" -f semantic-graph-demo/pom.xml verify -Psql-gateway-composer
+    # Every test of the demo, and the story of its steps in the step's log.
+    semantic-graph-demo/demo.sh --no-install
 }
 
 cd "$PROJECT_ROOT"
@@ -79,4 +78,4 @@ if [[ "$affected" == true ]] && documents_only; then
 fi
 run_step library verify_library
 run_step demo verify_demo
-echo "Local CI passed; ci.yml and gateway-it.yml run the same on main the next night."
+echo "Local CI passed; ci-build.yml runs the same on main the next night."

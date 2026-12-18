@@ -1,0 +1,82 @@
+# Starts ci-build.yml once a day on main (ADR-37, adopted from the reference project's ADR-34). ci-build.yml stays
+# disabled between runs, so that a push or a pull request uses no GitHub Actions minutes, and scripts/local-ci.sh is the
+# check of every change. It builds every day, also when main did not change, as the reference project does. This job
+# does not wait for the build: daily-ci-result.yml reports its result and disables ci-build.yml again.
+name: Daily CI
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: daily-ci
+  cancel-in-progress: false
+
+jobs:
+  start-ci-build:
+    runs-on: ubuntu-24.04
+    # The job only starts the CI build and checks that GitHub runs it, so it ends within minutes.
+    timeout-minutes: 15
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Enable the CI build
+        # A dispatch right after enabling can leave an empty run queued forever, so the dispatch waits until GitHub
+        # reports the workflow active.
+        run: |
+          gh workflow enable ci-build.yml
+          for _ in $(seq 1 12); do
+            [ "$(gh workflow view ci-build.yml --json state --jq .state || true)" = active ] && break
+            sleep 5
+          done
+          sleep 15
+      - name: Start the CI build on main, and check that GitHub starts it
+        # A build GitHub leaves queued for 10 minutes is cancelled; five failed calls of GitHub's API in a row end the
+        # check.
+        run: |
+          started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          gh workflow run ci-build.yml --ref main
+          run=""
+          for _ in $(seq 1 30); do
+            run="$(gh run list --workflow ci-build.yml --event workflow_dispatch --limit 1 --created ">=$started" --json databaseId --jq '.[0].databaseId // empty' || true)"
+            [ -n "$run" ] && break
+            sleep 10
+          done
+          test -n "$run"
+          echo "CI build: $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$run" >> "$GITHUB_STEP_SUMMARY"
+          failures=0
+          for attempt in $(seq 1 20); do
+            if [ "$attempt" = 5 ] && [ "$(gh api "repos/$GH_REPO/actions/runs/$run/jobs" --jq .total_count || echo 1)" = 0 ]; then
+              echo "The CI build $run has no jobs after 2 minutes; it is dispatched once more." >> "$GITHUB_STEP_SUMMARY"
+              started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+              gh workflow run ci-build.yml --ref main
+              sleep 20
+              run="$(gh run list --workflow ci-build.yml --event workflow_dispatch --limit 1 --created ">=$started" --json databaseId --jq '.[0].databaseId // empty' || true)"
+              test -n "$run"
+              echo "CI build: $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$run" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            if status="$(gh run view "$run" --json status --jq '.status')"; then
+              failures=0
+              case "$status" in
+                in_progress|completed) exit 0 ;;
+              esac
+            else
+              failures=$((failures + 1))
+              if [ "$failures" -ge 5 ]; then
+                echo "GitHub's API failed five times in a row." >> "$GITHUB_STEP_SUMMARY"
+                exit 1
+              fi
+            fi
+            sleep 30
+          done
+          echo "GitHub did not start the CI build within 10 minutes; it is cancelled." >> "$GITHUB_STEP_SUMMARY"
+          gh run cancel "$run" || true
+          exit 1
+      - name: Disable the CI build again when it did not start
+        if: ${{ failure() }}
+        run: gh workflow disable ci-build.yml

@@ -2,6 +2,7 @@ Feature: follow-the-money
   An investigator must be able to ask where a customer's money went in the words of the bank, and get the same answer
   from SQL and from the graph.
 
+  @demo-step-2
   @id:scn~follow-the-money.answers-one-hop-in-sql-and-in-cypher~1
   # Covers: req~follow-the-money~1
   # Criterion: follow-the-money/1

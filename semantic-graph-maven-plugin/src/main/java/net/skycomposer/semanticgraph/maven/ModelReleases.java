@@ -272,19 +272,31 @@ public final class ModelReleases {
         }
     }
 
-    /** A released migration never changes: Flyway refuses one whose checksum changed after it ran. */
+    /**
+     * A released migration never changes: Flyway refuses one whose checksum changed after it ran. A released migration
+     * that is missing is written again from its released models, the same file byte for byte.
+     */
     private List<String> checkReleasedMigrations(final List<ReleasedModel> earlier) {
         final List<String> problems = new ArrayList<>();
         SemanticModel previous = SemanticModel.empty();
         int previousGeneration = 1;
+        int number = 0;
         for (final ReleasedModel model : earlier) {
             final ModelVersion version = model.modelVersion();
+            final ModelChange change = ModelChange.between(previous, model.model());
+            final boolean migrates = previous.concepts().isEmpty() || !DATABASE.schemaChange(change, Optional.empty(),
+                    previousGeneration, model.generation()).isEmpty();
             final Optional<Path> file = migrations(this.resources).stream()
                     .filter(migration -> version.equals(versionOf(migration))).findFirst();
+            // [impl -> dsn~released-models-keep-their-schema-generation~1]
+            final String expected = DATABASE.migration(change, version, previousGeneration, model.generation());
+            if (migrates) {
+                number++;
+            }
+            if (file.isEmpty() && migrates) {
+                write(SqlArtifacts.MIGRATIONS + "/" + migrationName(number, version), expected);
+            }
             if (file.isPresent()) {
-                // [impl -> dsn~released-models-keep-their-schema-generation~1]
-                final String expected = DATABASE.migration(ModelChange.between(previous, model.model()), version,
-                        previousGeneration, model.generation());
                 final String found = readString(file.get());
                 if (!expected.equals(found)) {
                     problems.add(ErrorMessage.of("E-SGR-MIG-6", "The released migration " + file.get().getFileName()

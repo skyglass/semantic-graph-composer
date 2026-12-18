@@ -31,7 +31,8 @@
 * `scripts/local-ci.sh` is the check of every change before its merge (ADR-37): `clean install -Psql-gateway-composer`
   and the demo through the real gateway, about 7 minutes, under `guarded-run` when it is installed; `--affected` runs
   only the trace when nothing but documents or skills changed since `origin/main`. GitHub Actions runs no check on a
-  pull request; `ci.yml` and `gateway-it.yml` run on `main` once a day, when it changed, and on demand.
+  pull request or a push: `daily-ci.yml` enables the disabled `ci-build.yml` and starts it on `main` once a day, and `daily-ci-result.yml` reports its result and disables it again (as the reference project does);
+  start a build by hand by running `daily-ci.yml`.
 
 ## Staging Proposed Trace Items
 
@@ -60,14 +61,14 @@ single quotes for a step value that holds double quotes, such as a SQL statement
 
 The test framework follows ADR-32. Two levels run the same rules:
 
-* **Every build** (`./mvnw verify`, `scripts/local-ci.sh` before every merge, and `ci.yml` daily on `main`): the unit tests, the
+* **Every build** (`./mvnw verify`, `scripts/local-ci.sh` before every merge, and `ci-build.yml` daily on `main`): the unit tests, the
   Cucumber scenarios against `GatewayStandIn` of `semantic-graph-test`, the gateway contract against the stand-in
   (`GatewayStandInContractTest`), the architecture rules (`CoreArchitectureTest`, `GatewayCodesArchitectureTest`), and
   the trace.
   Also on every build: the golden files of the generated DDL, Cypher, and OWL (`GeneratedStatementsGoldenTest`), and
   the jqwik properties over a thousand random semantic models each (`GeneratedStatementsPropertyTest`).
 * **Through a real gateway** (module `semantic-graph-gateway-it`, profile `sql-gateway-composer`, and
-  `scripts/local-ci.sh` before every merge, and `gateway-it.yml` daily on `main` and on demand): the same contract against the real gateway
+  `scripts/local-ci.sh` before every merge, and `ci-build.yml` daily on `main`): the same contract against the real gateway
   (`RealGatewayContractIT`), the generated statements (`GeneratedStatementsThroughTheGatewayIT`), fifty random schemas
   each applied twice (`RandomSchemasThroughTheGatewayIT`), the scenarios tagged `@gateway`
   (`PersistenceThroughTheGatewayCucumberIT`), and the scenarios of `@SemanticGraphTest`
@@ -253,6 +254,9 @@ its own backlog, specification, model, and trace in `semantic-graph-demo/doc/` (
 # through a real gateway, after scripts/build-pinned-gateway.sh:
 source scripts/testcontainers-env.sh
 ./mvnw install -Psql-gateway-composer && ./mvnw -f semantic-graph-demo/pom.xml verify -Psql-gateway-composer
+# the OS-1 demo: the story of steps 1, 2, 6, and 7 with their checks (JDK 25 and Docker or podman; builds the
+# pinned gateway when it is missing); a step on its own: semantic-graph-demo/demo.sh 6
+semantic-graph-demo/demo.sh
 ```
 
 Its scenarios are `@pending` until the library issue named in each scenario's comment makes them work. CI builds it in

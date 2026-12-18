@@ -32,6 +32,10 @@ Invalid demo instance data is refused by a shape derived from its ontology. The 
 * A violation names the instance, the concept, and the shape, and no statement reaches the gateway.
 * Shapes that cannot all hold, such as a minimum count above the maximum, fail the build with an error code that
   names the concept and both rules (maintainer, 2026-12-18).
+* A shape has a severity: a violation refuses the instance, a warning is reported with the instance and the shape and
+  the instance is kept (maintainer, 2026-12-18).
+* A shape can require one of several attributes, such as an email or a phone number, and can require a value to match
+  a pattern; the message names every alternative (maintainer, 2026-12-18).
 
 ## Tasks
 

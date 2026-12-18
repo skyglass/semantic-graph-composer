@@ -2,19 +2,21 @@ Feature: add-a-beneficial-owner
   The bank must replace the written owner name by the beneficial owner without a pause, and never remove the owner
   name while a deployed version still uses it.
 
-  # Implemented by: switch-a-client-application-to-a-new-model-version-through-the-gateway
-  @pending
+  @release-one
+  @demo-step-6
   @id:scn~add-a-beneficial-owner.rolls-out-version-two-without-a-pause~1
   # Covers: req~add-a-beneficial-owner~1
   # Criterion: add-a-beneficial-owner/1
-  # Uses: Account.ownerName, Transfer
+  # Uses: Account.ownerName, Account
+  # Needs: at
   Scenario: Roll out version 2 without a pause
-    Given version 1 books transfers through the gateway
-    When version 2 adds the beneficial owner and deprecates the owner name
-    Then no transfer is lost while version 2 rolls out
+    Given two clerks of version 1 open 50 accounts each through the gateway
+    When version 2 adds the beneficial owner and deprecates the owner name while they open accounts
+    Then every one of the 100 accounts is opened exactly once
 
   # Runs in the build, without the gateway.
   @build
+  @demo-step-6
   @id:scn~add-a-beneficial-owner.refuses-an-early-removal~1
   # Covers: req~add-a-beneficial-owner~1
   # Criterion: add-a-beneficial-owner/2
