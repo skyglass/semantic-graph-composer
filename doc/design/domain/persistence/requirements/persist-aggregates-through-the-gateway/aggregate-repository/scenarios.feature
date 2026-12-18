@@ -51,7 +51,7 @@ Feature: aggregate-repository
     And the wallet "w-1" holds 100
     And two instances loaded the wallet "w-1" at version 1
     When the first instance pays 30 from "w-1" with the payment "p-1", and then the second pays 50 with the payment "p-2"
-    Then the outcome of the payment "p-2" is refused with "E-SGR-SPR-7" naming the wallet "w-1"
+    Then the outcome of the payment "p-2" is refused with "E-SGR-SPR-7" naming its key
     And the wallet "w-1" holds 70 at version 2, and the payments "p-1" are stored, but not "p-2"
 
   @gateway
@@ -66,3 +66,33 @@ Feature: aggregate-repository
     When the second instance finds "w-1" again and pays 50 with the payment "p-3"
     Then the outcome of the payment "p-3" is applied
     And the wallet "w-1" holds 20 at version 3, and the payments "p-1, p-3" are stored, but not "p-2"
+
+  @gateway
+  @id:scn~persistence.aggregate-repository-reports-a-save-that-changed-no-row~1
+  # Covers: req~persist-aggregates-through-the-gateway~1
+  # Needs: at
+  Scenario: Report a save that changed no row of an aggregate deleted meanwhile
+    Given the aggregates "Payment" and "Wallet" with asynchronous writes
+    And the wallet "w-1" holds 100
+    And two instances loaded the wallet "w-1" at version 1
+    When the first instance deletes "w-1", and then the second pays 50 from "w-1" with the payment "p-2"
+    Then the outcome of the payment "p-2" is unchanged with "E-SGR-SPR-13" naming its statement 2
+    And the payment "p-2" is stored, and the wallet "w-1" is not
+
+  @gateway
+  @id:scn~persistence.aggregate-repository-reports-an-outcome-the-gateway-does-not-answer-as-unknown~1
+  # Covers: req~persist-aggregates-through-the-gateway~1
+  # Needs: at
+  Scenario: Report the outcome of a key the gateway does not answer as unknown
+    Given the aggregate "Payment" with asynchronous writes, identity "paymentId", and attribute "amount" of type "DECIMAL"
+    When the application asks for the outcome of the key "Payment:p-none:1"
+    Then the outcome is unknown
+
+  @gateway
+  @id:scn~persistence.aggregate-repository-refuses-the-repository-of-an-asynchronous-aggregate-without-a-version~1
+  # Covers: req~persist-aggregates-through-the-gateway~1
+  # Needs: at
+  Scenario: Refuse the repository of an asynchronous aggregate without a version
+    Given a released model whose aggregate "Payment" has asynchronous writes and no version
+    When the application asks for the repository of "Payment"
+    Then it fails with "E-SGR-SPR-14" naming "Payment" and "ADR-35"

@@ -82,20 +82,31 @@ Two rules hold for every transaction:
 ## 4. What became of a save
 
 The answer of an asynchronous commit says only that the gateway took the transaction. Ask for its outcome by key,
-outside the transaction that sent it:
+outside the transaction that sent it and with the login that saved; the repositories ask the gateway
+(`SHOW GATEWAY OUTCOME`) on a connection of their own, through its PostgreSQL protocol:
 
 ```java
 SaveOutcome outcome = repositories.awaitOutcome(key, Duration.ofSeconds(30));
 switch (outcome.state()) {
     case APPLIED -> System.out.println("booked");
     case PENDING -> System.out.println("not applied yet: ask again later");
+    case UNCHANGED -> System.out.println("applied, but changed no row: " + outcome.refusal().orElseThrow().code());
     case REFUSED -> System.out.println("refused: " + outcome.refusal().orElseThrow().code());
+    case UNKNOWN -> System.out.println("not known to the gateway");
 }
 ```
 
-`outcome(key)` answers at once; `awaitOutcome` waits until the gateway applied or refused the transaction, or the
-timeout passed (pending). A transaction refused with `E-SGR-SPR-7` was stale: another save changed its aggregates
-first. Find them again and save the change again; never send the refused transaction again.
+`outcome(key)` answers at once; `awaitOutcome` waits in the gateway until it applied or refused the transaction, or the
+timeout passed (pending), asking again every 5 seconds, the gateway's longest wait. A transaction refused with
+`E-SGR-SPR-7` was stale: another save changed its aggregates first. Find them again and save the change again; never
+send the refused transaction again.
+
+* **Unchanged:** the gateway applied the transaction, but a statement that had to change a row changed none, because
+  another instance deleted its aggregate meanwhile; the rest of the transaction took effect (`E-SGR-SPR-13` names the
+  statements). Correct it, as Money Trail's clerk books a payment back. The repositories know which statements had to
+  change a row only for transactions this process sent; for others, they answer applied.
+* **Unknown:** the gateway does not answer the key: it remembers the last 100,000 asynchronous transactions, and a key
+  answers only the login that saved it.
 
 **A different transaction under a used key.** Two instances that change the same version of an aggregate send the same
 idempotency key. The gateway takes the first and refuses the second at its commit, applying none of it, and the commit
@@ -188,7 +199,7 @@ This page was checked against SQL Gateway Composer `7d816880cb068e43f4673c07b84a
 | `E-SGR-SPR-2` | Another instance changed the aggregate since it was loaded (synchronous writes). | Find it again, apply the change to what is stored, and save it again. |
 | `E-SGR-SPR-3` | One transaction saves aggregates with asynchronous and with synchronous writes. | Save aggregates with asynchronous writes and aggregates without them in separate transactions: the gateway writes a transaction one way only. |
 | `E-SGR-SPR-4` | The repository cannot map the class: a field is missing, it is no aggregate, or it has no constructor without parameters. | Annotate one field per attribute and relationship of the aggregate, as the generated base classes do. Ask for the repository of a class annotated with @Aggregate, or of a subclass of one. Give the class a constructor without parameters; it may be private. |
-| `E-SGR-SPR-5` | Finding, saving, or reading the outcome failed in the database or the connection. | Check the connection to the gateway and that the schema has the tables of the semantic model. Check the connection to the gateway; an aggregate with asynchronous writes can be saved again with the same version, and the gateway applies it once. Let the application's login read the gateway's dead letters (<table>), or name their table with deadLetters(...). |
+| `E-SGR-SPR-5` | Finding, saving, or reading the outcome failed in the database or the connection. | Check the connection to the gateway and that the schema has the tables of the semantic model. Check the connection to the gateway; an aggregate with asynchronous writes can be saved again with the same version, and the gateway applies it once. Check the connection to the gateway; ask for the outcome outside a transaction, with the login that saved. |
 | `E-SGR-SPR-6` | The database is more than one release ahead of the client. | Deploy a client of release <release> or later. |
 | `E-SGR-SPR-7` | The gateway refused a stale asynchronous transaction and applied none of its writes. | Find the aggregates again, apply the change to what is stored, and save them again; never send the refused transaction again. |
 | `E-SGR-SPR-8` | The gateway refused an asynchronous transaction for another reason and applied none of its writes. | Correct what the database refused, then save the aggregates again with their next version. |
@@ -196,6 +207,9 @@ This page was checked against SQL Gateway Composer `7d816880cb068e43f4673c07b84a
 | `E-SGR-SPR-10` | The aggregate registered an event that is no domain event of it. | Annotate the event with @DomainEvent(aggregate = ...) naming this aggregate, and register it only on that aggregate. |
 | `E-SGR-SPR-11` | The event has no recording time. | Annotate the event's time field (an Instant) with @RecordedAt and set it once per business operation, so that a resend repeats it. |
 | `E-SGR-SPR-12` | The gateway refused the transaction because another one holds its idempotency key, and applied none of it. | Find the aggregates again and save the change on the stored version; never resend the refused transaction, and set the time of an event once per business operation, so that a true resend stays the same. |
+| `E-SGR-SPR-13` | The gateway applied the transaction, but a statement that had to change a row changed none; the rest took effect. | Find the aggregates again and correct what the rest of the transaction changed, such as with a reversing booking. |
+| `E-SGR-SPR-14` | The aggregate has asynchronous writes but no version, as a model released before ADR-35 can have. | Give the aggregate a version (an attribute with the kind aggregate version in model.md) and release the model again; until then save it with a client of a release that has the version. |
+| `E-SGR-SPR-15` | The outcome was asked through the gateway's own driver. | Read outcomes through the gateway's PostgreSQL protocol: connect the data source with PostgreSQL's JDBC driver to the gateway's PostgreSQL port, as asynchronous writes need. |
 | `E-SGR-SQL-1` | A native query cannot be read as SQL. | Write one SELECT statement in the SQL of PostgreSQL. |
 | `E-SGR-SQL-2` | A native query is not a SELECT. | Write the aggregates through the library; a native query only reads. |
 | `E-SGR-SQL-3` | A native query names a table the semantic model does not have. | Name a table of the model: <tables>. |

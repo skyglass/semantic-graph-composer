@@ -20,6 +20,11 @@ class RepositoriesOfASchemaGenerationTest {
         assertThat(this.repositories.recordsEvents()).isTrue();
         assertThat(this.repositories.schemaGeneration(1).recordsEvents()).isFalse();
         assertThat(this.repositories.schemaGeneration(2).recordsEvents()).isTrue();
+    }
+
+    @Test
+    @SuppressWarnings("removal")
+    void keepsTheSchemaGenerationThroughTheDeprecatedDeadLetters() {
         assertThat(this.repositories.schemaGeneration(1).deadLetters("sgc_apply.dead_letter").recordsEvents())
                 .isFalse();
     }

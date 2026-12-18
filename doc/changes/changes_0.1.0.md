@@ -25,6 +25,7 @@ translated into SQL and into Apache AGE's property graph, with Hibernate and Spr
 * GH-34: Print the Bank's Money Flow Reports in the Demo
 * GH-36: Guide Client Developers through the Aggregate Repository
 * GH-38: Pin the Gateway That Refuses a Different Resend
+* GH-40: Refuse a Save That Changes No Row
 
 ## Refactoring
 

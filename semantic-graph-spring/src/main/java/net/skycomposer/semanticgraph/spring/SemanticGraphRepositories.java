@@ -9,7 +9,12 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Types;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -18,6 +23,7 @@ import javax.sql.DataSource;
 
 import org.springframework.jdbc.datasource.DataSourceUtils;
 
+import net.skycomposer.semanticgraph.hibernate.SemanticGraphHibernateProperties;
 import net.skycomposer.semanticgraph.model.Concept;
 import net.skycomposer.semanticgraph.model.ConceptKind;
 import net.skycomposer.semanticgraph.model.ErrorMessage;
@@ -34,15 +40,23 @@ import net.skycomposer.semanticgraph.sql.spi.SqlDatabase;
  */
 public final class SemanticGraphRepositories {
     /** The gateway's table of dead letters, when its apply schema is {@code sgc_apply}. */
+    @Deprecated(since = "0.1.0", forRemoval = true)
     public static final String DEAD_LETTERS = "sgc_apply.dead_letter";
+    /** The SQLSTATE of the version guard's refusal (`AggregateStatementTranslator`), which a dead letter keeps. */
+    static final String VERSION_GUARD_SQLSTATE = "SGR06";
+    /** The longest wait of one `SHOW GATEWAY OUTCOME ... WAIT`: the gateway's read-your-writes timeout. */
+    static final Duration LONGEST_WAIT = Duration.ofSeconds(5);
+    /** How many keys' expected row counts are remembered, the oldest forgotten first. */
+    private static final int REMEMBERED_KEYS = 10_000;
     /** The text the version guard's refusal starts with. */
     static final String VERSION_GUARD = "E-SGR-SQL-6";
-    private static final Duration POLL = Duration.ofMillis(100);
 
     /** The first schema generation with an event table for every aggregate with domain events (ADR-38, ADR-39). */
     static final int EVENT_TABLES_GENERATION = 2;
 
     private final DataSource dataSource;
+    /** For each key of a transaction this process sent: whether each of its statements must change a row. */
+    private final Map<String, List<Boolean>> expectations;
     private final SemanticModel model;
     private final SqlDatabase database;
     private final Optional<String> schema;
@@ -82,13 +96,22 @@ public final class SemanticGraphRepositories {
             final SqlDatabase database, final Optional<String> schema, final Optional<ReleaseUses> uses,
             final Class<?>... aggregateClasses) {
         this(dataSource, model, database, schema, uses, DEAD_LETTERS, List.of(aggregateClasses),
-                SqlDatabase.SCHEMA_GENERATION);
+                SqlDatabase.SCHEMA_GENERATION, Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, false) {
+                    private static final long serialVersionUID = 1L;
+
+                    @Override
+                    protected boolean removeEldestEntry(final Map.Entry<String, List<Boolean>> eldest) {
+                        return size() > REMEMBERED_KEYS;
+                    }
+                }));
     }
 
     private SemanticGraphRepositories(final DataSource dataSource, final SemanticModel model,
             final SqlDatabase database, final Optional<String> schema, final Optional<ReleaseUses> uses,
-            final String deadLetters, final List<Class<?>> aggregateClasses, final int schemaGeneration) {
+            final String deadLetters, final List<Class<?>> aggregateClasses, final int schemaGeneration,
+            final Map<String, List<Boolean>> expectations) {
         this.schemaGeneration = schemaGeneration;
+        this.expectations = expectations;
         this.dataSource = dataSource;
         this.model = model;
         this.database = database;
@@ -99,13 +122,15 @@ public final class SemanticGraphRepositories {
     }
 
     /**
-     * @param table the gateway's table of dead letters, {@code <apply schema>.dead_letter}, which the application's
-     *              login may read
-     * @return these repositories, reading the outcome of an asynchronous save from that table
+     * @param table the gateway's table of dead letters, no longer read
+     * @return these repositories, unchanged: the outcome of an asynchronous save is read with the gateway's
+     *         {@code SHOW GATEWAY OUTCOME}, which needs no grant on the dead letters
+     * @deprecated the outcome is read with {@code SHOW GATEWAY OUTCOME}; removed in a later version
      */
+    @Deprecated(since = "0.1.0", forRemoval = true)
     public SemanticGraphRepositories deadLetters(final String table) {
         return new SemanticGraphRepositories(this.dataSource, this.model, this.database, this.schema, this.uses,
-                table, this.aggregateClasses, this.schemaGeneration);
+                table, this.aggregateClasses, this.schemaGeneration, this.expectations);
     }
 
     /**
@@ -120,7 +145,7 @@ public final class SemanticGraphRepositories {
     // [impl -> dsn~released-models-keep-their-schema-generation~1]
     public SemanticGraphRepositories schemaGeneration(final int generation) {
         return new SemanticGraphRepositories(this.dataSource, this.model, this.database, this.schema, this.uses,
-                this.deadLetters, this.aggregateClasses, generation);
+                this.deadLetters, this.aggregateClasses, generation, this.expectations);
     }
 
     /** @return whether the schema these repositories write to has the event tables of their aggregates */
@@ -129,60 +154,30 @@ public final class SemanticGraphRepositories {
     }
 
     /**
-     * The outcome of the asynchronous transaction with an idempotency key, once the gateway applied it.
+     * Remembers what each statement of a transaction this process sent must change, for its outcome.
      *
-     * @param key the key, as {@link SemanticGraphRepository#idempotencyKey(Object)} gives it
-     * @return refused when the gateway kept it as a dead letter, with {@code E-SGR-SPR-7} when another save changed
-     *         its first aggregate first and {@code E-SGR-SPR-8} for any other refusal; applied when the aggregate
-     *         of the key is stored at its version or a later one, or is gone after its first; pending otherwise
+     * @param key        the transaction's idempotency key
+     * @param statements for each statement, in order, whether it must change a row
      */
-    // [impl -> dsn~stale-asynchronous-saves-refused-at-apply~1]
-    public SaveOutcome outcome(final String key) {
-        final int last = key.lastIndexOf(':');
-        final int first = key.indexOf(':');
-        if (first < 0 || last == first) {
-            throw new IllegalArgumentException("The idempotency key " + key + " is not <Aggregate>:<identity>:<version>.");
-        }
-        final String conceptName = key.substring(0, first);
-        final String identity = URLDecoder.decode(key.substring(first + 1, last), StandardCharsets.UTF_8);
-        final long version = Long.parseLong(key.substring(last + 1));
-        final Connection connection = DataSourceUtils.getConnection(this.dataSource);
-        try {
-            try (PreparedStatement refused = connection.prepareStatement("SELECT sqlstate, message FROM "
-                    + this.deadLetters + " WHERE idempotency_key = ? ORDER BY position DESC LIMIT 1")) {
-                refused.setString(1, key);
-                try (ResultSet row = refused.executeQuery()) {
-                    if (row.next()) {
-                        return SaveOutcome.refused(refusal(key, row.getString(1), row.getString(2)));
-                    }
-                }
-            }
-            final Concept concept = this.model.requireConcept(conceptName);
-            final AggregateStatements statements = this.database.aggregateStatements(this.model, conceptName,
-                    this.schema, leftOut(concept));
-            final int versionColumn = statements.columns().stream().map(Column::name).toList()
-                    .indexOf(statements.version().orElseThrow());
-            try (PreparedStatement stored = connection.prepareStatement(statements.select())) {
-                stored.setObject(1, identity, Types.OTHER);
-                try (ResultSet row = stored.executeQuery()) {
-                    if (row.next()) {
-                        return row.getLong(versionColumn + 1) >= version ? SaveOutcome.APPLIED : SaveOutcome.PENDING;
-                    }
-                    return version > 1 ? SaveOutcome.APPLIED : SaveOutcome.PENDING;
-                }
-            }
-        } catch (final SQLException exception) {
-            throw new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-5", "Reading the outcome of the transaction "
-                    + key + " failed: " + exception.getMessage(), "Let the application's login read the gateway's "
-                            + "dead letters (" + this.deadLetters + "), or name their table with deadLetters(...)."),
-                    exception);
-        } finally {
-            DataSourceUtils.releaseConnection(connection, this.dataSource);
-        }
+    void expect(final String key, final List<Boolean> statements) {
+        this.expectations.put(key, statements);
     }
 
     /**
-     * Waits for the outcome of the asynchronous transaction with an idempotency key.
+     * The outcome of the asynchronous transaction with an idempotency key, as the gateway answers it now
+     * ({@code SHOW GATEWAY OUTCOME}), asked outside any transaction, with the login of the data source.
+     *
+     * @param key the key, as {@link SemanticGraphRepository#idempotencyKey(Object)} gives it
+     * @return pending, applied, unchanged, refused, or unknown
+     */
+    // [impl -> dsn~stale-asynchronous-saves-refused-at-apply~1]
+    public SaveOutcome outcome(final String key) {
+        return ask(key, Duration.ZERO);
+    }
+
+    /**
+     * Waits for the outcome of the asynchronous transaction with an idempotency key: the gateway answers once the
+     * transaction is applied or refused, and a wait longer than the gateway's longest is asked again in steps.
      *
      * @param key     the key
      * @param timeout how long to wait for the gateway to apply it
@@ -190,17 +185,96 @@ public final class SemanticGraphRepositories {
      */
     public SaveOutcome awaitOutcome(final String key, final Duration timeout) {
         final long until = System.nanoTime() + timeout.toNanos();
-        SaveOutcome outcome = outcome(key);
-        while (outcome.state() == SaveOutcome.State.PENDING && System.nanoTime() < until) {
-            try {
-                Thread.sleep(POLL.toMillis());
-            } catch (final InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                return outcome;
+        SaveOutcome outcome = ask(key, Duration.ZERO);
+        while (outcome.state() == SaveOutcome.State.PENDING) {
+            final Duration left = Duration.ofNanos(until - System.nanoTime());
+            if (left.toMillis() <= 0) {
+                break;
             }
-            outcome = outcome(key);
+            outcome = ask(key, left.compareTo(LONGEST_WAIT) > 0 ? LONGEST_WAIT : left);
         }
         return outcome;
+    }
+
+    private SaveOutcome ask(final String key, final Duration wait) {
+        // A connection of its own, outside the application's transaction: the gateway refuses the statement inside one.
+        try (Connection connection = this.dataSource.getConnection()) {
+            final String url = connection.getMetaData().getURL();
+            if (url != null && url.startsWith(SemanticGraphHibernateProperties.SGC_JDBC_PREFIX)) {
+                throw new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-15", "Reading the outcome of the "
+                        + "transaction " + key + " needs the gateway's PostgreSQL protocol, and the data source "
+                        + "connects with the gateway's own driver.", "Read outcomes through the gateway's PostgreSQL "
+                                + "protocol: connect the data source with PostgreSQL's JDBC driver to the gateway's "
+                                + "PostgreSQL port, as asynchronous writes need."));
+            }
+            if (!connection.getAutoCommit()) {
+                connection.setAutoCommit(true);
+            }
+            try (Statement statement = connection.createStatement();
+                    ResultSet rows = statement.executeQuery(showOutcome(key, wait))) {
+                String[] last = null;
+                while (rows.next()) {
+                    last = new String[] { rows.getString("state"), rows.getString("row_counts"),
+                            rows.getString("sqlstate"), rows.getString("error_code") };
+                }
+                if (last == null) {
+                    return SaveOutcome.UNKNOWN;
+                }
+                return outcomeOf(key, last[0], last[1], last[2], last[3], Optional.ofNullable(
+                        this.expectations.get(key)));
+            }
+        } catch (final SQLException exception) {
+            throw new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-5", "Reading the outcome of the transaction "
+                    + key + " failed: " + exception.getMessage(), "Check the connection to the gateway; ask for the "
+                            + "outcome outside a transaction, with the login that saved."), exception);
+        }
+    }
+
+    static String showOutcome(final String key, final Duration wait) {
+        final String asked = "SHOW GATEWAY OUTCOME '" + key.replace("'", "''") + "'";
+        return wait.toMillis() > 0 ? asked + " WAIT '" + wait.toMillis() + " ms'" : asked;
+    }
+
+    /**
+     * @param key       the transaction's key
+     * @param state     the gateway's state: buffered, applied, or dead letter
+     * @param rowCounts an applied transaction's row count of each statement, such as {@code 1,0}; null when unknown
+     * @param sqlState  a dead letter's SQLSTATE
+     * @param errorCode a dead letter's warning code
+     * @param expected  whether each statement must change a row, when this process sent the transaction
+     * @return the outcome
+     */
+    // [impl -> dsn~stale-asynchronous-saves-refused-at-apply~1]
+    static SaveOutcome outcomeOf(final String key, final String state, final String rowCounts, final String sqlState,
+            final String errorCode, final Optional<List<Boolean>> expected) {
+        return switch (state == null ? "" : state) {
+        case "buffered" -> SaveOutcome.PENDING;
+        case "dead letter" -> SaveOutcome.refused(refusal(key, sqlState, errorCode));
+        case "applied" -> {
+            final List<Integer> unchanged = unchanged(rowCounts, expected.orElse(List.of()));
+            yield unchanged.isEmpty() ? SaveOutcome.APPLIED : SaveOutcome.unchanged(new SemanticGraphException(
+                    ErrorMessage.of("E-SGR-SPR-13", "The gateway applied the transaction " + key + ", but its "
+                            + "statements " + unchanged + " changed no row: an aggregate it updates or deletes was "
+                            + "deleted meanwhile, and the rest of its writes took effect.", "Find the aggregates "
+                                    + "again and correct what the rest of the transaction changed, such as with a "
+                                    + "reversing booking.")));
+        }
+        default -> SaveOutcome.UNKNOWN;
+        };
+    }
+
+    private static List<Integer> unchanged(final String rowCounts, final List<Boolean> expected) {
+        final List<Integer> unchanged = new ArrayList<>();
+        if (rowCounts == null || rowCounts.isBlank()) {
+            return unchanged;
+        }
+        final String[] counts = rowCounts.split(",");
+        for (int index = 0; index < counts.length && index < expected.size(); index++) {
+            if (Boolean.TRUE.equals(expected.get(index)) && Long.parseLong(counts[index].strip()) == 0) {
+                unchanged.add(index + 1);
+            }
+        }
+        return unchanged;
     }
 
     /**
@@ -226,11 +300,14 @@ public final class SemanticGraphRepositories {
     }
 
     static SemanticGraphException refusal(final String key, final String sqlState, final String message) {
-        if (message != null && message.contains(VERSION_GUARD)) {
+        if (VERSION_GUARD_SQLSTATE.equals(sqlState) || message != null && message.contains(VERSION_GUARD)) {
+            final String why = message != null && message.contains(VERSION_GUARD) ? message.replaceFirst(
+                    "^ERROR:\\s*", "") : "another save changed one of its aggregates first (the version guard, "
+                            + "SQLSTATE " + sqlState + ")";
             return new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-7", "The gateway refused the transaction "
-                    + key + " when it applied it, and applied none of its writes: " + message.replaceFirst(
-                            "^ERROR:\\s*", ""), "Find the aggregates again, apply the change to what is stored, and "
-                                    + "save them again; never send the refused transaction again."));
+                    + key + " when it applied it, and applied none of its writes: " + why, "Find the aggregates "
+                            + "again, apply the change to what is stored, and save them again; never send the "
+                            + "refused transaction again."));
         }
         return new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-8", "The gateway refused the transaction " + key
                 + " when it applied it, and applied none of its writes (SQLSTATE " + sqlState + "): " + message,

@@ -78,8 +78,12 @@ class AggregateStatementTranslatorTest {
                 + "\"account_number\" = ?");
         assertThat(account.guard().orElseThrow()).startsWith("DO $guard$").contains(
                 "pg_advisory_xact_lock(hashtext('semantic_graph_version_guard'))",
-                "CREATE FUNCTION \"bank\".semantic_graph_version_guard_1() RETURNS trigger",
+                "CREATE OR REPLACE FUNCTION \"bank\".semantic_graph_version_guard_1() RETURNS trigger",
+                // A guard created before its own SQLSTATE is replaced (refuse-a-save-that-changes-no-row).
+                "position('SGR06' IN (SELECT prosrc FROM pg_proc WHERE oid = "
+                        + "to_regprocedure('\"bank\".semantic_graph_version_guard_1()'))) = 0",
                 "IF written IS DISTINCT FROM stored + 1 THEN", "RAISE EXCEPTION 'E-SGR-SQL-6: ",
+                "stored, written USING ERRCODE = 'SGR06';",
                 "tgrelid = to_regclass('\"bank\".\"account\"') AND tgname = 'account_version_guard'",
                 "CREATE TRIGGER \"account_version_guard\" BEFORE UPDATE OF \"version\" ON \"bank\".\"account\" "
                         + "FOR EACH ROW EXECUTE FUNCTION \"bank\".semantic_graph_version_guard_1('version', "

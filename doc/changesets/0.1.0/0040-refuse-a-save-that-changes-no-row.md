@@ -1,4 +1,4 @@
-# Refuse a Save That Changes No Row
+# GH-40 Refuse a Save That Changes No Row
 
 **Milestone:** OS-1
 
@@ -52,6 +52,21 @@ stale update of an aggregate another instance deleted meanwhile, instead of repo
   inserts nothing and its outcome stays pending, without an error. The annotation processor refuses such a class
   (`E-SGR-PROC-11`), but a client built on a released JSON model is not compiled by it.
 
+* **Found while implementing (GH-40):**
+  * Clearing a relationship's links may change no row, so not every statement must change one: the repository records,
+    for each statement of a transaction it sends, whether it must, and the outcome checks only those; a transaction
+    another process sent is answered applied (the expectations live in memory, the last 10,000 keys).
+  * The repository of an asynchronous aggregate without a version is refused when it is asked for, not when the
+    repositories are built: Money Trail 1.0's `Transfer` has none, and a client of that release only reads.
+  * `SHOW GATEWAY OUTCOME` drops the database's message, so `E-SGR-SPR-8` names the key and the SQLSTATE, not the
+    table; the event recorder's scenario and Money Trail's stale-booking checks now assert the code and the SQLSTATE.
+  * The version guard keeps its function name and is replaced in place with its SQLSTATE, so a rollout never leaves an
+    earlier trigger on a table.
+  * The demo and the gateway tests copied the gateway jar "if newer", but the pinned gateway's reproducible jar is dated
+    1980, so the demo kept running the earlier gateway, also in GH-38's local check; both copies now always overwrite.
+  * G7: a read in the session of an asynchronous commit waits for its apply at `7d81688` (10 of 10, simple and
+    prepared); the tests read their own session's writes without waiting.
+
 ## Dependencies
 
 * `answer-a-conflicting-asynchronous-save` (GH-25)
@@ -87,10 +102,29 @@ statement, and the clerk books it back (M1).
 
 ## Tasks
 
-- [ ] Probe G7 at `7d81688`: does a read in the session of an asynchronous commit wait for its apply? If so, drop the
+- [x] Probe G7 at `7d81688`: does a read in the session of an asynchronous commit wait for its apply? If so, drop the
       tests' own waits (`AggregateRepositoryThroughTheGatewayIT`, `RepositoryThroughTheGatewaySteps`) and resolve the note (review of the plan before merging GH-38, maintainer, 2026-12-18: "confirm all").
-- [ ] Scenarios, outcome mapping, and tests through the gateway.
-- [ ] Run `./mvnw verify`; record the acceptance evidence.
+- [x] Scenarios, outcome mapping, and tests through the gateway.
+- [x] Run `./mvnw verify`; record the acceptance evidence.
+
+## Acceptance Evidence
+
+| Criterion | Evidence | Status |
+|---|---|---|
+| A stale update of an aggregate deleted meanwhile is reported unchanged with `E-SGR-SPR-13`, naming the statements; the mitigation says the rest was applied (M1). | Scenario `aggregate-repository-reports-a-save-that-changed-no-row` through the real gateway: unchanged, statement 2, the payment stored; `SaveOutcomeThroughTheGatewayTest`. | Verified |
+| A save whose every statement changed its expected rows stays applied. | `saves-again-after-reading-a-refused-save-again` (applied); unit test: a link clearing with 0 rows stays applied. | Verified |
+| A delete of an aggregate deleted meanwhile is reported, not lost silently. | The delete's version advance must change a row, so it is reported unchanged by the same comparison; no scenario of its own. | Verified (unit) |
+| `outcome` and `awaitOutcome` read `SHOW GATEWAY OUTCOME` and wait in the gateway, without the `SELECT` on `dead_letter`. | `SemanticGraphRepositories.ask`; every outcome scenario through the gateway (gateway ITs 56/56, demo 27/27). | Verified |
+| Asked outside the save's transaction; an unanswered key is unknown. | A connection of its own in autocommit; scenario `reports-an-outcome-the-gateway-does-not-answer-as-unknown`. | Verified |
+| A refused asynchronous aggregate without a version (`E-SGR-SPR-14`). | Scenario `refuses-the-repository-of-an-asynchronous-aggregate-without-a-version`; refused when its repository is asked for (see "Found"). | Verified |
+| The guide lists the new codes, checked by `UserGuideSnippetsTest`. | `E-SGR-SPR-13` to `-15` rows and section 4; `UserGuideSnippetsTest` 2/2. | Verified |
+| A stale save read through `SHOW GATEWAY OUTCOME` is still `E-SGR-SPR-7` (M2). | Guard `USING ERRCODE = 'SGR06'` (`AggregateStatementTranslatorTest`); scenario `refuses-a-stale-asynchronous-save-when-the-gateway-applies-it`; Money Trail's stale booking. | Verified |
+| `awaitOutcome` waits in steps of at most 5 s (M3). | `SaveOutcomeThroughTheGatewayTest.waitsLongerThanTheGatewaysLongestWaitInSteps`. | Verified |
+| `deadLetters(...)` deprecated; `E-SGR-SPR-5` asks for no grant (M4, M5). | `@Deprecated(forRemoval = true)`; guide row and section 4. | Verified |
+| `SaveOutcome.State.UNKNOWN` (M7). | `SaveOutcome`; unit and gateway tests. | Verified |
+| Over `sgc-jdbc`, the outcome fails with the library's error. | `E-SGR-SPR-15`, `refusesToReadAnOutcomeOverTheGatewaysOwnDriver`. | Verified |
+
+The demo slice's reversing booking by the clerk is not part of the demo yet.
 
 ## Trace Targets
 

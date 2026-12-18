@@ -17,6 +17,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.HashSet;
+import java.util.Collections;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -81,6 +83,14 @@ public final class SemanticGraphRepository<T, I> {
         this.repositories = repositories;
         this.type = type;
         this.concept = concept(repositories, type);
+        if (this.concept.asynchronousWrites() && this.concept.versionAttribute().isEmpty()) {
+            // A model released before ADR-35 can have one; its save would send only an UPDATE and lose its first save.
+            throw new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-14", "The " + this.concept.name() + " has "
+                    + "asynchronous writes but no version, so its first save would insert nothing and its idempotency "
+                    + "key would name no version (ADR-35).", "Give the aggregate a version (an attribute with the kind "
+                            + "aggregate version in model.md) and release the model again; until then save it "
+                            + "with a client of a release that has the version."));
+        }
         this.statements = repositories.database().aggregateStatements(repositories.model(), this.concept.name(),
                 repositories.schema(), repositories.leftOut(this.concept));
         if (!this.statements.unmapped().isEmpty()) {
@@ -356,6 +366,8 @@ public final class SemanticGraphRepository<T, I> {
         private String first;
         private boolean asynchronous;
         private boolean keyed;
+        /** Whether each statement of the transaction must change a row, in order, for its outcome. */
+        private final List<Boolean> expected = Collections.synchronizedList(new ArrayList<>());
     }
 
     private record WriteTransactionKey(DataSource dataSource) {
@@ -380,7 +392,8 @@ public final class SemanticGraphRepository<T, I> {
         final Optional<String> key = this.concept.asynchronousWrites() && !transaction.keyed
                 ? Optional.of(WriteMarker.idempotencyKey(this.concept.name(), identity, version)) : Optional.empty();
         final Connection connection = DataSourceUtils.getConnection(dataSource);
-        final Marking marking = new Marking(key);
+        final Marking marking = new Marking(key, transaction.expected, mayChangeNoRow());
+        key.ifPresent(first -> this.repositories.expect(first, transaction.expected));
         try {
             if (joined) {
                 writes.run(new MarkedConnection(connection, marking).connection());
@@ -450,18 +463,43 @@ public final class SemanticGraphRepository<T, I> {
         return asynchronous ? "asynchronous" : "synchronous";
     }
 
-    /** The marker of the next write: the key on the transaction's first, the plain marker on the later ones. */
+    /** The statements of a save that may change no row: clearing a relationship's links. */
+    private Set<String> mayChangeNoRow() {
+        final Set<String> any = new HashSet<>();
+        for (final Link link : this.statements.links()) {
+            any.add(link.deleteAll());
+        }
+        return any;
+    }
+
+    /**
+     * The marker of the next write: the key on the transaction's first, the plain marker on the later ones; it also
+     * records whether each statement must change a row, which the outcome checks (refuse-a-save-that-changes-no-row).
+     */
     static final class Marking {
         private Optional<String> key;
+        private final List<Boolean> expected;
+        private final Set<String> mayChangeNoRow;
 
         Marking(final Optional<String> key) {
+            this(key, new ArrayList<>(), Set.of());
+        }
+
+        Marking(final Optional<String> key, final List<Boolean> expected, final Set<String> mayChangeNoRow) {
             this.key = key;
+            this.expected = expected;
+            this.mayChangeNoRow = mayChangeNoRow;
         }
 
         String next() {
             final String marker = WriteMarker.asynchronous(this.key);
             this.key = Optional.empty();
             return marker;
+        }
+
+        String next(final String sql) {
+            this.expected.add(!this.mayChangeNoRow.contains(sql));
+            return next() + sql;
         }
     }
 
@@ -480,7 +518,7 @@ public final class SemanticGraphRepository<T, I> {
                     new Class<?>[] { Connection.class }, (proxy, method, arguments) -> {
                         if ("prepareStatement".equals(method.getName()) && arguments.length == 1
                                 && SemanticGraphRepository.this.concept.asynchronousWrites()) {
-                            return this.connection.prepareStatement(this.marking.next() + arguments[0]);
+                            return this.connection.prepareStatement(this.marking.next((String) arguments[0]));
                         }
                         try {
                             return method.invoke(this.connection, arguments);

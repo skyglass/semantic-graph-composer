@@ -179,7 +179,10 @@ public class FollowTheMoneySteps {
         this.refused = this.secondClerk.outcome(this.stale);
         assertThat(this.refused.state()).isEqualTo(SaveOutcome.State.REFUSED);
         assertThat(this.refused.refusal().orElseThrow().code()).isEqualTo(code);
-        assertThat(this.refused.refusal().orElseThrow().getMessage()).contains("account " + account);
+        // The gateway answers a dead letter's SQLSTATE, not the database's message, which named the account: the
+        // version guard's own SQLSTATE tells that another booking changed one of its accounts first.
+        assertThat(List.of(this.stale.source().accountNumber(), this.stale.target().accountNumber())).contains(account);
+        assertThat(this.refused.refusal().orElseThrow().getMessage()).contains("version guard");
     }
 
     @When("its clerk reads the accounts again and books again")
