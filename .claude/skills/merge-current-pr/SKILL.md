@@ -147,7 +147,10 @@ handoff of `doc/developer_guide.md` ("Workflow handoff").
      this pull request.
 9. Only after the completed current issue, next-issue review, confirmed
    plan-wide review, implemented-area consistency audit, and local CI
-   pipeline are all clean, report that the PR is ready for the user to
+   pipeline are all clean, as the last step of the pre-merge check, run the user-level skill
+   `cross-project-pr-handoff`: read the sibling projects' pending PR handoffs, whose only results are confirmed backlog
+   changes on this pull request, mark them checked, and write this pull request's handoff. Then report that the PR is
+   ready for the user to
    merge, starting with what a persona can do now (the PR's section of that name). Never merge the PR
    yourself unless the user explicitly authorizes that action.
 10. **After the PR is merged into `main`** (by the user, or by you with the
