@@ -32,8 +32,8 @@ class MoneyTrailModelTest {
                 .isEqualTo(Cardinality.ONE);
         assertThat(model.requireConcept("Transfer").rules()).singleElement()
                 .satisfies(rule -> assertThat(rule.id()).isEqualTo("dom~money-trail.transfer-ring~1"));
-        assertThat(model.events()).singleElement().satisfies(event -> assertThat(event.aggregate())
-                .isEqualTo("Transfer"));
+        assertThat(model.events()).extracting(event -> event.name() + " of " + event.aggregate())
+                .containsExactlyInAnyOrder("MoneyTransferred of Transfer", "AccountClosed of Account");
     }
 
     @Test

@@ -147,6 +147,20 @@
       "asynchronousWrites" : false
     } ],
     "events" : [ {
+      "name" : "AccountClosed",
+      "javaType" : "net.skycomposer.moneytrail.AccountClosed",
+      "aggregate" : "Account",
+      "version" : 1,
+      "fields" : [ {
+        "name" : "accountNumber",
+        "type" : "TEXT",
+        "required" : false
+      }, {
+        "name" : "closedAt",
+        "type" : "TIMESTAMP",
+        "required" : false
+      } ]
+    }, {
       "name" : "MoneyTransferred",
       "javaType" : "net.skycomposer.moneytrail.MoneyTransferred",
       "aggregate" : "Transfer",
