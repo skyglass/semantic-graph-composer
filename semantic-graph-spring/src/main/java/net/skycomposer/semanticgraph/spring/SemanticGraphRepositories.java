@@ -220,7 +220,7 @@ public final class SemanticGraphRepositories {
             return;
         }
         // One statement in autocommit, atomic on its own: after a committed synchronous transaction, the gateway at
-        // 0a4ef5e loses the session's next asynchronous transaction (note for SQL Gateway Composer, OI-15).
+        // 0a4ef5e loses the session's next asynchronous transaction (OI-14, gateway finding GF-1, GatewayFindingsIT).
         try (Connection connection = this.dataSource.getConnection(); Statement statement = connection.createStatement()) {
             if (!connection.getAutoCommit()) {
                 throw new SQLException("the connection is in a transaction, and the guard runs on its own");
