@@ -1,0 +1,192 @@
+# The Aggregate Repository
+
+How a client application saves, finds, and deletes its aggregates through SQL Gateway Composer with the library's own
+repository, writes asynchronously with idempotency keys, reads what became of a save, records domain events, and asks
+its own SQL questions. The examples are Money Trail's, the bank of the demo (`semantic-graph-demo`): customers, their
+accounts, and transfers between them.
+
+Every Java snippet on this page compiles: `UserGuideSnippetsTest` of `semantic-graph-demo` compiles the snippets of
+the page, in order, against the library and Money Trail's classes, so the page cannot drift from the API.
+
+## 1. Set up the repositories
+
+Give the repositories the gateway's data source, the compiled semantic model, the SQL module of the database, the
+schema, and the concrete classes of the aggregates. Use the same data source for your Spring transactions, so the
+saves of one transaction share its connection:
+
+```java
+SemanticModel model = SemanticModels.load(Account.class.getClassLoader());
+SemanticGraphRepositories repositories = new SemanticGraphRepositories(dataSource, model, new PostgresqlDatabase(),
+        Optional.of("money_trail"), Account.class, Customer.class, Transfer.class);
+// Once the migrations ran and before the first transaction: a stale asynchronous save is then refused (ADR-35).
+repositories.guardVersions();
+TransactionTemplate transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
+```
+
+The data source reaches the gateway's PostgreSQL port, the one on which the gateway reads its write markers (RI-10).
+
+## 2. Save, find, and delete
+
+```java
+SemanticGraphRepository<Customer, String> customers = repositories.repository(Customer.class);
+SemanticGraphRepository<Account, String> accounts = repositories.repository(Account.class);
+
+customers.save(Customer.named("Anna Weiss"));
+Customer anna = customers.findById("Anna Weiss").orElseThrow();
+accounts.save(anna.holds("MT-01", "personal"));   // an account with asynchronous writes: its own session
+customers.save(anna);                             // the customer, with synchronous writes: another one
+
+accounts.save(Account.open("MT-02", "personal", BigDecimal.ZERO));
+accounts.delete(accounts.findById("MT-02").orElseThrow());
+```
+
+`save` inserts an aggregate at version 1, or changes it from the version it was loaded at to the next; when another
+instance changed it meanwhile, the save is refused with `E-SGR-SPR-2` (synchronous) or `E-SGR-SPR-7` (asynchronous).
+`findById` in the session of an asynchronous save waits for the gateway to apply it.
+
+## 3. Asynchronous writes and their idempotency keys
+
+An aggregate with `@AsynchronousWrites` (Money Trail's Account and Transfer) is written with the gateway's
+`/* sgc: async */` marker: the gateway answers at once and applies the transaction later, once. The transaction takes
+the idempotency key of its first save, `<Aggregate>:<identity>:<version>`, so a transaction sent again after a lost
+answer takes effect once. A booking saves the transfer first, then both accounts, in one transaction:
+
+```java
+Booking booking = new Booking(UUID.randomUUID(), accounts.findById("MT-01").orElseThrow(),
+        accounts.findById("MT-03").orElseThrow(), new BigDecimal("100"), Instant.now());
+transaction.executeWithoutResult(status -> {
+    for (Object change : booking.changes()) {
+        if (change instanceof Transfer transfer) {
+            repositories.repository(Transfer.class).save(transfer);
+        } else {
+            accounts.save((Account) change);
+        }
+    }
+});
+String key = WriteMarker.idempotencyKey("Transfer", booking.transferId(), 1);   // "Transfer:<id>:1"
+```
+
+Two rules hold for every transaction:
+
+* **One way only.** A transaction saves only aggregates with asynchronous writes, or only aggregates without them; the
+  second kind is refused with `E-SGR-SPR-3`, because the gateway writes a transaction one way only. In Money Trail,
+  the customer and the account it opens are saved in separate transactions, as above.
+* **A version.** An aggregate with asynchronous writes needs a version, which its idempotency key names: Money
+  Trail's Account and Transfer have `version`: BIGINT, aggregate version, in `model.md`. An aggregate without one fails
+  the build with `E-SGR-PROC-11` (ADR-35).
+
+## 4. What became of a save
+
+The answer of an asynchronous commit says only that the gateway took the transaction. Ask for its outcome by key,
+outside the transaction that sent it:
+
+```java
+SaveOutcome outcome = repositories.awaitOutcome(key, Duration.ofSeconds(30));
+switch (outcome.state()) {
+    case APPLIED -> System.out.println("booked");
+    case PENDING -> System.out.println("not applied yet: ask again later");
+    case REFUSED -> System.out.println("refused: " + outcome.refusal().orElseThrow().code());
+}
+```
+
+`outcome(key)` answers at once; `awaitOutcome` waits until the gateway applied or refused the transaction, or the
+timeout passed (pending). A transaction refused with `E-SGR-SPR-7` was stale: another save changed its aggregates
+first. Find them again and save the change again; never send the refused transaction again.
+
+**Bookings in a row.** A booking that reads an account another booking just changed reads the version before that
+change until the gateway applied it, and is refused as stale. Wait for the first booking's outcome before the next one
+that touches the same account, or book again on `E-SGR-SPR-7`, as Money Trail's clerk does:
+
+```java
+Booking next = new Booking(UUID.randomUUID(), accounts.findById("MT-01").orElseThrow(),
+        accounts.findById("MT-03").orElseThrow(), new BigDecimal("50"), Instant.now());
+if (repositories.awaitOutcome(key, Duration.ofSeconds(30)).state() == SaveOutcome.State.APPLIED) {
+    // the accounts read for the next booking now carry the first booking's versions
+    System.out.println("book " + next.transferId() + " next");
+}
+```
+
+## 5. Domain events
+
+An aggregate registers the facts its change makes true, and the repository writes them into the aggregate's event table
+(`<aggregate>_event`) in the change's own transaction (ADR-38). The event is a record of the semantic model with one
+`Instant` field annotated `@RecordedAt`, set once per business operation, so a resend repeats it:
+
+```java
+@DomainEvent(aggregate = TransferBase.class)
+public record MoneyTransferredExample(UUID transferId, String source, String target, BigDecimal amount,
+        @RecordedAt Instant bookedAt) {
+}
+```
+
+In Money Trail, `Transfer.between` registers `MoneyTransferred` with `registerEvent`; the booking above records it with
+the transfer. The auditor reads it with who booked it and when:
+
+```sql
+SELECT event_type, recorded_by, recorded_at FROM transfer_event WHERE transfer_id = ? ORDER BY aggregate_version, sequence
+```
+
+An event of another aggregate is refused with `E-SGR-SPR-10`, an event without a recording time with `E-SGR-SPR-11`.
+
+## 6. A client of an earlier release
+
+During a rollout, clients of the previous release keep writing with their released model to the schema that release
+created. A schema of the first generation has no event tables, so a client of such a release records no events
+(ADR-39):
+
+```java
+SemanticGraphRepositories releaseOne = repositories.schemaGeneration(1);
+```
+
+The released model file (`META-INF/semantic-graph/releases/model-<version>.json`) names its `schemaGeneration`.
+
+## 7. Native queries: your own SQL
+
+A report the semantic queries cannot ask is a native query of the client: one `SELECT` in
+`src/main/resources/semanticgraph/queries/<name>.sql`, read through the gateway:
+
+```java
+SemanticGraphTemplate reports = new SemanticGraphTemplate(new JdbcTemplate(dataSource),
+        new SemanticGraphTranslator(model, new PostgresqlDatabase(), Optional.of("money_trail"), "money_trail_graph"));
+List<Map<String, Object>> cashFlow = reports.nativeQuery("monthly-cash-flow",
+        Map.of("zone", "UTC", "noOwner", "no owner"));
+```
+
+The build checks every query against the semantic model (`E-SGR-SQL-1` to `-5`): it must be one `SELECT`, name only
+tables and columns of the model, and hold no value written into the SQL. Every value is a named parameter, also a
+constant such as the time zone: Money Trail's `monthly-cash-flow.sql` takes its month with `timezone(:zone, t.booked_at)`,
+never `'UTC'`. A name the class path lacks is refused at run time with `E-SGR-SPR-1`.
+
+## 8. The gateway version
+
+This page was checked against SQL Gateway Composer `0a4ef5ec34597b30b1bcadbfe3375c728ef8affb`
+(`sql-gateway-composer.commit`). At that version:
+
+* **Sessions of their own:** an asynchronous transaction that follows a committed synchronous one on the same session
+  is lost without an error (GF-1). Save a synchronous aggregate and an asynchronous one on sessions of their own, as
+  section 2 does; a later gateway version fixes it (`pin-the-gateway-that-refuses-a-different-resend` updates this
+  page).
+* **A missing grant:** a write refused with `E-SGC-122` because the application's login lacks a grant is taken once the
+  DBA granted it: retry it then, at once or after one second.
+
+## 9. Error codes
+
+| Code | What happened | Mitigation |
+|---|---|---|
+| `E-SGR-SPR-1` | The class path has no native query of that name. | Put the query into src/main/resources/<resource>, where the build checks it against the semantic model. |
+| `E-SGR-SPR-2` | Another instance changed the aggregate since it was loaded (synchronous writes). | Find it again, apply the change to what is stored, and save it again. |
+| `E-SGR-SPR-3` | One transaction saves aggregates with asynchronous and with synchronous writes. | Save aggregates with asynchronous writes and aggregates without them in separate transactions: the gateway writes a transaction one way only. |
+| `E-SGR-SPR-4` | The repository cannot map the class: a field is missing, it is no aggregate, or it has no constructor without parameters. | Annotate one field per attribute and relationship of the aggregate, as the generated base classes do. Ask for the repository of a class annotated with @Aggregate, or of a subclass of one. Give the class a constructor without parameters; it may be private. |
+| `E-SGR-SPR-5` | Finding, saving, or reading the outcome failed in the database or the connection. | Check the connection to the gateway and that the schema has the tables of the semantic model. Check the connection to the gateway; an aggregate with asynchronous writes can be saved again with the same version, and the gateway applies it once. Let the application's login read the gateway's dead letters (<table>), or name their table with deadLetters(...). |
+| `E-SGR-SPR-6` | The database is more than one release ahead of the client. | Deploy a client of release <release> or later. |
+| `E-SGR-SPR-7` | The gateway refused a stale asynchronous transaction and applied none of its writes. | Find the aggregates again, apply the change to what is stored, and save them again; never send the refused transaction again. |
+| `E-SGR-SPR-8` | The gateway refused an asynchronous transaction for another reason and applied none of its writes. | Correct what the database refused, then save the aggregates again with their next version. |
+| `E-SGR-SPR-9` | Giving a table its version guard failed. | Call guardVersions() once the migrations ran and before the first transaction, and let the application's login own the table, as it does when its migrations create it; without the guard a stale asynchronous save would be lost unnoticed. |
+| `E-SGR-SPR-10` | The aggregate registered an event that is no domain event of it. | Annotate the event with @DomainEvent(aggregate = ...) naming this aggregate, and register it only on that aggregate. |
+| `E-SGR-SPR-11` | The event has no recording time. | Annotate the event's time field (an Instant) with @RecordedAt and set it once per business operation, so that a resend repeats it. |
+| `E-SGR-SQL-1` | A native query cannot be read as SQL. | Write one SELECT statement in the SQL of PostgreSQL. |
+| `E-SGR-SQL-2` | A native query is not a SELECT. | Write the aggregates through the library; a native query only reads. |
+| `E-SGR-SQL-3` | A native query names a table the semantic model does not have. | Name a table of the model: <tables>. |
+| `E-SGR-SQL-4` | A native query names a column the semantic model does not have. | Name a column of the model, or add the attribute to the concept first. |
+| `E-SGR-SQL-5` | A native query has a value written into its SQL. | Pass the value as a named parameter, such as :kind, so it is bound and never part of the SQL. |
+| `E-SGR-SQL-6` | The version guard of the table refused a stale save when the gateway applied it; the client reads it in the message of `E-SGR-SPR-7`. | Find it again, apply the change to what is stored, and save it again. |

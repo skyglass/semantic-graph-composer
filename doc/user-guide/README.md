@@ -137,6 +137,12 @@ with `E-SGR-TRN-5` until recursive SQL is supported.
 `semanticGraph.createRelationalSchema()` and `semanticGraph.createGraphSchema()` apply the generated statements; each
 can run again without effect. The graph needs Apache AGE loaded in the database (`shared_preload_libraries = 'age'`).
 
+## Save aggregates
+
+* [The Aggregate Repository](aggregate-repository.md): save, find, and delete aggregates, asynchronous writes and
+  their outcome, domain events, clients of earlier releases, native queries, and every error code, in Money Trail's
+  words.
+
 ## Deployment
 
 * [Deploy Safely](deploy-safely.md): the deployment pipeline to AWS, with no secret in git, GitHub, a command line, or

@@ -41,6 +41,17 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <!-- The user guide's snippets compile against the repositories (UserGuideSnippetsTest). -->
+            <groupId>net.skycomposer.semanticgraph</groupId>
+            <artifactId>semantic-graph-spring</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-jdbc</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <scope>test</scope>
@@ -174,19 +185,9 @@
                     <scope>test</scope>
                 </dependency>
                 <dependency>
-                    <groupId>net.skycomposer.semanticgraph</groupId>
-                    <artifactId>semantic-graph-spring</artifactId>
-                    <scope>test</scope>
-                </dependency>
-                <dependency>
                     <!-- Flyway with its support of PostgreSQL applies the generated migration through the gateway. -->
                     <groupId>org.flywaydb</groupId>
                     <artifactId>flyway-database-postgresql</artifactId>
-                    <scope>test</scope>
-                </dependency>
-                <dependency>
-                    <groupId>org.springframework</groupId>
-                    <artifactId>spring-jdbc</artifactId>
                     <scope>test</scope>
                 </dependency>
                 <dependency>
