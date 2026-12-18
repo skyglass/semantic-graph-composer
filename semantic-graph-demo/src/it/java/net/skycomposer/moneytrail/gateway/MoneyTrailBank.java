@@ -46,6 +46,9 @@ public final class MoneyTrailBank {
     /** The semantic model the annotation processor compiled from the demo's annotated classes. */
     public static final SemanticModel MODEL = SemanticModels.load(MoneyTrailBank.class.getClassLoader());
 
+    /** The parameters of every report: months in UTC, and the name of an account without a beneficial owner. */
+    private static final Map<String, Object> REPORT_PARAMETERS = Map.of("zone", "UTC", "noOwner", "no owner");
+
     private final TestSchema schema;
     private final SemanticModel model;
     private final JdbcTemplate rows;
@@ -181,6 +184,76 @@ public final class MoneyTrailBank {
         final Customer customer = customers.findById(fullName).orElseThrow();
         accounts().save(customer.opens(account, kind));
         customers.save(customer);
+    }
+
+    /**
+     * The customer opens an account and is its beneficial owner, so the reports name them (G1).
+     *
+     * @param fullName the customer's full name, saved before
+     * @param account  the new account's number
+     * @param kind     {@code personal} or {@code business}
+     */
+    public void holds(final String fullName, final String account, final String kind) {
+        final SemanticGraphRepository<Customer, String> customers = this.repositories.repository(Customer.class);
+        final Customer customer = customers.findById(fullName).orElseThrow();
+        accounts().save(customer.holds(account, kind));
+        customers.save(customer);
+    }
+
+    /**
+     * Opens an account of no customer, with no money on it.
+     *
+     * @param account the account number
+     * @param kind    {@code personal} or {@code business}
+     */
+    public void openWithoutOwner(final String account, final String kind) {
+        accounts().save(Account.open(account, kind, BigDecimal.ZERO));
+    }
+
+    /**
+     * Books a transfer at a given moment and waits until the gateway applied it, so the next booking reads the
+     * accounts' new versions.
+     *
+     * @param source   the paying account
+     * @param target   the receiving account
+     * @param amount   the money sent
+     * @param bookedAt the moment of the booking
+     */
+    public void book(final String source, final String target, final int amount, final Instant bookedAt) {
+        final Booking booking = booking(source, target, amount, bookedAt);
+        send(booking);
+        final SaveOutcome outcome = outcome(booking);
+        if (outcome.state() != SaveOutcome.State.APPLIED) {
+            throw new IllegalStateException("The booking of " + amount + " from " + source + " to " + target
+                    + " was not applied: " + outcome);
+        }
+    }
+
+    /**
+     * @param name the native query of a report, such as {@code monthly-cash-flow}
+     * @return its rows, read through the gateway
+     */
+    public List<Map<String, Object>> report(final String name) {
+        return this.overSql.nativeQuery(name, REPORT_PARAMETERS);
+    }
+
+    /**
+     * @param name        the native query of a report
+     * @param sessionZone the time zone of the session that reads it, such as {@code Asia/Tokyo}
+     * @return its rows, read through the gateway on one session in that time zone
+     */
+    public List<Map<String, Object>> report(final String name, final String sessionZone) {
+        final String zone = java.time.ZoneId.of(sessionZone).getId();
+        try (java.sql.Connection connection = this.schema.dataSource().getConnection()) {
+            try (java.sql.Statement statement = connection.createStatement()) {
+                statement.execute("SET TIME ZONE '" + zone + "'");
+            }
+            return new SemanticGraphTemplate(new JdbcTemplate(
+                    new org.springframework.jdbc.datasource.SingleConnectionDataSource(connection, true)), translator())
+                    .nativeQuery(name, REPORT_PARAMETERS);
+        } catch (final java.sql.SQLException exception) {
+            throw new IllegalStateException(exception);
+        }
     }
 
     /**

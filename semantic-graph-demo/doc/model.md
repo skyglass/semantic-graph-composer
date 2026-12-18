@@ -15,7 +15,8 @@ Ontology: `https://money-trail.example/ontology`, prefix `mt`
 | BusinessAccount | concept | none | none | none | Account | An account held by a company. |
 | Transfer | aggregate, asynchronous writes | `transferId`: UUID | `amount`: DECIMAL, required; `bookedAt`: TIMESTAMP, required; `version`: BIGINT, aggregate version | `source` one Account; `target` one Account | none | An amount of money sent from one account to another at a moment. |
 
-An account's `kind` is `personal` or `business`; release 2 deprecates `ownerName` for the `beneficialOwner`, a later
+An account's `kind` is `personal` or `business`; a `BusinessAccount` is an Account whose `kind` is `business`, kept in
+the account's table, so the reports group accounts by `kind`; release 2 deprecates `ownerName` for the `beneficialOwner`, a later
 release removes it;
 `paidTo` holds the accounts an account sent money to directly. Since release 2 (1.1), a transfer and the two accounts it
 changes are written asynchronously in one transaction, with the transfer's idempotency key, so a resent booking takes effect once.

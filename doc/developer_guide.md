@@ -254,8 +254,9 @@ its own backlog, specification, model, and trace in `semantic-graph-demo/doc/` (
 # through a real gateway, after scripts/build-pinned-gateway.sh:
 source scripts/testcontainers-env.sh
 ./mvnw install -Psql-gateway-composer && ./mvnw -f semantic-graph-demo/pom.xml verify -Psql-gateway-composer
-# the OS-1 demo: the story of steps 1, 2, 6, and 7 with their checks (JDK 25 and Docker or podman; builds the
-# pinned gateway when it is missing); a step on its own: semantic-graph-demo/demo.sh 6
+# the OS-1 demo: the story of steps 1, 2, 6, and 7 and the money flow reports with their checks (JDK 25 and Docker
+# or podman; builds the pinned gateway when it is missing); a step on its own: semantic-graph-demo/demo.sh 6, the
+# reports with their rows: semantic-graph-demo/demo.sh reports
 semantic-graph-demo/demo.sh
 ```
 

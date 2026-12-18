@@ -1,4 +1,4 @@
-# Print the Bank's Money Flow Reports in the Demo
+# GH-34 Print the Bank's Money Flow Reports in the Demo
 
 **Milestone:** OS-1
 
@@ -78,11 +78,23 @@ G6, maintainer, 2026-12-18).
 
 ## Tasks
 
-- [ ] Prove each SQL feature through the gateway, red first (N4).
-- [ ] Seed data and one scenario per report, plus the UTC month and the unknown column; the reports' queries checked
+- [x] Prove each SQL feature through the gateway, red first (N4).
+- [x] Seed data and one scenario per report, plus the UTC month and the unknown column; the reports' queries checked
   at build time.
-- [ ] Print the reports in `demo.sh` (N3).
-- [ ] Run `./mvnw verify`; record the acceptance evidence.
+- [x] Print the reports in `demo.sh` (N3).
+- [x] Run `./mvnw verify`; record the acceptance evidence.
+
+## Acceptance Evidence
+
+| Criterion | Evidence | Result |
+|---|---|---|
+| `demo.sh` prints the four reports (alone with `demo.sh reports`), and each report's scenario passes on its seed data through the gateway (N3, N6). | `semantic-graph-demo/demo.sh --no-install reports`: the part "Reports" prints its sentence, then each scenario with the rows it read through the pinned gateway (Anna's January row 1000, 500, 500, 500, rank 1; Ben 90.0 % with Carl, a mule signal; business 2, 400, 200.00, 200.00 and personal 1, 50; Eva 45 days, 25.00), 6 scenarios passed, "Every step of the demo is green". The seed bookings are each applied (`awaitOutcome`) before the next. | Verified |
+| Each SQL feature the reports use is proven through the gateway by its own integration test before a report uses it (N4). | `AnalyticalSqlThroughTheGatewayIT` (semantic-graph-gateway-it): window sum, `RANK`, CTE, `percentile_cont`, `LAG`, and the UTC month in a Tokyo session, read through `sgc-jdbc`: 6 tests, 0 failures. No gateway finding. | Verified |
+| A transfer at the end of a month counts in its UTC month, whatever the session's time zone (N5). | `scn~report-the-banks-money-flows.counts-a-transfer-in-its-utc-month~1`: 100 booked at 23:30 UTC on 31 January, read in a session in `Asia/Tokyo`, counts in January and gives no February row; the integration test shows the session's own month would be the next. | Verified |
+| Report 1 groups by the account's beneficial owner, lists an account without one as "no owner", and never reads `ownerName` (G1). | `monthly-cash-flow.sql` joins `beneficial_owner_id`; the demo's output lists "no owner" rows; the build's deprecated-use check scans the queries and finds no use of `owner_name`. | Verified |
+| Report 3 groups by `kind`, and `model.md` defines `BusinessAccount` as the Account whose `kind` is `business` (G2). | `account-kinds-compared.sql`; `semantic-graph-demo/doc/model.md`. | Verified |
+| Shares with one decimal, ratios and averages with two, rounded half up; equal net amounts share a rank, ordered by name (G3, G4). | The scenarios assert the printed values `90.0`, `200.00`, `25.00`; `RANK()` with `ORDER BY ... month_rank, customer`. | Verified |
+| A report that names a column the semantic model does not have fails the build with an `E-SGR` error naming the report and the column (N7). | `scn~report-the-banks-money-flows.refuses-a-report-with-an-unknown-column~1` (`@build`, `ReleasesCucumberTest`): the four reports pass the check, then `c.branch_code` in `monthly-cash-flow` is refused with `E-SGR-SQL-4` naming both. | Verified |
 
 ## Trace Targets
 

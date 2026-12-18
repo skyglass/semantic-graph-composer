@@ -17,6 +17,7 @@ import java.util.concurrent.CompletableFuture;
 import io.cucumber.java.AfterAll;
 import io.cucumber.java.Before;
 import io.cucumber.java.BeforeAll;
+import io.cucumber.java.Scenario;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -47,6 +48,11 @@ public class FollowTheMoneySteps {
     private List<Map<String, Object>> trail;
     private SemanticQuery question;
     private Booking booking;
+    private Scenario scenario;
+    private List<Map<String, Object>> report;
+
+    /** The year the reports' seed data is booked in. */
+    private static final int YEAR = 2026;
 
     @BeforeAll
     public static void leaseTheGateway() {
@@ -63,6 +69,11 @@ public class FollowTheMoneySteps {
     public void openTheBank() {
         this.schema = gateway.isolated("money_trail");
         this.bank = new MoneyTrailBank(this.schema);
+    }
+
+    @Before
+    public void keepTheScenario(final Scenario current) {
+        this.scenario = current;
     }
 
     @Before(order = 20_000, value = "not @release-one")
@@ -253,5 +264,171 @@ public class FollowTheMoneySteps {
     @Then("it does not name the gateway's apply login")
     public void notTheApplyLogin() {
         assertThat(this.trail).allSatisfy(row -> assertThat(row.get("recorded_by")).isNotEqualTo("sgc_apply"));
+    }
+
+    // The money flow reports (print-the-banks-money-flow-reports-in-the-demo): seed data at fixed moments of YEAR, each
+    // booking applied before the next, and each report's rows attached to its scenario for demo.sh.
+
+    private static Instant at(final int month, final int day) {
+        return java.time.LocalDate.of(YEAR, month, day).atTime(12, 0).toInstant(java.time.ZoneOffset.UTC);
+    }
+
+    private void customerHolds(final String fullName, final String account, final String kind) {
+        this.bank.customer(fullName);
+        this.bank.holds(fullName, account, kind);
+    }
+
+    @Given("{string} receives {int} in January and sends {int} and {int}")
+    public void receivesAndSends(final String customer, final int received, final int first, final int second) {
+        customerHolds(customer, "MT-A1", "personal");
+        this.bank.openWithoutOwner("MT-X0", "personal");
+        this.bank.openWithoutOwner("MT-X1", "personal");
+        this.bank.openWithoutOwner("MT-X2", "personal");
+        this.bank.book("MT-X0", "MT-A1", received, at(1, 5));
+        this.bank.book("MT-A1", "MT-X1", first, at(1, 10));
+        this.bank.book("MT-A1", "MT-X2", second, at(1, 20));
+    }
+
+    // [at -> scn~report-the-banks-money-flows.reports-the-monthly-cash-flow~1]
+    @When("the bank reads the monthly cash flow")
+    public void readsTheMonthlyCashFlow() {
+        read("monthly-cash-flow", this.bank.report("monthly-cash-flow"));
+    }
+
+    @Then("Anna's January row reads inflow {int}, outflow {int}, net {int}, running balance {int}, and rank {int}")
+    public void annasJanuaryRow(final int inflow, final int outflow, final int net, final int runningBalance,
+            final int rank) {
+        final Map<String, Object> row = row("customer", "Anna Weiss", 1);
+        assertThat(decimal(row, "inflow")).isEqualByComparingTo(BigDecimal.valueOf(inflow));
+        assertThat(decimal(row, "outflow")).isEqualByComparingTo(BigDecimal.valueOf(outflow));
+        assertThat(decimal(row, "net")).isEqualByComparingTo(BigDecimal.valueOf(net));
+        assertThat(decimal(row, "running_balance")).isEqualByComparingTo(BigDecimal.valueOf(runningBalance));
+        assertThat(((Number) row.get("month_rank")).intValue()).isEqualTo(rank);
+    }
+
+    @Given("{string} receives {int} at 23:30 UTC on the last day of January")
+    public void receivesAtTheEndOfJanuary(final String customer, final int amount) {
+        customerHolds(customer, "MT-A1", "personal");
+        this.bank.openWithoutOwner("MT-X0", "personal");
+        this.bank.book("MT-X0", "MT-A1", amount, java.time.LocalDateTime.of(YEAR, 1, 31, 23, 30)
+                .toInstant(java.time.ZoneOffset.UTC));
+    }
+
+    // [at -> scn~report-the-banks-money-flows.counts-a-transfer-in-its-utc-month~1]
+    @When("the bank reads the monthly cash flow in a session in the time zone {string}")
+    public void readsTheMonthlyCashFlowIn(final String zone) {
+        read("monthly-cash-flow", this.bank.report("monthly-cash-flow", zone));
+    }
+
+    @Then("Anna's January row reads inflow {int}, and she has no February row")
+    public void annasJanuaryRowOnly(final int inflow) {
+        assertThat(decimal(row("customer", "Anna Weiss", 1), "inflow")).isEqualByComparingTo(BigDecimal.valueOf(inflow));
+        assertThat(this.report).noneMatch(found -> "Anna Weiss".equals(found.get("customer"))
+                && ((Number) found.get("booked_month")).intValue() == 2);
+    }
+
+    @Given("{string} sends {int} to {string} and {int} to {string}")
+    public void sendsToTwo(final String sender, final int first, final String firstReceiver, final int second,
+            final String secondReceiver) {
+        customerHolds(sender, "MT-B1", "personal");
+        customerHolds(firstReceiver, "MT-C1", "personal");
+        customerHolds(secondReceiver, "MT-D1", "personal");
+        this.bank.book("MT-B1", "MT-C1", first, at(2, 3));
+        this.bank.book("MT-B1", "MT-D1", second, at(2, 4));
+    }
+
+    // [at -> scn~report-the-banks-money-flows.reports-the-counterparty-concentration~1]
+    @When("the bank reads the counterparty concentration")
+    public void readsTheCounterpartyConcentration() {
+        read("counterparty-concentration", this.bank.report("counterparty-concentration"));
+    }
+
+    @Then("Ben's concentration is {int} % with Carl, and Ben is listed as a mule signal")
+    public void bensConcentration(final int share) {
+        final Map<String, Object> row = this.report.stream().filter(found -> "Ben Okafor".equals(found.get("sender")))
+                .findFirst().orElseThrow();
+        assertThat(row.get("largest_counterparty")).isEqualTo("Carl Mendez");
+        assertThat(decimal(row, "share_percent")).isEqualByComparingTo(BigDecimal.valueOf(share));
+        assertThat(String.valueOf(row.get("share_percent"))).isEqualTo(share + ".0");
+        assertThat(row.get("mule_signal")).isEqualTo(Boolean.TRUE);
+    }
+
+    @Given("two business transfers of {int} and {int} and one personal transfer of {int} in March")
+    public void businessAndPersonalTransfers(final int first, final int second, final int personal) {
+        this.bank.openWithoutOwner("MT-BIZ", "business");
+        this.bank.openWithoutOwner("MT-P1", "personal");
+        this.bank.openWithoutOwner("MT-T1", "personal");
+        this.bank.book("MT-BIZ", "MT-T1", first, at(3, 2));
+        this.bank.book("MT-BIZ", "MT-T1", second, at(3, 9));
+        this.bank.book("MT-P1", "MT-T1", personal, at(3, 16));
+    }
+
+    // [at -> scn~report-the-banks-money-flows.compares-personal-and-business-accounts~1]
+    @When("the bank compares personal and business accounts")
+    public void comparesTheAccountKinds() {
+        read("account-kinds-compared", this.bank.report("account-kinds-compared"));
+    }
+
+    @Then("the business row has count {int}, total {int}, average {int}, and median {int}")
+    public void theBusinessRow(final int count, final int total, final int average, final int median) {
+        final Map<String, Object> row = row("kind", "business", 3);
+        assertThat(((Number) row.get("transfers")).intValue()).isEqualTo(count);
+        assertThat(decimal(row, "total")).isEqualByComparingTo(BigDecimal.valueOf(total));
+        assertThat(String.valueOf(row.get("average"))).isEqualTo(average + ".00");
+        assertThat(String.valueOf(row.get("median"))).isEqualTo(median + ".00");
+    }
+
+    @Then("the personal row has count {int} and total {int}")
+    public void thePersonalRow(final int count, final int total) {
+        final Map<String, Object> row = row("kind", "personal", 3);
+        assertThat(((Number) row.get("transfers")).intValue()).isEqualTo(count);
+        assertThat(decimal(row, "total")).isEqualByComparingTo(BigDecimal.valueOf(total));
+    }
+
+    @Given("{string} sends {int} every week, then nothing for {int} days, then {int}")
+    public void sendsEveryWeekThenWakesUp(final String customer, final int weekly, final int days, final int large) {
+        customerHolds(customer, "MT-E1", "personal");
+        this.bank.openWithoutOwner("MT-SHOP", "business");
+        Instant moment = at(1, 1);
+        for (int week = 0; week < 8; week++) {
+            this.bank.book("MT-E1", "MT-SHOP", weekly, moment);
+            moment = moment.plus(Duration.ofDays(7));
+        }
+        this.bank.book("MT-E1", "MT-SHOP", large, moment.minus(Duration.ofDays(7)).plus(Duration.ofDays(days)));
+    }
+
+    // [at -> scn~report-the-banks-money-flows.lists-dormant-accounts-that-wake-up~1]
+    @When("the bank lists dormant accounts that wake up")
+    public void listsDormantAccounts() {
+        read("dormant-accounts-that-wake-up", this.bank.report("dormant-accounts-that-wake-up"));
+    }
+
+    @Then("Eva is listed with a gap of {int} days and a ratio of {int}")
+    public void evaIsListed(final int gap, final int ratio) {
+        final Map<String, Object> row = this.report.stream().filter(found -> "Eva Lind".equals(found.get("customer")))
+                .findFirst().orElseThrow();
+        assertThat(((Number) row.get("gap_days")).intValue()).isEqualTo(gap);
+        assertThat(String.valueOf(row.get("ratio"))).isEqualTo(ratio + ".00");
+    }
+
+    private void read(final String name, final List<Map<String, Object>> rows) {
+        this.report = rows;
+        final StringBuilder table = new StringBuilder(name);
+        if (!rows.isEmpty()) {
+            table.append('\n').append(String.join(" | ", rows.getFirst().keySet()));
+        }
+        rows.forEach(row -> table.append('\n').append(String.join(" | ", row.values().stream().map(String::valueOf)
+                .toList())));
+        this.scenario.log(table.toString());
+    }
+
+    private Map<String, Object> row(final String column, final String value, final int month) {
+        return this.report.stream().filter(found -> value.equals(found.get(column))
+                && ((Number) found.get("booked_month")).intValue() == month).findFirst()
+                .orElseThrow(() -> new AssertionError("No row of " + value + " in month " + month + ": " + this.report));
+    }
+
+    private static BigDecimal decimal(final Map<String, Object> row, final String column) {
+        return new BigDecimal(String.valueOf(row.get(column)));
     }
 }
