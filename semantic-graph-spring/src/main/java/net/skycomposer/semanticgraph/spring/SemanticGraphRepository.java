@@ -52,7 +52,9 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>A save writes the version it loaded plus one. A save of an aggregate with synchronous writes changes the row only
  * at the loaded version and is refused when another instance changed it ({@code E-SGR-SPR-2}). A save of an aggregate
  * with asynchronous writes is marked for SQL Gateway Composer, its transaction with the idempotency key
- * {@code <Aggregate>:<identity>:<version>}, so a resend after a lost answer takes effect once (ADR-35). A save joins the
+ * {@code <Aggregate>:<identity>:<version>}, so a resend after a lost answer takes effect once (ADR-35); the table's
+ * version guard refuses a stale one when the gateway applies it, and {@link SemanticGraphRepositories#outcome(String)}
+ * answers it with {@code E-SGR-SPR-7}. A save joins the
  * Spring transaction of its data source when there is one, where the first save of an aggregate with asynchronous
  * writes gives the key, and a save of an aggregate with the other write mode is refused ({@code E-SGR-SPR-3});
  * otherwise it is a transaction of its own.
@@ -90,6 +92,7 @@ public final class SemanticGraphRepository<T, I> {
                 throw unmappable("no field for " + link.relation());
             }
         }
+        this.statements.guard().ifPresent(guard -> repositories.guard(this.concept.name(), guard));
     }
 
     /**
@@ -116,7 +119,9 @@ public final class SemanticGraphRepository<T, I> {
             } else {
                 final List<Object> changed = new ArrayList<>(values.subList(1, values.size()));
                 changed.add(identity);
-                this.statements.version().ifPresent(version -> changed.add(loaded));
+                if (this.statements.advance().isEmpty()) {
+                    this.statements.version().ifPresent(version -> changed.add(loaded));
+                }
                 final int rows = execute(connection, this.statements.update(), changed);
                 if (rows == 0 && !this.concept.asynchronousWrites()) {
                     if (this.statements.version().isPresent()) {
@@ -147,17 +152,33 @@ public final class SemanticGraphRepository<T, I> {
     public void delete(final T aggregate) {
         final Object identity = identity(aggregate);
         final long loaded = loadedVersion(aggregate);
-        write(loaded + 1, identity, connection -> {
+        final long next = loaded + 1;
+        write(next, identity, connection -> {
             for (final Link link : this.statements.links()) {
                 execute(connection, link.deleteAll(), List.of(identity));
             }
             final List<Object> values = new ArrayList<>(List.of(identity));
-            this.statements.version().ifPresent(version -> values.add(loaded));
+            if (this.statements.advance().isPresent()) {
+                // The version guard checks the delete through the version it writes first (ADR-35).
+                execute(connection, this.statements.advance().get(), List.of(next, identity));
+                values.add(next);
+            } else {
+                this.statements.version().ifPresent(version -> values.add(loaded));
+            }
             if (execute(connection, this.statements.delete(), values) == 0 && !this.concept.asynchronousWrites()
                     && this.statements.version().isPresent()) {
                 throw changedByAnother(identity, loaded);
             }
         });
+    }
+
+    /**
+     * @param saved an aggregate whose save committed
+     * @return the idempotency key its save gave its transaction when it was the transaction's first save, which
+     *         {@link SemanticGraphRepositories#outcome(String)} answers for
+     */
+    public String idempotencyKey(final T saved) {
+        return WriteMarker.idempotencyKey(this.concept.name(), identity(saved), loadedVersion(saved));
     }
 
     /**

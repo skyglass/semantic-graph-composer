@@ -22,8 +22,24 @@
   same version of an aggregate send the same key, and the second change is dropped without an error. Refuse a resend
   whose statements or parameters differ from the logged transaction's, with an error code the client can act on.
   The gateway's answer (handoff, 2026-12-17): it refuses a resend with the same key and a different statement digest
-  with SQLSTATE 22023. Resolved once `sql-gateway-composer.commit` includes it; the library maps it in
-  `answer-a-conflicting-asynchronous-save`.
+  with SQLSTATE 22023. Resolved once `sql-gateway-composer.commit` includes it. At `0a4ef5e` it is not in the gateway's code
+  (GH-25); the version guard (ADR-36) catches a stale save whose transaction has a key of its own, such as a booking
+  keyed by its new transfer, and only the same-key case waits for this check.
+
+* A lost asynchronous transaction after a committed synchronous one (OI-14, `answer-a-conflicting-asynchronous-save`):
+  at `0a4ef5e`, on one session of the PostgreSQL protocol, `BEGIN; SELECT 1; COMMIT` followed by
+  `BEGIN; /* sgc: async key='S:x:1' */ INSERT …; COMMIT` answers the second commit without `W-SGC-96` and never
+  applies it; after a rolled-back transaction, an autocommit statement, or an asynchronous transaction, the next one
+  works. A pooled connection that served a synchronous transaction loses the next asynchronous write without an error.
+  The library runs its own synchronous setup (the version guard) in autocommit until this is fixed. Gateway finding
+  GF-1; its contract test is `GatewayFindingsIT` (tagged `pending` and `gateway-finding`), which fails at `0a4ef5e`.
+* The role of an asynchronous transaction (`record-the-domain-events-of-every-aggregate`, G3): the gateway applies an
+  asynchronous transaction later under its own role, so `current_user` in it names the gateway, not the client.
+  Which role does the gateway record at intake (its GH-84 records the session role), and can a client read it with the
+  outcome of its key? Until then the library writes the client's login into each event row itself.
+* Dead letters per schema (ADR-36): to tell a client the outcome of its asynchronous transaction, the library reads
+  `<apply schema>.dead_letter` by idempotency key, which needs `SELECT` on the dead letters of every schema. Offer a
+  view limited to the schemas a login may write, or an answer channel for the outcome of a key.
 
 * Read your asynchronous writes on the test gateway (`write-aggregates-asynchronously-with-idempotency-keys`, G7): at
   `0a4ef5e`, a read in the session of an asynchronous commit, prepared or simple, on the PostgreSQL protocol of the
