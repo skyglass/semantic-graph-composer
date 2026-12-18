@@ -6,9 +6,15 @@
 | Ontology | a formal, logical model of a subject area: concepts, relationships, and rules; published here as OWL 2 in Turtle |
 | Semantic model | the compiled form of the annotations: the one source of the ontology, the relational schema, the property graph, and every statement (`SemanticModel`) |
 | Concept | a kind of thing of the subject area, such as `Customer`; an OWL class (`Concept`) |
+| Stated fact | a fact or rule written down: a row of `model.md`, a scenario's example, a stored row; in an ontology, an assertion |
+| Inferred fact | a fact nobody stated but which follows from the stated ones, such as an inverse, a transitive link, a derived relationship, or the domain model inferred from scenarios |
+| Reasoner | what infers the facts that follow and refuses statements that contradict each other, naming them; the build for the specification (ADR-41), the translated queries for the data (ADR-22) |
+| Inconsistency | statements that cannot all hold, such as two cardinalities of one relationship, or a stale save at apply |
+| Open world | a missing fact is unknown, as in OWL |
+| Closed world | a missing fact is false, as in Gherkin, SQL, and shapes; every store of the library answers closed-world |
 | Kind | a concept's building block in domain-driven design: aggregate, entity, value object, or a concept of the taxonomy only (`ConceptKind`) |
 | Aggregate | a concept whose instances are saved in one transaction and referenced by identity only |
-| Entity | a concept with identity inside an aggregate |
+| Entity | a concept with identity inside an aggregate (the domain-driven design meaning; in ontologies, "entity" means any named thing: a class, a property, an individual) |
 | Value object | a concept without identity, kept inside its owner |
 | Taxonomy | the broader-narrower hierarchy of concepts (`@Concept(broader = ...)`, `rdfs:subClassOf`) |
 | Attribute | a named value of a datatype of a concept; an OWL datatype property |

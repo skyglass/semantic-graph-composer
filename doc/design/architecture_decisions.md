@@ -733,6 +733,22 @@ Status: proposed
 Covers:
 - `constr~spec-driven-development~1`
 
+#### ADR-41: The build reasons over the specification and refuses an inconsistent one
+`dsn~build-reasons-over-the-specification~1`
+
+The specification is stated knowledge, like an ontology's axioms: scenarios, `model.md`, rules, and processes. The
+build acts as its reasoner. It infers what the statements imply (the domain model from the scenarios; the inferred
+model under OWL 2 RL, written apart from the stated one) and refuses a specification that contradicts itself, naming
+the smallest set of statements that conflict, so one contradiction is found and explained when it is written, not
+later by a failing test. Code and schema are inferences written out ahead of time; a model change writes them again
+(the migration). Stores answer closed-world: a missing fact is false there, as in Gherkin, SQL, and shapes.
+Enforced by `check-the-ontologys-quality-in-the-build` (review of chapter 1 again, maintainer, 2026-12-18).
+
+Status: proposed
+
+Covers:
+- `constr~spec-driven-development~1`
+
 ## Workspace Studio
 
 The decisions of the [workspace studio blueprint](saas_blueprint.md), confirmed by the maintainer on 2026-12-16; each
