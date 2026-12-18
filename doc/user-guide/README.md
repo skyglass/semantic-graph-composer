@@ -77,11 +77,13 @@ Without `@Ontology`, the namespace is `urn:semantic-graph:<package>#`, or the pr
 ## Use the sgc-jdbc driver
 
 `sgc-jdbc` is the JDBC driver of SQL Gateway Composer. It is not published yet; build it from the reference
-project:
+project at the commit this library is checked against, the one in `sql-gateway-composer.commit` of this repository
+(`scripts/build-pinned-gateway.sh` does the same):
 
 ```shell
 git clone https://github.com/skyglass/sql-gateway-composer.git
-cd sql-gateway-composer && ./mvnw -pl sgc-jdbc -am install -DskipTests
+cd sql-gateway-composer && git checkout <the commit in sql-gateway-composer.commit>
+./mvnw -pl sgc-jdbc -am install -DskipTests
 ```
 
 ```xml

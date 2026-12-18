@@ -264,6 +264,9 @@ semantic-graph-demo/demo.sh
 Its scenarios are `@pending` until the library issue named in each scenario's comment makes them work. CI builds it in
 both workflows, and `scripts/local-ci.sh` through the real gateway. Its annotated `*Base` classes are generated from `doc/model.md`, and
 `GeneratedModelGoldenTest` compares them with the reviewed golden files in `src/test/resources/golden`.
+`UserGuideSnippetsTest` compiles every Java snippet of `doc/user-guide/aggregate-repository.md` against the library
+and Money Trail's classes, and checks the page's error table against the library's `ErrorMessage`s (ADR-40); for it,
+`semantic-graph-spring` and `spring-jdbc` are test dependencies of the demo also without the gateway profile.
 
 ## Error codes
 
