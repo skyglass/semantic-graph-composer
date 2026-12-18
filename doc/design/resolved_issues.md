@@ -17,6 +17,7 @@
 | RI-12 | OI-14, GF-1: the gateway at `7d81688` keeps a session's asynchronous transaction after a committed synchronous one; `GatewayFindingsIT` passes without `pending`, and the version guard no longer needs autocommit. | `pin-the-gateway-that-refuses-a-different-resend`, ADR-36 |
 | RI-13 | G7, reading your asynchronous writes: at the gateway `7d81688` a read in the session of an asynchronous commit, simple or prepared, waits for its apply (a probe, 10 of 10 each); the library's tests read their own session's writes without waiting. | `refuse-a-save-that-changes-no-row` |
 | RI-14 | Dead letters per schema: the gateway answers the outcome of a key with `SHOW GATEWAY OUTCOME` to the login that wrote it, without a grant on its dead letters; the library reads it there and deprecates `deadLetters(table)`. | `refuse-a-save-that-changes-no-row` |
+| RI-15 | Plan review before merging GH-40 (L1 to L4): a tombstone refusal gets its own SQLSTATE and code; Hibernate writes get retry keys and row-count expectations; outcome reading moves into the ORM-neutral core; the research reads outcomes by key. | `keep-a-deleted-aggregate-as-a-tombstone`, `give-hibernate-writes-their-idempotency-keys`, `define-an-orm-neutral-persistence-port-and-a-second-orm-adapter`, `research-applying-a-changed-specification-without-redeployment` |
 
 ## Handed over to backlog issues
 
