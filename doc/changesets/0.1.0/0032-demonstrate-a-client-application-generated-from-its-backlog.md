@@ -58,7 +58,7 @@ migration, and rolls the new version out through the gateway while the old one k
   * **G4, a refused booking is retried:** under concurrent writers a stale booking is refused (`E-SGR-SPR-7`, GH-25);
     the demo's writer finds the accounts again and books again, so the count of applied bookings equals the count of
     bookings asked for.
-  * **G5, CI once a day:** the demo runs in the daily `gateway-it.yml` when `main` changed and in
+  * **G5, CI once a day:** the demo runs in the daily CI build (`ci-build.yml`, started by `daily-ci.yml`) when `main` changed and in
     `scripts/local-ci.sh` before every merge (ADR-37), not on every push.
   * **G8, the story is readable:** each step prints one sentence of what it showed, in Money Trail's words, then its
     check (`product-discovery`).
@@ -103,7 +103,7 @@ This issue is the OS-1 demo: every step above runs on the driving example.
 * Removing "owner name" too early fails the build with an `E-SGR` error that names the client code to fix.
 * Step 7 prints the trail of one transfer from its event rows: who booked it (the client's login) and when (its
   recording time) (G1).
-* The daily `gateway-it.yml` runs the demo when `main` changed, and `scripts/local-ci.sh` runs it before every
+* The daily CI build runs the demo when `main` changed, and `scripts/local-ci.sh` runs it before every
   merge (G5, ADR-37).
 
 ## Tasks
@@ -150,4 +150,4 @@ ADR-37, ADR-38, ADR-39, gateway finding GF-1; gap review G1-G8 and the scenarios
 | Step 6 rolls version 2 out while version-1 clerks open accounts, none lost or twice; version-2 clerks booking at once have every booking applied once, a stale one booked again, every key's outcome checked. | "Roll out version 2 without a pause": 100 accounts opened by two clerks of release 1 while the migration of release 2 runs, each stored once; "Book every transfer once under load": 100 bookings of two clerks, each key `APPLIED` by `awaitOutcome`, the refused ones (`E-SGR-SPR-7`) booked again, `MT-01` 99000 and `MT-02` 1000; "Book again a transfer refused as stale". Release-1 clients record no events (`RepositoriesOfASchemaGenerationTest`, ADR-39). | Verified |
 | Removing "owner name" too early fails the build with an `E-SGR` error naming the client code. | "Refuse to remove the owner name too early" in `ReleasesCucumberTest`: `E-SGR-MIG-7` naming `Account.ownerName` and `net.skycomposer.moneytrail.OwnerReport.ownerOf`. | Verified |
 | Step 7 prints the trail of one transfer: who booked it and when. | "Name the clerk and the moment of a transfer": one `MoneyTransferred` row of `transfer_event` with `recorded_by` the client's login (never `sgc_apply`) and `recorded_at` the booking's moment. | Verified |
-| The daily `gateway-it.yml` runs the demo when `main` changed, and `scripts/local-ci.sh` before every merge. | `gateway-it.yml` runs `semantic-graph-demo/demo.sh --no-install` and writes its story into the run's summary (run on issue32, 2026-12-18: [50289541035](https://github.com/skyglass/semantic-graph-composer/actions/runs/50289541035), success); `scripts/local-ci.sh`'s step `demo` runs `demo.sh --no-install` (passed: library 309 s, demo 115 s, no warnings). | Verified |
+| The daily CI build runs the demo when `main` changed, and `scripts/local-ci.sh` before every merge. | Its job `gateway-integration-tests` of `ci-build.yml` (until 2026-12-18 `gateway-it.yml`, maintainer: the daily CI of the reference project) runs `semantic-graph-demo/demo.sh --no-install` and writes its story into the run's summary (run on issue32, 2026-12-18: [50289541035](https://github.com/skyglass/semantic-graph-composer/actions/runs/50289541035), success); `scripts/local-ci.sh`'s step `demo` runs `demo.sh --no-install` (passed: library 309 s, demo 115 s, no warnings). | Verified |

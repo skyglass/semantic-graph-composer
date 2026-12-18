@@ -364,8 +364,8 @@ files, random semantic models, and later the migration assertions) and `semantic
 Evidence (GH-3): `semantic-graph-test` holds `GatewayStandIn` and `GatewayContract`; the contract passes against the
 stand-in (`GatewayStandInContractTest`) and against the real gateway (`RealGatewayContractIT`); the scenarios tagged
 `@gateway` run at both levels (`PersistenceCucumberTest`, `PersistenceThroughTheGatewayCucumberIT`);
-`CoreArchitectureTest` fails a core class that depends on Hibernate or Spring; `.github/workflows/ci.yml` and
-`gateway-it.yml` run them.
+`CoreArchitectureTest` fails a core class that depends on Hibernate or Spring; `.github/workflows/ci-build.yml` runs
+them.
 
 Evidence (GH-5): `@SemanticGraphTest` of `semantic-graph-test-gateway` starts the gateway and gives each test class
 its schema (`SemanticGraphExtension`, scenarios of `test-gateway-provider` in `ClientTestsThroughTheGatewayCucumberIT`)
@@ -389,12 +389,14 @@ Covers:
 
 `scripts/local-ci.sh` checks every change before its merge, on the maintainer's machine: the library with every unit,
 Cucumber, and integration test through the pinned gateway, the trace, and the demo (about 7 minutes); with
-`--affected`, a change of documents or skills only runs the trace. GitHub Actions runs `ci.yml` and `gateway-it.yml`
-only on `main`, once a day and on demand, and skips a scheduled run when `main` has not changed since the workflow's
-last successful run; a pull request or a push starts no run, so the project spends GitHub Actions minutes only on what
-was merged. `mutation.yml` stays weekly. A red daily run is fixed first. Adopted from the reference project's ADR-34,
-without its enable-and-disable workflows, which a project whose workflows have no other trigger does not need
-(maintainer, 2026-12-18).
+`--affected`, a change of documents or skills only runs the trace. GitHub Actions builds
+only `main`, once a day, the same way as the reference project's ADR-34 (maintainer, 2026-12-18: "the same way as in
+SQL Gateway Composer"): `ci-build.yml`, the full build (every module, the trace, and every integration test and the
+demo through the pinned gateway), starts only by hand and stays disabled between runs; `daily-ci.yml` (03:00 UTC)
+enables it, starts it on `main`, and checks that GitHub runs it, and skips a scheduled day on which `main` has not
+changed since the last successful build; `daily-ci-result.yml` (04:45 UTC) reports its result as a run of its own and
+disables it again. A pull request or a push starts no run, so the project spends GitHub Actions minutes only on what
+was merged. `mutation.yml` stays weekly. A red daily run is fixed first.
 
 Status: proposed
 

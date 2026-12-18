@@ -6,7 +6,7 @@
 # Usage: semantic-graph-demo/demo.sh [--no-install] [1|2|6|7]...
 #   no step      runs the demo's whole build (every test, the trace, the specification check) and reports every step
 #   1 2 6 7      runs only the scenarios of those steps
-#   --no-install uses the library already installed in ~/.m2 (as scripts/local-ci.sh and gateway-it.yml do)
+#   --no-install uses the library already installed in ~/.m2 (as scripts/local-ci.sh and ci-build.yml do)
 # Needs: JDK 25 and Docker or podman; it builds the pinned gateway when ~/.m2 lacks it (needs git and the network).
 # It reads no secret: the tests generate their own passwords.
 set -euo pipefail
