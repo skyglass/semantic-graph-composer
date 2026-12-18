@@ -15,6 +15,9 @@
 | Relationship | a named, directed link from a concept to a target concept, with cardinality, inverse, transitivity, and symmetry; an OWL object property and a graph edge |
 | Business rule | a rule of a concept in the words of the domain experts, with the trace ID of its specification |
 | Domain event | a fact that happened to an aggregate, with its version |
+| Event row | a domain event as stored in its aggregate's event table, identified by the aggregate, its identity, the aggregate version, and the event's sequence in the change; written in the change's transaction |
+| Recording time | the moment the client application recorded a domain event, taken from the client, not from the gateway's later apply |
+| Closing event | the domain event recorded when an aggregate is deleted, at the version its deletion advances to |
 | Semantic query | a question in the words of the semantic model: start at a concept, filter, follow relationships, select (`SemanticQuery`) |
 | Property graph | vertices and edges with properties; here Apache AGE on PostgreSQL |
 | Asynchronous write | a write that SQL Gateway Composer answers once it is durable in its write log and applies later in a batch |
