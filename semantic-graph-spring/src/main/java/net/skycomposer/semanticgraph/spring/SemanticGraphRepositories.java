@@ -39,6 +39,9 @@ public final class SemanticGraphRepositories {
     static final String VERSION_GUARD = "E-SGR-SQL-6";
     private static final Duration POLL = Duration.ofMillis(100);
 
+    /** The first schema generation with an event table for every aggregate with domain events (ADR-38, ADR-39). */
+    static final int EVENT_TABLES_GENERATION = 2;
+
     private final DataSource dataSource;
     private final SemanticModel model;
     private final SqlDatabase database;
@@ -47,6 +50,7 @@ public final class SemanticGraphRepositories {
     private final Optional<ReleaseUses> uses;
     private final String deadLetters;
     private final Set<String> guarded = ConcurrentHashMap.newKeySet();
+    private final int schemaGeneration;
 
     /**
      * @param dataSource       the application's data source; for aggregates with asynchronous writes it reaches the
@@ -77,12 +81,14 @@ public final class SemanticGraphRepositories {
     public SemanticGraphRepositories(final DataSource dataSource, final SemanticModel model,
             final SqlDatabase database, final Optional<String> schema, final Optional<ReleaseUses> uses,
             final Class<?>... aggregateClasses) {
-        this(dataSource, model, database, schema, uses, DEAD_LETTERS, List.of(aggregateClasses));
+        this(dataSource, model, database, schema, uses, DEAD_LETTERS, List.of(aggregateClasses),
+                SqlDatabase.SCHEMA_GENERATION);
     }
 
     private SemanticGraphRepositories(final DataSource dataSource, final SemanticModel model,
             final SqlDatabase database, final Optional<String> schema, final Optional<ReleaseUses> uses,
-            final String deadLetters, final List<Class<?>> aggregateClasses) {
+            final String deadLetters, final List<Class<?>> aggregateClasses, final int schemaGeneration) {
+        this.schemaGeneration = schemaGeneration;
         this.dataSource = dataSource;
         this.model = model;
         this.database = database;
@@ -99,7 +105,27 @@ public final class SemanticGraphRepositories {
      */
     public SemanticGraphRepositories deadLetters(final String table) {
         return new SemanticGraphRepositories(this.dataSource, this.model, this.database, this.schema, this.uses,
-                table, this.aggregateClasses);
+                table, this.aggregateClasses, this.schemaGeneration);
+    }
+
+    /**
+     * A client that writes with an earlier released semantic model, such as a client of the previous release during a
+     * rollout, writes to the schema that release's migration created: a schema of the first generation has no event
+     * tables, so its registered domain events are not recorded (ADR-39).
+     *
+     * @param generation the schema generation of the released model these repositories write with, from its
+     *                   released model file; the current one by default
+     * @return these repositories, recording domain events only from the schema generation that has event tables
+     */
+    // [impl -> dsn~released-models-keep-their-schema-generation~1]
+    public SemanticGraphRepositories schemaGeneration(final int generation) {
+        return new SemanticGraphRepositories(this.dataSource, this.model, this.database, this.schema, this.uses,
+                this.deadLetters, this.aggregateClasses, generation);
+    }
+
+    /** @return whether the schema these repositories write to has the event tables of their aggregates */
+    boolean recordsEvents() {
+        return this.schemaGeneration >= EVENT_TABLES_GENERATION;
     }
 
     /**

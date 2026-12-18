@@ -21,6 +21,8 @@ public class Customer extends CustomerBase {
      * @return the new account, owned by this customer, not saved yet
      */
     public Account opens(final String accountNumber, final String kind) {
-        throw new UnsupportedOperationException("Not built yet: open-an-account");
+        final Account account = Account.open(accountNumber, kind, java.math.BigDecimal.ZERO);
+        this.owns.add(account);
+        return account;
     }
 }

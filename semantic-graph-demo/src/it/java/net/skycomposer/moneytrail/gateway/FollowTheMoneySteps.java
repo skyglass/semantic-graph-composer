@@ -42,8 +42,7 @@ public class FollowTheMoneySteps {
     private Booking stale;
     private SaveOutcome refused;
     private List<CompletableFuture<List<UUID>>> clerks;
-    private int asked;
-    private int amountEach;
+    private List<CompletableFuture<List<String>>> openers;
     private Booking booked;
     private List<Map<String, Object>> trail;
     private SemanticQuery question;
@@ -180,27 +179,40 @@ public class FollowTheMoneySteps {
         assertThat(this.secondClerk.outcome(again)).isEqualTo(SaveOutcome.APPLIED);
     }
 
-    @Given("two clerks of version 1 book {int} transfers each from {string} to {string} through the gateway")
-    public void clerksOfVersionOne(final int each, final String source, final String target) {
+    @Given("two clerks of version 1 open {int} accounts each through the gateway")
+    public void clerksOfVersionOne(final int each) {
         SemanticGraphMigrations.apply(this.schema.dataSource(), Optional.of(this.schema.schema()),
                 FollowTheMoneySteps.class.getClassLoader(), Optional.of("1"));
-        this.asked = 2 * each;
-        this.amountEach = 10;
-        final MoneyTrailBank releaseOne = MoneyTrailBank.atRelease(this.schema, "1");
-        releaseOne.open(source, 100_000);
-        releaseOne.open(target, 0);
-        this.clerks = new ArrayList<>();
-        for (int clerk = 0; clerk < 2; clerk++) {
-            final Clerk booking = new Clerk(MoneyTrailBank.atRelease(this.schema, "1"));
-            this.clerks.add(CompletableFuture.supplyAsync(() -> booking.book(each, source, target, this.amountEach)));
+        this.openers = new ArrayList<>();
+        for (int clerk = 1; clerk <= 2; clerk++) {
+            final Clerk opening = new Clerk(MoneyTrailBank.atRelease(this.schema, "1"));
+            final String prefix = "R1-" + clerk + "-";
+            this.openers.add(CompletableFuture.supplyAsync(() -> opening.open(each, prefix)));
         }
     }
 
     // [at -> scn~add-a-beneficial-owner.rolls-out-version-two-without-a-pause~1]
-    @When("version 2 adds the beneficial owner and deprecates the owner name while they book")
+    @When("version 2 adds the beneficial owner and deprecates the owner name while they open accounts")
     public void versionTwoRollsOut() {
-        assertThat(this.clerks).noneMatch(CompletableFuture::isDone);
+        assertThat(this.openers).noneMatch(CompletableFuture::isDone);
         assertThat(this.bank.open()).as("the migration of release 2").isEqualTo(1);
+    }
+
+    @Then("every one of the {int} accounts is opened exactly once")
+    public void openedOnce(final int count) {
+        final List<String> opened = this.openers.stream().map(CompletableFuture::join).flatMap(List::stream).toList();
+        assertThat(opened).hasSize(count).doesNotHaveDuplicates();
+        assertThat(this.bank.accountsStartingWith("R1-")).containsExactlyInAnyOrderElementsOf(opened);
+    }
+
+    // [at -> scn~transfer-money.books-every-transfer-once-under-load~1]
+    @When("two clerks book {int} transfers of {int} each from {string} to {string} at once")
+    public void clerksBookAtOnce(final int each, final int amount, final String source, final String target) {
+        this.clerks = new ArrayList<>();
+        for (int clerk = 0; clerk < 2; clerk++) {
+            final Clerk booking = new Clerk(new MoneyTrailBank(this.schema));
+            this.clerks.add(CompletableFuture.supplyAsync(() -> booking.book(each, source, target, amount)));
+        }
     }
 
     @Then("every one of the {int} transfers is booked exactly once")
@@ -209,12 +221,6 @@ public class FollowTheMoneySteps {
                 .map(UUID::toString).toList();
         assertThat(booked).hasSize(count).doesNotHaveDuplicates();
         assertThat(this.bank.transfers()).containsExactlyInAnyOrderElementsOf(booked);
-    }
-
-    @Then("{string} and {string} hold the sums of those transfers")
-    public void holdTheSums(final String source, final String target) {
-        final int moved = this.asked * this.amountEach;
-        holdsAfter(source, 100_000 - moved, target, moved);
     }
 
     @Given("the clerk {string} booked the transfer of {int} from {string} to {string} at {string}")

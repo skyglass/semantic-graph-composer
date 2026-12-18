@@ -6,13 +6,12 @@ Feature: add-a-beneficial-owner
   @id:scn~add-a-beneficial-owner.rolls-out-version-two-without-a-pause~1
   # Covers: req~add-a-beneficial-owner~1
   # Criterion: add-a-beneficial-owner/1
-  # Uses: Account.ownerName, Account.balance, Transfer
+  # Uses: Account.ownerName, Account
   # Needs: at
   Scenario: Roll out version 2 without a pause
-    Given two clerks of version 1 book 50 transfers each from "MT-01" to "MT-02" through the gateway
-    When version 2 adds the beneficial owner and deprecates the owner name while they book
-    Then every one of the 100 transfers is booked exactly once
-    And "MT-01" and "MT-02" hold the sums of those transfers
+    Given two clerks of version 1 open 50 accounts each through the gateway
+    When version 2 adds the beneficial owner and deprecates the owner name while they open accounts
+    Then every one of the 100 accounts is opened exactly once
 
   # Runs in the build, without the gateway.
   @build

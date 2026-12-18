@@ -66,6 +66,10 @@ public final class MoneyTrailBank {
      *               of that release asks them
      */
     public MoneyTrailBank(final TestSchema schema, final SemanticModel model) {
+        this(schema, model, net.skycomposer.semanticgraph.sql.spi.SqlDatabase.SCHEMA_GENERATION);
+    }
+
+    private MoneyTrailBank(final TestSchema schema, final SemanticModel model, final int schemaGeneration) {
         this.schema = schema;
         this.model = model;
         this.rows = new JdbcTemplate(schema.dataSource());
@@ -75,8 +79,9 @@ public final class MoneyTrailBank {
         this.overSql = new SemanticGraphTemplate(this.rows, translator());
         this.overGraph = new SemanticGraphTemplate(this.graph, translator());
         // Accounts and transfers are written asynchronously: through the gateway's PostgreSQL protocol (RI-10).
-        this.repositories = new SemanticGraphRepositories(gateway, MODEL, new PostgresqlDatabase(),
-                Optional.of(schema.schema()), Account.class, Customer.class, Transfer.class);
+        this.repositories = new SemanticGraphRepositories(gateway, model, new PostgresqlDatabase(),
+                Optional.of(schema.schema()), Account.class, Customer.class, Transfer.class)
+                .schemaGeneration(schemaGeneration);
         this.transaction = new TransactionTemplate(new DataSourceTransactionManager(gateway));
     }
 
@@ -86,7 +91,23 @@ public final class MoneyTrailBank {
      * @return the bank as a client of that release sees it
      */
     public static MoneyTrailBank atRelease(final TestSchema schema, final String release) {
-        throw new UnsupportedOperationException("Not built yet: a client of release " + release);
+        final tools.jackson.databind.JsonNode released = releasedModel(release);
+        // A client of release 1 writes to release 1's schema, of the first generation: it has no event tables.
+        final MoneyTrailBank bank = new MoneyTrailBank(schema, net.skycomposer.semanticgraph.model.SemanticModelJson
+                .read(released.get("model").toString()), released.hasNonNull("schemaGeneration")
+                        ? released.get("schemaGeneration").asInt() : 1);
+        bank.repositories.guardVersions();
+        return bank;
+    }
+
+    private static tools.jackson.databind.JsonNode releasedModel(final String release) {
+        final String version = "1." + (Integer.parseInt(release) - 1);
+        try (java.io.InputStream in = MoneyTrailBank.class.getClassLoader().getResourceAsStream(
+                "META-INF/semantic-graph/releases/model-" + version + ".json")) {
+            return tools.jackson.databind.json.JsonMapper.builder().build().readTree(in);
+        } catch (final java.io.IOException exception) {
+            throw new java.io.UncheckedIOException(exception);
+        }
     }
 
     /**
@@ -249,6 +270,15 @@ public final class MoneyTrailBank {
     /** @return the identities of the stored transfers */
     public List<String> transfers() {
         return this.rows.queryForList("SELECT transfer_id::text FROM " + table("transfer"), String.class);
+    }
+
+    /**
+     * @param prefix the start of account numbers
+     * @return the numbers of the stored accounts that start with it
+     */
+    public List<String> accountsStartingWith(final String prefix) {
+        return this.rows.queryForList("SELECT account_number FROM " + table("account") + " WHERE account_number LIKE ?",
+                String.class, prefix + "%");
     }
 
     /** @return the bank's tables */

@@ -558,7 +558,11 @@ every released migration again with its recorded generation, so it stays as rele
 applies the model's change and brings the released tables up to the current generation, such as the event tables of
 every aggregate whose events a released model already had. A model that did not change but whose tables a newer
 generation extends gets a new compatible version with that migration, so a client never misses it (maintainer,
-2026-12-18, option 1, GH-30). Limits: a generation only adds; one that would change or drop what an earlier generation
+2026-12-18, option 1, GH-30). A client of a released model writes to the schema of its generation: its repositories
+are told the generation (`SemanticGraphRepositories.schemaGeneration(int)`) and record domain events only from
+generation 2, where the event tables exist, so a client of an earlier release keeps writing while a later one rolls
+out; the build also writes a released migration again when it is missing (maintainer, 2026-12-18, option 1, GH-32).
+Limits: a generation only adds; one that would change or drop what an earlier generation
 wrote needs a decision of its own.
 
 Status: draft

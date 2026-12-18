@@ -22,6 +22,9 @@ public class Transfer extends TransferBase {
         transfer.target = target;
         transfer.amount = amount;
         transfer.bookedAt = bookedAt;
+        // The fact "money transferred" is recorded with the transfer, in the same transaction (see-who-booked-a-transfer).
+        transfer.registerEvent(new MoneyTransferred(transferId, source.accountNumber(), target.accountNumber(), amount,
+                bookedAt));
         return transfer;
     }
 }

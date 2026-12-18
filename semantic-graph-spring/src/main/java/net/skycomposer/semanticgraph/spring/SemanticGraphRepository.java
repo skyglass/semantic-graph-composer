@@ -196,7 +196,7 @@ public final class SemanticGraphRepository<T, I> {
     private void recordEvents(final Connection connection, final T aggregate, final Object identity, final long version)
             throws SQLException {
         final List<Object> events = registered(aggregate);
-        if (events.isEmpty()) {
+        if (events.isEmpty() || !this.repositories.recordsEvents()) {
             return;
         }
         final String login = connection.getMetaData().getUserName();

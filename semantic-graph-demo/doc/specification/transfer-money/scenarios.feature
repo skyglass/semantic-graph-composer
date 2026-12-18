@@ -34,3 +34,14 @@ Feature: transfer-money
     When the second booking is refused with "E-SGR-SPR-7" because "MT-01" changed
     And its clerk reads the accounts again and books again
     Then "MT-01" holds 400 and "MT-02" holds 600
+
+  @id:scn~transfer-money.books-every-transfer-once-under-load~1
+  # Covers: req~transfer-money~1
+  # Criterion: transfer-money/3
+  # Uses: Transfer, Account.balance
+  # Needs: at
+  Scenario: Book every transfer once under load
+    Given the account "MT-01" holds 100000 and "MT-02" holds 0
+    When two clerks book 50 transfers of 10 each from "MT-01" to "MT-02" at once
+    Then every one of the 100 transfers is booked exactly once
+    And "MT-01" holds 99000 and "MT-02" holds 1000
