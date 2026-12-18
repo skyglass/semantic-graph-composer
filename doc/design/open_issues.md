@@ -15,7 +15,9 @@
   `agtype`).
 * Graph writes in the write log (OI-13 b): accept, with the asynchronous marker, one `SELECT * FROM
   ag_catalog.cypher(<graph>, <query>, $1) AS (...)` whose query only creates, merges, sets, or deletes, answered like
-  an `INSERT` without a row count; the log applier already replays its parameter untyped.
+  an `INSERT` without a row count; the log applier already replays its parameter untyped. Since its grant snapshots
+  (ADR-146 there), such a write also needs a way to decide its grants: `cypher()` is a function of `ag_catalog`, which
+  the snapshot refuses with `E-SGC-126`.
 
 * The role of an asynchronous transaction (`record-the-domain-events-of-every-aggregate`, G3): the gateway applies an
   asynchronous transaction later under its own role, so `current_user` in it names the gateway, not the client.
