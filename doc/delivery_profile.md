@@ -33,6 +33,8 @@ Read by the delivery pipeline skills (`deliver-a-request` and the steps it runs)
 
 * Full build: `./mvnw verify` (unit and Cucumber tests and the OpenFastTrace trace)
 * Quick check of a documentation change: `./mvnw -q verify -DskipTests -pl .` (the trace)
+* Check before every merge: `scripts/local-ci.sh` (`--affected` for documents only); GitHub Actions runs daily on
+  `main` only (ADR-37)
 * Removal warnings: `-Xlint:removal` in the compiler arguments of the client application
 
 ## Migration

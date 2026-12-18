@@ -7,7 +7,7 @@
    before changing behavior.
 3. Follow `implement-issue`: scenarios, domain model, Cucumber glue (red), code (green).
 4. Place implementation and test trace tags on the narrow methods and tests that give the evidence.
-5. Run `./mvnw verify`.
+5. Run `./mvnw verify` while working, and `scripts/local-ci.sh` before the merge (ADR-37).
 6. Record the `## Acceptance Evidence` of every acceptance criterion; every row must be `Verified`.
 7. Move the issue to `doc/changesets/<version>/` and add its line to `doc/changes/changes_<version>.md`.
 
@@ -28,6 +28,10 @@
 * JDK 25 and the Maven Wrapper: `./mvnw verify` compiles for Java 21, runs every unit and Cucumber test, and the trace.
 * `./mvnw -q verify -DskipTests -pl .` runs only the trace, for a documentation change.
 * The trace report is `target/tracing-report.html`.
+* `scripts/local-ci.sh` is the check of every change before its merge (ADR-37): `clean install -Psql-gateway-composer`
+  and the demo through the real gateway, about 7 minutes, under `guarded-run` when it is installed; `--affected` runs
+  only the trace when nothing but documents or skills changed since `origin/main`. GitHub Actions runs no check on a
+  pull request; `ci.yml` and `gateway-it.yml` run on `main` once a day, when it changed, and on demand.
 
 ## Staging Proposed Trace Items
 
@@ -56,14 +60,14 @@ single quotes for a step value that holds double quotes, such as a SQL statement
 
 The test framework follows ADR-32. Two levels run the same rules:
 
-* **Every build** (`./mvnw verify`, and `ci.yml` on every pull request and push to `main`): the unit tests, the
+* **Every build** (`./mvnw verify`, `scripts/local-ci.sh` before every merge, and `ci.yml` daily on `main`): the unit tests, the
   Cucumber scenarios against `GatewayStandIn` of `semantic-graph-test`, the gateway contract against the stand-in
   (`GatewayStandInContractTest`), the architecture rules (`CoreArchitectureTest`, `GatewayCodesArchitectureTest`), and
   the trace.
   Also on every build: the golden files of the generated DDL, Cypher, and OWL (`GeneratedStatementsGoldenTest`), and
   the jqwik properties over a thousand random semantic models each (`GeneratedStatementsPropertyTest`).
 * **Through a real gateway** (module `semantic-graph-gateway-it`, profile `sql-gateway-composer`, and
-  `gateway-it.yml` daily, on demand, and on every change of the pin): the same contract against the real gateway
+  `scripts/local-ci.sh` before every merge, and `gateway-it.yml` daily on `main` and on demand): the same contract against the real gateway
   (`RealGatewayContractIT`), the generated statements (`GeneratedStatementsThroughTheGatewayIT`), fifty random schemas
   each applied twice (`RandomSchemasThroughTheGatewayIT`), the scenarios tagged `@gateway`
   (`PersistenceThroughTheGatewayCucumberIT`), and the scenarios of `@SemanticGraphTest`
@@ -85,7 +89,7 @@ source scripts/testcontainers-env.sh       # finds Docker, or the user's podman 
 
 `sql-gateway-composer.commit` names the one commit of the reference project the tests run against; the script refuses
 a commit whose version differs from `sql-gateway-composer.version`. Move the pin in a pull request of its own, so
-`gateway-it.yml` proves it at once. A rule the library learns from the gateway goes into `GatewayContract`, and so to
+`scripts/local-ci.sh` proves it before the merge. A rule the library learns from the gateway goes into `GatewayContract`, and so to
 the stand-in and the real gateway alike.
 
 `GatewayEnvironment` of `semantic-graph-test-gateway` starts PostgreSQL 18 with Apache AGE and the gateway's own jar
@@ -246,7 +250,7 @@ source scripts/testcontainers-env.sh
 ```
 
 Its scenarios are `@pending` until the library issue named in each scenario's comment makes them work. CI builds it in
-both workflows. Its annotated `*Base` classes are generated from `doc/model.md`, and
+both workflows, and `scripts/local-ci.sh` through the real gateway. Its annotated `*Base` classes are generated from `doc/model.md`, and
 `GeneratedModelGoldenTest` compares them with the reviewed golden files in `src/test/resources/golden`.
 
 ## Error codes

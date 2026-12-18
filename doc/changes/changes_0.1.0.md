@@ -19,3 +19,7 @@ translated into SQL and into Apache AGE's property graph, with Hibernate and Spr
 * GH-17: Refuse Removing a Deprecated Element the Client Still Uses
 * GH-19: Write Aggregates Asynchronously with Idempotency Keys
 * GH-23: Switch a Client Application to a New Model Version through the Gateway
+
+## Refactoring
+
+* GH-27: Check Every Change Locally and Run CI Once a Day

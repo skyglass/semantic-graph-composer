@@ -126,6 +126,9 @@ handoff of `doc/developer_guide.md` ("Workflow handoff").
    (everything when shared code outside a context changed), without `Slow` tests, the architecture, layout, and catalog
    tests, the smoke set, the trace, the coverage gate of the changed classes, and Grype; the Daily CI runs the
    rest, and a red daily run is fixed first.
+   **In this project (ADR-37)** `scripts/local-ci.sh --affected` runs `clean install -Psql-gateway-composer` and the
+   demo through the real gateway, or only the trace when nothing but documents or skills changed; it has no coverage
+   gate, Grype, or Sonar step yet, and `ci.yml` and `gateway-it.yml` run on `main` the next night.
    * **A failed step:** see every finding on the same build first (the other late steps: coverage gate, Grype,
      no Sonar), fix them all in one round, then the targeted recheck of the table, never
      the whole scoped check again; use the table's exact recheck command.
