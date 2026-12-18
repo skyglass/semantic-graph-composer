@@ -46,4 +46,15 @@ class SemanticModelValidatorTest {
         assertThat(SemanticModels.load(new ClassLoader(null) {
         }).concepts()).isEmpty();
     }
+
+    // [utest -> dsn~events-recorded-with-their-change~1]
+    @Test
+    void refusesAnEventOfAnAggregateWithoutAVersion() {
+        final SemanticModel order = model(aggregate("Order", "orderId", List.of()));
+        final SemanticModel model = new SemanticModel(order.namespace(), order.prefix(), order.concepts(), List.of(
+                new EventType("OrderPlaced", "x.OrderPlaced", "Order", 1, List.of())));
+
+        assertThat(SemanticModelValidator.validate(model)).singleElement().asString().startsWith("E-SGR-MOD-11: ")
+                .contains("x.OrderPlaced", "'Order'", "no aggregate version");
+    }
 }

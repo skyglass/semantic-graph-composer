@@ -2,6 +2,8 @@
 package net.skycomposer.moneytrail;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 import net.skycomposer.semanticgraph.annotation.Aggregate;
@@ -10,6 +12,7 @@ import net.skycomposer.semanticgraph.annotation.AsynchronousWrites;
 import net.skycomposer.semanticgraph.annotation.Attribute;
 import net.skycomposer.semanticgraph.annotation.Concept;
 import net.skycomposer.semanticgraph.annotation.Identity;
+import net.skycomposer.semanticgraph.annotation.RegisteredEvents;
 import net.skycomposer.semanticgraph.annotation.Relation;
 
 /** An account at the bank that holds money and sends and receives transfers. */
@@ -38,4 +41,17 @@ public abstract class AccountBase {
 
     @Relation
     protected CustomerBase beneficialOwner;
+
+    @RegisteredEvents
+    protected final List<Object> registeredEvents = new ArrayList<>();
+
+    /**
+     * Registers a domain event of this aggregate's next change: its save or delete records it in the same
+     * transaction.
+     *
+     * @param event the event
+     */
+    protected void registerEvent(final Object event) {
+        this.registeredEvents.add(event);
+    }
 }

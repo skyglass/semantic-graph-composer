@@ -1,6 +1,7 @@
 {
   "release" : "2",
   "version" : "1.1",
+  "schemaGeneration" : 2,
   "model" : {
     "namespace" : "https://money-trail.example/ontology#",
     "prefix" : "mt",

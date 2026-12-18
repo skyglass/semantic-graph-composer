@@ -26,7 +26,9 @@ The `model.md` of a client application is the input of `semantic-graph-maven-plu
   The datatypes are TEXT, INTEGER, BIGINT, DECIMAL, DOUBLE, BOOLEAN, DATE, TIMESTAMP, UUID, and JSON.
 * **`## Rules`:** entries `` * `dom~<rule>~1` on <Concept>: <statement> ``.
 * **`## Events`:** a table with the columns Event, Aggregate, Version, and Fields (`` `name`: DATATYPE ``, separated
-  by `;`).
+  by `;`); exactly one field, a TIMESTAMP, is marked `, recording time` (`@RecordedAt`), the time the client recorded
+  the event. The base class of an aggregate with events gets `registerEvent(event)`, and its repository records the
+  registered events with the aggregate's next save or delete.
 
 Everything else in `model.md` is prose for people.
 

@@ -6,7 +6,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 import net.skycomposer.semanticgraph.annotation.DomainEvent;
+import net.skycomposer.semanticgraph.annotation.RecordedAt;
 
 @DomainEvent(aggregate = TransferBase.class)
-public record MoneyTransferred(UUID transferId, String source, String target, BigDecimal amount, Instant bookedAt) {
+public record MoneyTransferred(UUID transferId, String source, String target, BigDecimal amount, @RecordedAt Instant bookedAt) {
 }

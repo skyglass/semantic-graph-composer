@@ -4,7 +4,8 @@ package net.skycomposer.moneytrail;
 import java.time.Instant;
 
 import net.skycomposer.semanticgraph.annotation.DomainEvent;
+import net.skycomposer.semanticgraph.annotation.RecordedAt;
 
 @DomainEvent(aggregate = AccountBase.class)
-public record AccountClosed(String accountNumber, Instant closedAt) {
+public record AccountClosed(String accountNumber, @RecordedAt Instant closedAt) {
 }

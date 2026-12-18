@@ -13,6 +13,7 @@ import net.skycomposer.semanticgraph.annotation.Datatype;
 import net.skycomposer.semanticgraph.model.Attribute;
 import net.skycomposer.semanticgraph.model.Concept;
 import net.skycomposer.semanticgraph.model.ConceptKind;
+import net.skycomposer.semanticgraph.model.EventType;
 import net.skycomposer.semanticgraph.model.Relationship;
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.sql.spi.AggregateStatements;
@@ -131,5 +132,35 @@ class AggregateStatementTranslatorTest {
         assertThat(WriteMarker.asynchronous(Optional.of("Payment:p-1:1")))
                 .isEqualTo("/* sgc: async key='Payment:p-1:1' */ ");
         assertThat(WriteMarker.asynchronous(Optional.empty())).isEqualTo("/* sgc: async */ ");
+    }
+
+    // [utest -> dsn~events-recorded-with-their-change~1]
+    @Test
+    void createsTheEventTableOfAnAggregateWithEventsAndInsertsOneEventRow() {
+        final SemanticModel model = new SemanticModel("urn:x#", "x", List.of(ACCOUNT, BRANCH, ADDRESS), List.of(
+                new EventType("AccountClosed", "x.AccountClosed", "Account", 1, List.of(new Attribute("closedAt",
+                        Datatype.TIMESTAMP, false)))));
+        final PostgresqlDatabase database = new PostgresqlDatabase();
+
+        assertThat(database.relationalSchema(model, Optional.of("bank"))).contains("""
+                CREATE TABLE IF NOT EXISTS "bank"."account_event" (
+                    "account_number" TEXT NOT NULL,
+                    "aggregate_version" BIGINT NOT NULL,
+                    "sequence" INTEGER NOT NULL,
+                    "event_type" TEXT NOT NULL,
+                    "event_version" INTEGER NOT NULL,
+                    "recorded_at" TIMESTAMP WITH TIME ZONE NOT NULL,
+                    "recorded_by" TEXT NOT NULL,
+                    "payload" JSONB NOT NULL,
+                    PRIMARY KEY ("account_number", "aggregate_version", "sequence")
+                )""").noneMatch(statement -> statement.contains("branch_event"));
+        assertThat(database.aggregateStatements(model, "Account", Optional.of("bank")).recordEvent()).contains(
+                "INSERT INTO \"bank\".\"account_event\" (\"account_number\", \"aggregate_version\", \"sequence\", "
+                        + "\"event_type\", \"event_version\", \"recorded_at\", \"recorded_by\", \"payload\") VALUES "
+                        + "(?, ?, ?, ?, ?, ?, ?, CAST(? AS JSONB))");
+        assertThat(database.aggregateStatements(model, "Branch", Optional.empty()).recordEvent()).isEmpty();
+        assertThat(database.schemaChange(net.skycomposer.semanticgraph.model.change.ModelChange.between(MODEL, model),
+                Optional.empty())).singleElement().asString().startsWith(
+                        "CREATE TABLE IF NOT EXISTS \"account_event\"");
     }
 }

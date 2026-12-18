@@ -3,6 +3,8 @@ package net.skycomposer.moneytrail;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import net.skycomposer.semanticgraph.annotation.Aggregate;
@@ -12,6 +14,7 @@ import net.skycomposer.semanticgraph.annotation.Attribute;
 import net.skycomposer.semanticgraph.annotation.Cardinality;
 import net.skycomposer.semanticgraph.annotation.Concept;
 import net.skycomposer.semanticgraph.annotation.Identity;
+import net.skycomposer.semanticgraph.annotation.RegisteredEvents;
 import net.skycomposer.semanticgraph.annotation.Relation;
 import net.skycomposer.semanticgraph.annotation.Rule;
 
@@ -38,4 +41,17 @@ public abstract class TransferBase {
 
     @Relation(cardinality = Cardinality.ONE)
     protected AccountBase target;
+
+    @RegisteredEvents
+    protected final List<Object> registeredEvents = new ArrayList<>();
+
+    /**
+     * Registers a domain event of this aggregate's next change: its save or delete records it in the same
+     * transaction.
+     *
+     * @param event the event
+     */
+    protected void registerEvent(final Object event) {
+        this.registeredEvents.add(event);
+    }
 }

@@ -30,13 +30,15 @@ public final class PostgresqlDatabase implements SqlDatabase {
 
     @Override
     // [impl -> dsn~sql-generated-by-a-module-per-database~1]
-    public List<String> relationalSchema(final SemanticModel model, final Optional<String> schema) {
-        return new RelationalSchemaTranslator(this.dialect, schema).translate(model);
+    public List<String> relationalSchema(final SemanticModel model, final Optional<String> schema,
+            final int generation) {
+        return new RelationalSchemaTranslator(this.dialect, schema).translate(model, generation);
     }
 
     @Override
-    public List<String> schemaChange(final ModelChange change, final Optional<String> schema) {
-        return new RelationalSchemaTranslator(this.dialect, schema).change(change);
+    public List<String> schemaChange(final ModelChange change, final Optional<String> schema, final int released,
+            final int next) {
+        return new RelationalSchemaTranslator(this.dialect, schema).change(change, released, next);
     }
 
     @Override

@@ -84,6 +84,7 @@ public final class ModelGenerator {
             model.rules().forEach(rule -> known(model, rule.line(), rule.concept(), "the rule " + rule.id()));
             model.events().forEach(event -> known(model, event.line(), event.aggregate(), "the event "
                     + event.name()));
+            model.events().forEach(event -> recordingTime(model, event));
         }
         final SortedMap<String, String> sources = new TreeMap<>();
         if (!this.problems.isEmpty()) {
@@ -213,6 +214,17 @@ public final class ModelGenerator {
                     : "(" + String.join(", ", arguments) + ")") + "\n    protected " + target + " "
                     + relationship.name() + ";\n");
         }
+        if (concept.kind() == Kind.AGGREGATE && model.events().stream().anyMatch(event -> event.aggregate().equals(
+                concept.name()))) {
+            imports.add("java.util.ArrayList");
+            imports.add("java.util.List");
+            members.add("    " + annotation(imports, "RegisteredEvents") + "\n    protected final List<Object> "
+                    + "registeredEvents = new ArrayList<>();\n");
+            members.add("    /**\n     * Registers a domain event of this aggregate's next change: its save or delete records "
+                    + "it in the same\n     * transaction.\n     *\n     * @param event the event\n     */\n"
+                    + "    protected void registerEvent(final Object event) {\n        this.registeredEvents.add(event);\n"
+                    + "    }\n");
+        }
         body.append(String.join("\n", members)).append("}\n");
         return header(model) + "package " + this.packageName + ";\n\n" + imports(imports) + body;
     }
@@ -223,14 +235,26 @@ public final class ModelGenerator {
         return since.isEmpty() ? "" : "@Deprecated(since = " + literal(since) + ", forRemoval = true)\n    ";
     }
 
+    /** An event needs exactly one recording time, a TIMESTAMP, which the repository records it with. */
+    // [impl -> dsn~events-recorded-with-their-change~1]
+    private void recordingTime(final DomainModel model, final EventRow event) {
+        final List<Field> times = event.fields().stream().filter(Field::recordingTime).toList();
+        if (times.size() != 1 || !times.getFirst().datatype().equals("TIMESTAMP")) {
+            this.problems.add(DomainModelReader.problem("E-SGR-GEN-8", model.file(), event.line(), "the event "
+                    + event.name() + " has " + (times.size() == 1 ? "a recording time that is no TIMESTAMP"
+                            : times.size() + " fields marked ', recording time'") + ".", "Mark exactly one TIMESTAMP "
+                                    + "field of the event with ', recording time', the time the client recorded it."));
+        }
+    }
+
     private String event(final DomainModel model, final EventRow event) {
         final TreeSet<String> imports = new TreeSet<>();
         final StringBuilder body = new StringBuilder();
         body.append(annotation(imports, "DomainEvent")).append("(aggregate = ").append(event.aggregate())
                 .append("Base.class").append(event.version() == 1 ? "" : ", version = " + event.version())
                 .append(")\npublic record ").append(event.name()).append('(');
-        body.append(String.join(", ", event.fields().stream().map(field -> type(imports, field.datatype()) + " "
-                + field.name()).toList()));
+        body.append(String.join(", ", event.fields().stream().map(field -> (field.recordingTime() ? annotation(
+                imports, "RecordedAt") + " " : "") + type(imports, field.datatype()) + " " + field.name()).toList()));
         body.append(") {\n}\n");
         return header(model) + "package " + this.packageName + ";\n\n" + imports(imports) + body;
     }

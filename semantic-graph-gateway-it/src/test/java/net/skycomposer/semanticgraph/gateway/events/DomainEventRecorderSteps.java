@@ -104,6 +104,7 @@ public class DomainEventRecorderSteps {
     }
 
     // [at -> scn~analytics.domain-event-recorder-records-the-events-of-a-change-with-the-change~1]
+    // [itest -> dsn~events-recorded-with-their-change~1]
     @When("the client application books the transfer {string} of {int} from {string} to {string} at {string}")
     public void books(final String transfer, final int amount, final String source, final String target,
             final String at) {
@@ -164,7 +165,9 @@ public class DomainEventRecorderSteps {
     @When("another transaction records the same event of {string} at the aggregate version {int}")
     public void recordsTheSameEventAgain(final String transfer, final int version) throws SQLException {
         // No method of the library writes an event without its change, so the other transaction is plain SQL.
-        this.otherKey = "Other:" + transfer + ":" + version;
+        // Its key names the account it changes, at a version that account never reaches, so its outcome waits for the
+        // gateway's answer.
+        this.otherKey = "Account:MT-02:3";
         try (Connection connection = this.schema.postgresqlDataSource().getConnection();
                 Statement statement = connection.createStatement()) {
             connection.setAutoCommit(false);

@@ -16,9 +16,11 @@ import net.skycomposer.semanticgraph.annotation.Datatype;
 import net.skycomposer.semanticgraph.model.Attribute;
 import net.skycomposer.semanticgraph.model.Concept;
 import net.skycomposer.semanticgraph.model.ConceptKind;
+import net.skycomposer.semanticgraph.model.EventType;
 import net.skycomposer.semanticgraph.model.Relationship;
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.change.ChangeKind;
+import net.skycomposer.semanticgraph.sql.postgresql.PostgresqlDatabase;
 
 class ModelReleasesTest {
     private static final String V1 = "db/migration/semanticgraph/V1__semantic_graph_1_0.sql";
@@ -160,5 +162,34 @@ class ModelReleasesTest {
         return new SemanticModel("urn:shop#", "shop", List.of(new Concept("Customer", "com.example.Customer",
                 ConceptKind.AGGREGATE, "Customer", "", List.of(), new Attribute("customerId", Datatype.TEXT, true),
                 List.of(), List.of(relations), List.of(), false)), List.of());
+    }
+
+    // [utest -> dsn~released-models-keep-their-schema-generation~1]
+    @Test
+    void keepsAMigrationOfAnEarlierSchemaGenerationAndAddsWhatTheNewerOneBringsInTheNextVersion() throws IOException {
+        final Concept account = new Concept("Account", "x.Account", ConceptKind.AGGREGATE, "", "", List.of(),
+                new Attribute("accountNumber", Datatype.TEXT, true), List.of(new Attribute("version", Datatype.BIGINT,
+                        true)), List.of(), List.of(), true, "version");
+        final SemanticModel model = new SemanticModel("urn:x#", "x", List.of(account), List.of(new EventType(
+                "AccountClosed", "x.AccountClosed", "Account", 1, List.of(new Attribute("closedAt", Datatype.TIMESTAMP,
+                        false)))));
+        releases("1").release(model);
+        // Release 1 as a library of the first schema generation wrote it: no generation recorded, no event table.
+        final Path released = resources().resolve(MODEL_1_0);
+        Files.writeString(released, Files.readString(released).replace("  \"schemaGeneration\" : 2,\n", ""));
+        Files.writeString(resources().resolve(V1), new PostgresqlDatabase().migration(model, 1));
+        assertThat(releases("2").releasedModels().getFirst().generation()).isOne();
+
+        final ModelReleases.Outcome outcome = releases("2").release(model);
+
+        assertThat(outcome.kind()).isEqualTo(ChangeKind.COMPATIBLE);
+        assertThat(outcome.version()).hasValueSatisfying(version -> assertThat(version).hasToString("1.1"));
+        assertThat(resources().resolve(V1)).content().doesNotContain("account_event");
+        assertThat(resources().resolve("db/migration/semanticgraph/V2__semantic_graph_1_1.sql")).content()
+                .contains("CREATE TABLE IF NOT EXISTS \"account_event\"").doesNotContain("CREATE TABLE IF NOT EXISTS "
+                        + "\"account\"");
+        assertThat(resources().resolve("META-INF/semantic-graph/releases/model-1.1.json")).content()
+                .contains("\"schemaGeneration\" : 2");
+        assertThat(releases("3").release(model).kind()).isEqualTo(ChangeKind.UNCHANGED);
     }
 }

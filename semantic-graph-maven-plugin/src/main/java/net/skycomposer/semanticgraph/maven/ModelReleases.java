@@ -71,14 +71,21 @@ public final class ModelReleases {
     /**
      * A semantic model as an application release has it.
      *
-     * @param release the application's release
-     * @param version the model's version
-     * @param model   the model
+     * @param release          the application's release
+     * @param version          the model's version
+     * @param schemaGeneration the schema generation its migration was written with (ADR-39); null in a file released
+     *                         before the generation was recorded, which is generation 1
+     * @param model            the model
      */
-    public record ReleasedModel(String release, String version, SemanticModel model) {
+    public record ReleasedModel(String release, String version, Integer schemaGeneration, SemanticModel model) {
         /** @return the model's version */
         public ModelVersion modelVersion() {
             return ModelVersion.parse(this.version);
+        }
+
+        /** @return the schema generation of its migration, 1 when the file does not record one */
+        public int generation() {
+            return this.schemaGeneration == null ? 1 : this.schemaGeneration;
         }
     }
 
@@ -136,6 +143,12 @@ public final class ModelReleases {
         final Optional<ReleasedModel> base = earlier.isEmpty() ? Optional.empty() : Optional.of(earlier.getLast());
         final ModelChange change = ModelChange.between(base.map(ReleasedModel::model).orElse(SemanticModel.empty()),
                 compiled);
+        final int releasedGeneration = base.map(ReleasedModel::generation).orElse(SqlDatabase.SCHEMA_GENERATION);
+        final List<String> schemaChange = DATABASE.schemaChange(change, Optional.empty(), releasedGeneration,
+                SqlDatabase.SCHEMA_GENERATION);
+        // A newer schema generation of an unchanged model still needs its migration: a compatible version (ADR-39).
+        final ChangeKind kind = change.kind() == ChangeKind.UNCHANGED && releasedGeneration < SqlDatabase.SCHEMA_GENERATION
+                && !schemaChange.isEmpty() ? ChangeKind.COMPATIBLE : change.kind();
         problems.addAll(change.refused());
         problems.addAll(removalsStillUsed(change));
         if (!problems.isEmpty()) {
@@ -144,22 +157,20 @@ public final class ModelReleases {
         if (base.isPresent() || compiled.concepts().stream().anyMatch(Concept::stored)) {
             writeUses(uses);
         }
-        if (change.kind() == ChangeKind.UNCHANGED || base.isEmpty() && compiled.concepts().stream()
+        if (kind == ChangeKind.UNCHANGED || base.isEmpty() && compiled.concepts().stream()
                 .noneMatch(Concept::stored)) {
-            return new Outcome(change.kind(), base.map(ReleasedModel::modelVersion), Optional.empty(),
-                    Optional.empty());
+            return new Outcome(kind, base.map(ReleasedModel::modelVersion), Optional.empty(), Optional.empty());
         }
-        final ModelVersion version = base.map(model -> model.modelVersion().next(change.kind()))
-                .orElse(ModelVersion.FIRST);
-        final Path model = write(MODELS + "/model-" + version + ".json",
-                JSON.writeValueAsString(new ReleasedModel(this.release, version.toString(), compiled)) + "\n");
+        final ModelVersion version = base.map(model -> model.modelVersion().next(kind)).orElse(ModelVersion.FIRST);
+        final Path model = write(MODELS + "/model-" + version + ".json", JSON.writeValueAsString(new ReleasedModel(
+                this.release, version.toString(), SqlDatabase.SCHEMA_GENERATION, compiled)) + "\n");
         Optional<Path> migration = Optional.empty();
-        if (base.isEmpty() || !DATABASE.schemaChange(change, Optional.empty()).isEmpty()) {
+        if (base.isEmpty() || !schemaChange.isEmpty()) {
             final int number = migrations(this.resources).size() + 1;
             migration = Optional.of(write(SqlArtifacts.MIGRATIONS + "/" + migrationName(number, version),
-                    DATABASE.migration(change, version)));
+                    DATABASE.migration(change, version, releasedGeneration, SqlDatabase.SCHEMA_GENERATION)));
         }
-        return new Outcome(change.kind(), Optional.of(version), Optional.of(model), migration);
+        return new Outcome(kind, Optional.of(version), Optional.of(model), migration);
     }
 
     /** A release removes only what the last earlier release no longer used: its instances run during the switch. */
@@ -265,12 +276,15 @@ public final class ModelReleases {
     private List<String> checkReleasedMigrations(final List<ReleasedModel> earlier) {
         final List<String> problems = new ArrayList<>();
         SemanticModel previous = SemanticModel.empty();
+        int previousGeneration = 1;
         for (final ReleasedModel model : earlier) {
             final ModelVersion version = model.modelVersion();
             final Optional<Path> file = migrations(this.resources).stream()
                     .filter(migration -> version.equals(versionOf(migration))).findFirst();
             if (file.isPresent()) {
-                final String expected = DATABASE.migration(ModelChange.between(previous, model.model()), version);
+                // [impl -> dsn~released-models-keep-their-schema-generation~1]
+                final String expected = DATABASE.migration(ModelChange.between(previous, model.model()), version,
+                        previousGeneration, model.generation());
                 final String found = readString(file.get());
                 if (!expected.equals(found)) {
                     problems.add(ErrorMessage.of("E-SGR-MIG-6", "The released migration " + file.get().getFileName()
@@ -281,6 +295,7 @@ public final class ModelReleases {
                 }
             }
             previous = model.model();
+            previousGeneration = model.generation();
         }
         return problems;
     }

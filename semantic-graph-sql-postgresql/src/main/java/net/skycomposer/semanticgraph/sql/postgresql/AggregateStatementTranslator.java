@@ -94,7 +94,18 @@ public final class AggregateStatementTranslator {
                 "DELETE FROM " + table + " WHERE " + identity + " = ?" + atVersion,
                 version.filter(column -> guarded).map(column -> "UPDATE " + table + " SET " + q(column) + " = ? WHERE "
                         + identity + " = ?"),
-                version.filter(column -> guarded).map(column -> guard(concept, column)), links, unmapped);
+                version.filter(column -> guarded).map(column -> guard(concept, column)), links, unmapped,
+                model.eventsOf(concept.name()).isEmpty() ? Optional.empty() : Optional.of(recordEvent(concept)));
+    }
+
+    /** The insert of one event row, its payload cast from text, as every value is bound as text. */
+    // [impl -> dsn~events-recorded-with-their-change~1]
+    private String recordEvent(final Concept concept) {
+        return "INSERT INTO " + qualified(Names.eventTable(concept)) + " (" + q(Names.column(concept.identity())) + ", "
+                + q(Names.AGGREGATE_VERSION_COLUMN) + ", " + q(Names.SEQUENCE_COLUMN) + ", " + q(Names.EVENT_TYPE_COLUMN)
+                + ", " + q(Names.EVENT_VERSION_COLUMN) + ", " + q(Names.RECORDED_AT_COLUMN) + ", "
+                + q(Names.RECORDED_BY_COLUMN) + ", " + q(Names.PAYLOAD_COLUMN) + ") VALUES (?, ?, ?, ?, ?, ?, ?, CAST(? AS "
+                + this.dialect.columnType(net.skycomposer.semanticgraph.annotation.Datatype.JSON) + "))";
     }
 
     /**

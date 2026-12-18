@@ -43,6 +43,12 @@ public final class SemanticModelValidator {
                 errors.add(ErrorMessage.of("E-SGR-MOD-6", "The domain event " + event.javaType()
                         + " happens to '" + event.aggregate() + "', which is no aggregate.",
                         "Name a class annotated with @Aggregate in @DomainEvent(aggregate = ...)."));
+            } else if (aggregate.versionAttribute().isEmpty()) {
+                // [impl -> dsn~events-recorded-with-their-change~1]
+                errors.add(ErrorMessage.of("E-SGR-MOD-11", "The domain event " + event.javaType() + " happens to the "
+                        + "aggregate '" + aggregate.name() + "', which has no aggregate version.", "Give the aggregate "
+                                + "a version with @AggregateVersion: an event row is identified by the version its "
+                                + "change writes."));
             }
         }
         return List.copyOf(errors);

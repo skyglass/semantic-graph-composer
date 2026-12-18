@@ -30,6 +30,7 @@ import net.skycomposer.semanticgraph.annotation.Datatype;
 import net.skycomposer.semanticgraph.annotation.DomainEntity;
 import net.skycomposer.semanticgraph.annotation.DomainEvent;
 import net.skycomposer.semanticgraph.annotation.Identity;
+import net.skycomposer.semanticgraph.annotation.RecordedAt;
 import net.skycomposer.semanticgraph.annotation.Relation;
 import net.skycomposer.semanticgraph.annotation.Rule;
 import net.skycomposer.semanticgraph.annotation.ValueObject;
@@ -130,12 +131,27 @@ final class ModelReader {
             return null;
         }
         final List<net.skycomposer.semanticgraph.model.Attribute> fields = new ArrayList<>();
+        int recordingTimes = 0;
+        boolean timestamps = true;
         for (final VariableElement field : ElementFilter.fieldsIn(type.getEnclosedElements())) {
             if (!field.getModifiers().contains(Modifier.STATIC)) {
-                datatype(field, Datatype.INFERRED).ifPresent(datatype -> fields.add(
-                        new net.skycomposer.semanticgraph.model.Attribute(field.getSimpleName().toString(), datatype,
-                                false)));
+                final Optional<Datatype> datatype = datatype(field, Datatype.INFERRED);
+                datatype.ifPresent(each -> fields.add(new net.skycomposer.semanticgraph.model.Attribute(
+                        field.getSimpleName().toString(), each, false)));
+                if (field.getAnnotation(RecordedAt.class) != null) {
+                    recordingTimes++;
+                    timestamps &= datatype.filter(Datatype.TIMESTAMP::equals).isPresent();
+                }
             }
+        }
+        if (recordingTimes != 1 || !timestamps) {
+            // [impl -> dsn~events-recorded-with-their-change~1]
+            this.diagnostics.error(type, ErrorMessage.of("E-SGR-PROC-13", "The domain event " + type.getQualifiedName()
+                    + " has " + (recordingTimes == 1 ? "a recording time that is no Instant"
+                            : recordingTimes + " fields annotated with @RecordedAt") + ".", "Annotate exactly one "
+                                    + "field of the event, an Instant set once per business operation, with "
+                                    + "@RecordedAt: it is the event's recording time."));
+            return null;
         }
         return new EventType(event.value().isEmpty() ? type.getSimpleName().toString() : event.value(),
                 type.getQualifiedName().toString(), aggregate.get(), event.version(), fields);
