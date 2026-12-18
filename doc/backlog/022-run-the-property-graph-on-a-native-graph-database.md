@@ -48,6 +48,8 @@ transaction log, with the same result rows as from Apache AGE.
 * No client statement writes to the graph database directly; its data comes only from the gateway's transaction log.
 * A graph answer names the log position it reflects, and a client can wait for its own write's position.
 * The provider runs the gateway contract kit and the acceptance scenarios of ADR-32 against its store.
+* The build lists every rule of the semantic model the native graph database cannot enforce (uniqueness, cardinality,
+  value constraints), so no rule the relational schema enforced is lost silently (maintainer, 2026-12-18).
 
 ## Tasks
 

@@ -27,3 +27,9 @@ Handed over by the maintainer on 2026-12-16; each is settled by its issue.
 | OI-7 | Does the gateway reach S3 and Vault with the host's instance role? | `deploy-the-demo-and-its-gateways-through-a-safe-pipeline` |
 | OI-10 | Can the gateway register a schema configuration and a login at run time? | `provision-a-workspace-for-every-registered-account` |
 | OI-13 | Graph statements through the gateway as SQL's: (a) graph queries through `sgc-jdbc`, whose string parameters the gateway binds as `character varying`; (b) graph writes in the write log (`E-SGC-93`). Both wait for the reference project (notes in `open_issues.md`); its two contract tests open the contract kit of `test-the-library-at-every-level-against-the-gateway` (maintainer, 2026-12-16). | (a) `create-the-property-graph-through-the-gateway`, (b) `keep-the-graph-in-step-with-committed-aggregates` |
+| RM-1 | Schema rules that cannot all hold are named when the model is read (review of a schema-driven extraction project, maintainer, 2026-12-18) | `follow-inverse-and-symmetric-relationships-in-queries`, `validate-instance-data-with-shapes-from-the-ontology` |
+| RM-2 | A relationship followed from the wrong end is refused, not answered empty (same review) | `ask-the-semantic-graph-in-natural-language` |
+| RM-3 | Every value a cited sentence states equals its fact's value (same review) | `answer-with-graph-facts-and-their-provenance` |
+| RM-4 | Every rule a target store cannot enforce is listed, never lost silently (same review) | `run-the-property-graph-on-a-native-graph-database` |
+| RM-5 | A starting semantic model from an existing database schema (same review) | `derive-the-semantic-model-from-an-existing-database-schema` |
+| RM-6 | The specification as data: schema modes, held changes, lineage, who decided, idempotent activations, loss reports, typed data migration (same review) | `research-applying-a-changed-specification-without-redeployment` |

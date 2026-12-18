@@ -48,6 +48,8 @@ rows that answer it.
 * No row leaves the application unless the workspace allows sample values.
 * The evaluation set reports its exact-match share for every change of prompt or model.
 * No question can write, or read beyond the role's rights.
+* A proposed query step that follows a relationship from the wrong end (Account owns Customer for Customer owns
+  Account) is refused, naming the relationship's direction or its inverse, never answered empty (maintainer, 2026-12-18).
 
 ## Tasks
 
