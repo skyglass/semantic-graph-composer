@@ -1,7 +1,7 @@
 Feature: report-the-banks-money-flows
   The bank must read four reports of its money flows, computed through the gateway from its own data.
 
-  # Implemented by: demonstrate-a-client-application-generated-from-its-backlog
+  # Implemented by: print-the-banks-money-flow-reports-in-the-demo
   @pending
   @id:scn~report-the-banks-money-flows.reports-the-monthly-cash-flow~1
   # Covers: req~report-the-banks-money-flows~1
@@ -12,7 +12,7 @@ Feature: report-the-banks-money-flows
     When the bank reads the monthly cash flow
     Then Anna's January row reads inflow 1000, outflow 500, net 500, running balance 500, and rank 1
 
-  # Implemented by: demonstrate-a-client-application-generated-from-its-backlog
+  # Implemented by: print-the-banks-money-flow-reports-in-the-demo
   @pending
   @id:scn~report-the-banks-money-flows.reports-the-counterparty-concentration~1
   # Covers: req~report-the-banks-money-flows~1
@@ -23,7 +23,7 @@ Feature: report-the-banks-money-flows
     When the bank reads the counterparty concentration
     Then Ben's concentration is 90 % with Carl, and Ben is listed as a mule signal
 
-  # Implemented by: demonstrate-a-client-application-generated-from-its-backlog
+  # Implemented by: print-the-banks-money-flow-reports-in-the-demo
   @pending
   @id:scn~report-the-banks-money-flows.compares-personal-and-business-accounts~1
   # Covers: req~report-the-banks-money-flows~1
@@ -35,7 +35,7 @@ Feature: report-the-banks-money-flows
     Then the business row has count 2, total 400, average 200, and median 200
     And the personal row has count 1 and total 50
 
-  # Implemented by: demonstrate-a-client-application-generated-from-its-backlog
+  # Implemented by: print-the-banks-money-flow-reports-in-the-demo
   @pending
   @id:scn~report-the-banks-money-flows.lists-dormant-accounts-that-wake-up~1
   # Covers: req~report-the-banks-money-flows~1

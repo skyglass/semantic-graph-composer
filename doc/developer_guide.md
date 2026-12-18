@@ -31,8 +31,7 @@
 * `scripts/local-ci.sh` is the check of every change before its merge (ADR-37): `clean install -Psql-gateway-composer`
   and the demo through the real gateway, about 7 minutes, under `guarded-run` when it is installed; `--affected` runs
   only the trace when nothing but documents or skills changed since `origin/main`. GitHub Actions runs no check on a
-  pull request or a push: `daily-ci.yml` enables the disabled `ci-build.yml` and starts it on `main` once a day when
-  `main` changed, and `daily-ci-result.yml` reports its result and disables it again (as the reference project does);
+  pull request or a push: `daily-ci.yml` enables the disabled `ci-build.yml` and starts it on `main` once a day, and `daily-ci-result.yml` reports its result and disables it again (as the reference project does);
   start a build by hand by running `daily-ci.yml`.
 
 ## Staging Proposed Trace Items

@@ -393,8 +393,8 @@ Cucumber, and integration test through the pinned gateway, the trace, and the de
 only `main`, once a day, the same way as the reference project's ADR-34 (maintainer, 2026-12-18: "the same way as in
 SQL Gateway Composer"): `ci-build.yml`, the full build (every module, the trace, and every integration test and the
 demo through the pinned gateway), starts only by hand and stays disabled between runs; `daily-ci.yml` (03:00 UTC)
-enables it, starts it on `main`, and checks that GitHub runs it, and skips a scheduled day on which `main` has not
-changed since the last successful build; `daily-ci-result.yml` (04:45 UTC) reports its result as a run of its own and
+enables it, starts it on `main`, and checks that GitHub runs it, every day, also when `main` has not changed (as the
+reference project keeps it); `daily-ci-result.yml` (04:45 UTC) reports its result as a run of its own and
 disables it again. A pull request or a push starts no run, so the project spends GitHub Actions minutes only on what
 was merged. `mutation.yml` stays weekly. A red daily run is fixed first.
 

@@ -1,7 +1,7 @@
 # Starts ci-build.yml once a day on main (ADR-37, adopted from the reference project's ADR-34). ci-build.yml stays
 # disabled between runs, so that a push or a pull request uses no GitHub Actions minutes, and scripts/local-ci.sh is the
-# check of every change. A day on which main did not change since the last successful build starts none. This job does
-# not wait for the build: daily-ci-result.yml reports its result and disables ci-build.yml again.
+# check of every change. It builds every day, also when main did not change, as the reference project does. This job
+# does not wait for the build: daily-ci-result.yml reports its result and disables ci-build.yml again.
 name: Daily CI
 on:
   schedule:
@@ -21,25 +21,11 @@ jobs:
     timeout-minutes: 15
     permissions:
       actions: write
-      contents: read
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: Compare main with the last successful CI build
-        id: changed
-        # A scheduled day on an unchanged main is skipped; a run by hand always builds.
-        run: |
-          main="$(gh api "repos/$GH_REPO/commits/main" --jq .sha)"
-          last="$(gh run list --workflow ci-build.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha // empty' || true)"
-          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$last" = "$main" ]; then
-            echo "main is unchanged since the last successful CI build ($last): skipped." >> "$GITHUB_STEP_SUMMARY"
-            echo "build=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "build=true" >> "$GITHUB_OUTPUT"
-          fi
       - name: Enable the CI build
-        if: steps.changed.outputs.build == 'true'
         # A dispatch right after enabling can leave an empty run queued forever, so the dispatch waits until GitHub
         # reports the workflow active.
         run: |
@@ -50,7 +36,6 @@ jobs:
           done
           sleep 15
       - name: Start the CI build on main, and check that GitHub starts it
-        if: steps.changed.outputs.build == 'true'
         # A build GitHub leaves queued for 10 minutes is cancelled; five failed calls of GitHub's API in a row end the
         # check.
         run: |
