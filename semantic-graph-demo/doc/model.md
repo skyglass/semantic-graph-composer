@@ -17,8 +17,8 @@ Ontology: `https://money-trail.example/ontology`, prefix `mt`
 
 An account's `kind` is `personal` or `business`; release 2 deprecates `ownerName` for the `beneficialOwner`, a later
 release removes it;
-`paidTo` holds the accounts an account sent money to directly. A transfer and the two accounts it changes are
-written asynchronously in one transaction, with the transfer's idempotency key, so a resent booking takes effect once.
+`paidTo` holds the accounts an account sent money to directly. Since release 2 (1.1), a transfer and the two accounts it
+changes are written asynchronously in one transaction, with the transfer's idempotency key, so a resent booking takes effect once.
 
 ## Rules
 
@@ -38,10 +38,13 @@ written asynchronously in one transaction, with the transfer's idempotency key, 
 | Which accounts received money from Anna? | joins over `customer_owns` and `account_paid_to` | `(:Customer)-[:OWNS]->(:Account)-[:PAID_TO]->(:Account)` | `follow-the-money` |
 | Directly or through others? | recursive SQL (later) | `-[:PAID_TO*1..]->` | `follow-the-money` |
 
-## Planned changes
+## Releases
 
-* Release 2 adds the beneficial owner and deprecates `ownerName` (`add-a-beneficial-owner`): semantic model version 1.1.
-* A later release removes `ownerName`, once no deployed release uses it
+* Release 1 (semantic model 1.0): customers and accounts are written synchronously, transfers asynchronously, and no
+  aggregate has a version; a client of release 1 opens accounts but cannot book a transfer with its balances, since a
+  transaction never mixes asynchronous and synchronous writes and an asynchronous aggregate needs a version (ADR-35).
+* Release 2 (semantic model 1.1): accounts and transfers are written asynchronously with their version; it adds the
+  beneficial owner and deprecates `ownerName` (`add-a-beneficial-owner`), and rolls out while clerks of release 1
+  keep opening accounts.
+* Planned: a later release removes `ownerName`, once no deployed release uses it
   (`refuse-removing-a-deprecated-element-the-client-still-uses`).
-* "Client" becomes a synonym of Customer once the library describes synonyms
-  (`describe-concepts-with-synonyms-in-several-languages`).
