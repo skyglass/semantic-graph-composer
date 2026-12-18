@@ -20,8 +20,12 @@ SemanticGraphRepositories repositories = new SemanticGraphRepositories(dataSourc
         Optional.of("money_trail"), Account.class, Customer.class, Transfer.class);
 // Once the migrations ran and before the first transaction: a stale asynchronous save is then refused (ADR-35).
 repositories.guardVersions();
-TransactionTemplate transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
+TransactionTemplate transaction = new TransactionTemplate(new SemanticGraphTransactionManager(dataSource));
 ```
+
+`SemanticGraphTransactionManager` is Spring's JDBC transaction manager that also answers a commit the gateway refuses
+with the library's error (section 4); Spring Boot's auto-configuration provides it when the application defines no
+transaction manager of its own.
 
 The data source reaches the gateway's PostgreSQL port, the one on which the gateway reads its write markers (RI-10).
 
@@ -33,8 +37,8 @@ SemanticGraphRepository<Account, String> accounts = repositories.repository(Acco
 
 customers.save(Customer.named("Anna Weiss"));
 Customer anna = customers.findById("Anna Weiss").orElseThrow();
-accounts.save(anna.holds("MT-01", "personal"));   // an account with asynchronous writes: its own session
-customers.save(anna);                             // the customer, with synchronous writes: another one
+accounts.save(anna.holds("MT-01", "personal"));   // an account, with asynchronous writes
+customers.save(anna);                             // the customer, with synchronous writes
 
 accounts.save(Account.open("MT-02", "personal", BigDecimal.ZERO));
 accounts.delete(accounts.findById("MT-02").orElseThrow());
@@ -92,6 +96,13 @@ switch (outcome.state()) {
 `outcome(key)` answers at once; `awaitOutcome` waits until the gateway applied or refused the transaction, or the
 timeout passed (pending). A transaction refused with `E-SGR-SPR-7` was stale: another save changed its aggregates
 first. Find them again and save the change again; never send the refused transaction again.
+
+**A different transaction under a used key.** Two instances that change the same version of an aggregate send the same
+idempotency key. The gateway takes the first and refuses the second at its commit, applying none of it, and the commit
+fails with `E-SGR-SPR-12`: from the repository when it commits on its own, from `SemanticGraphTransactionManager` inside
+a transaction. So does a retry that differs from what was sent: one sent by a release that writes another column, or one
+that set its event's time again. Find the aggregates again and save the change on the stored version, and set an event's
+`@RecordedAt` time once per business operation, so that a true resend stays the same and is taken once.
 
 **Bookings in a row.** A booking that reads an account another booking just changed reads the version before that
 change until the gateway applied it, and is refused as stale. Wait for the first booking's outcome before the next one
@@ -159,15 +170,15 @@ never `'UTC'`. A name the class path lacks is refused at run time with `E-SGR-SP
 
 ## 8. The gateway version
 
-This page was checked against SQL Gateway Composer `0a4ef5ec34597b30b1bcadbfe3375c728ef8affb`
+This page was checked against SQL Gateway Composer `7d816880cb068e43f4673c07b84ae87b88993221`
 (`sql-gateway-composer.commit`). At that version:
 
-* **Sessions of their own:** an asynchronous transaction that follows a committed synchronous one on the same session
-  is lost without an error (GF-1). Save a synchronous aggregate and an asynchronous one on sessions of their own, as
-  section 2 does; a later gateway version fixes it (`pin-the-gateway-that-refuses-a-different-resend` updates this
-  page).
-* **A missing grant:** a write refused with `E-SGC-122` because the application's login lacks a grant is taken once the
-  DBA granted it: retry it then, at once or after one second.
+* **A missing grant:** the gateway decides an asynchronous write from a snapshot of the grants and refuses one the
+  application's login may not make with `E-SGC-122`; it reads the grants again at once before it refuses, so a retry
+  after the DBA granted the privilege is taken, within a second. When the gateway cannot read the grants, the write is
+  refused with `E-SGC-125`, which may be retried.
+* **Plain writes only:** an asynchronous write that reads another relation, such as `ON CONFLICT` or a subquery, is
+  refused with `E-SGC-126`; the repository never writes one. Write such a statement synchronously.
 
 ## 9. Error codes
 
@@ -184,6 +195,7 @@ This page was checked against SQL Gateway Composer `0a4ef5ec34597b30b1bcadbfe337
 | `E-SGR-SPR-9` | Giving a table its version guard failed. | Call guardVersions() once the migrations ran and before the first transaction, and let the application's login own the table, as it does when its migrations create it; without the guard a stale asynchronous save would be lost unnoticed. |
 | `E-SGR-SPR-10` | The aggregate registered an event that is no domain event of it. | Annotate the event with @DomainEvent(aggregate = ...) naming this aggregate, and register it only on that aggregate. |
 | `E-SGR-SPR-11` | The event has no recording time. | Annotate the event's time field (an Instant) with @RecordedAt and set it once per business operation, so that a resend repeats it. |
+| `E-SGR-SPR-12` | The gateway refused the transaction because another one holds its idempotency key, and applied none of it. | Find the aggregates again and save the change on the stored version; never resend the refused transaction, and set the time of an event once per business operation, so that a true resend stays the same. |
 | `E-SGR-SQL-1` | A native query cannot be read as SQL. | Write one SELECT statement in the SQL of PostgreSQL. |
 | `E-SGR-SQL-2` | A native query is not a SELECT. | Write the aggregates through the library; a native query only reads. |
 | `E-SGR-SQL-3` | A native query names a table the semantic model does not have. | Name a table of the model: <tables>. |

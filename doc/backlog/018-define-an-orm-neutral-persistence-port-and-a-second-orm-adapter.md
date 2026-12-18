@@ -28,6 +28,8 @@ The demo runs on a second ORM through the persistence port. The example is chose
 * The persistence scenarios pass with the second adapter.
 * Every adapter of the port records the registered domain events with their change, and a test of the port proves it
   for each adapter (review of the plan before merging GH-30, maintainer, 2026-12-18).
+* Every adapter of the port maps a commit the gateway refuses for a different transaction under a used key to
+  `E-SGR-SPR-12`, as `SemanticGraphTransactionManager` does for Spring; `GatewayAnswers` moves into the ORM-neutral core (review of the plan before merging GH-38, maintainer, 2026-12-18: "confirm all").
 
 ## Tasks
 

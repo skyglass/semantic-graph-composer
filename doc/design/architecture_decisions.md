@@ -507,13 +507,16 @@ names the identity only. The gateway keeps the refused transaction as a dead let
 none of its writes, so a booking is applied whole or not at all. An asynchronous delete first sets the next version,
 which the guard checks, then deletes at it. An update that does not write the version column, such as a migration's
 backfill, passes. The guard is one idempotent `DO` statement under an advisory lock, created by
-`SemanticGraphRepositories.guardVersions()` (or by a repository asked for outside a transaction) in autocommit, because
-at `0a4ef5e` a committed synchronous transaction makes the gateway lose the session's next asynchronous one (OI-14).
+`SemanticGraphRepositories.guardVersions()` (or by a repository asked for outside a transaction) on a connection of its
+own, committed at once (in autocommit until GF-1 was fixed in the pinned gateway, OI-14).
 `SemanticGraphRepositories.outcome(key)` reads the gateway's dead letters and answers `E-SGR-SPR-7` for a conflict,
 `E-SGR-SPR-8` for another refusal, so the application finds the aggregates again and saves anew, never resending the
-refused transaction (maintainer, 2026-12-17, GH-25 option A). Limits: two instances that change one version of the
-same first aggregate send one key, which the gateway takes as a resend until its digest check; a stale update of a
-row already deleted changes nothing.
+refused transaction (maintainer, 2026-12-17, GH-25 option A). Two instances that change one version of the same first
+aggregate send one key: since the pin `7d81688` the gateway keeps a digest of each key's first transaction and refuses
+another under the key at `COMMIT` (`E-SGC-131`), applying none of it; the repository maps the refusal to `E-SGR-SPR-12`
+when it commits itself, and `SemanticGraphTransactionManager`, the JDBC transaction manager the Spring Boot
+auto-configuration provides, maps it when an application's transaction commits, since only the transaction manager sees
+that commit (GH-38, maintainer, 2026-12-18: "confirm a"). A stale update of a row already deleted changes nothing.
 
 Status: draft
 
@@ -727,6 +730,22 @@ first page is `doc/user-guide/aggregate-repository.md`, checked by `UserGuideSni
 against Money Trail (GH-36); every page follows before the library is published (`publish-the-library-to-maven-central`).
 The test lives in the demo, whose trace is its own, so the library's trace cannot see it yet; the issue that covers every
 page promotes this decision to `draft` with a test the library's trace reads.
+
+Status: proposed
+
+Covers:
+- `constr~spec-driven-development~1`
+
+#### ADR-41: The build reasons over the specification and refuses an inconsistent one
+`dsn~build-reasons-over-the-specification~1`
+
+The specification is stated knowledge, like an ontology's axioms: scenarios, `model.md`, rules, and processes. The
+build acts as its reasoner. It infers what the statements imply (the domain model from the scenarios; the inferred
+model under OWL 2 RL, written apart from the stated one) and refuses a specification that contradicts itself, naming
+the smallest set of statements that conflict, so one contradiction is found and explained when it is written, not
+later by a failing test. Code and schema are inferences written out ahead of time; a model change writes them again
+(the migration). Stores answer closed-world: a missing fact is false there, as in Gherkin, SQL, and shapes.
+Enforced by `check-the-ontologys-quality-in-the-build` (review of chapter 1 again, maintainer, 2026-12-18).
 
 Status: proposed
 

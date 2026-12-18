@@ -26,6 +26,10 @@ Saving a demo aggregate updates its vertices and edges in the same transaction. 
 * The scenarios of `graph-projector` pass.
 * A change delivered twice changes the graph once.
 * Once the gateway takes graph writes into its write log (OI-13 b), they are written asynchronously with their parameters and replayed from the log, and its contract test is turned around; until then they are written synchronously.
+* **Grants of a graph write (review of the plan before merging GH-38, maintainer, 2026-12-18: "confirm all"):** since the pin `7d81688` the gateway decides an asynchronous write from a grant
+  snapshot and refuses one that calls a function outside `pg_catalog` (`E-SGC-126`), which `cypher()` of `ag_catalog`
+  is; the note OI-13 b asks the gateway for a way to decide the grants of a graph write too, and graph writes stay
+  synchronous until both exist.
 
 ## Tasks
 

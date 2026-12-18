@@ -23,6 +23,28 @@ Feature: idempotent-asynchronous-writer
     Then the gateway takes the transaction with the key "Payment:p-2:2" as a new one
     And the payment "p-2" has the amount 40 at version 2
 
+  @gateway
+  @id:scn~persistence.idempotent-asynchronous-writer-refuses-a-different-save-under-a-used-key~1
+  # Covers: req~write-aggregates-asynchronously-with-idempotency-keys~1
+  # Needs: at
+  Scenario: Refuse a different save under an idempotency key the gateway already holds
+    Given the aggregate "Payment" with asynchronous writes, identity "paymentId", and attribute "amount" of type "DECIMAL"
+    And the application saved the new payment "p-3" of 30
+    When another instance saves the new payment "p-3" of 40
+    Then the save fails with "E-SGR-SPR-12" naming the key "Payment:p-3:1"
+    And the payment "p-3" has the amount 30 at version 1
+
+  @gateway
+  @id:scn~persistence.idempotent-asynchronous-writer-refuses-a-different-save-under-a-used-key-in-a-transaction~1
+  # Covers: req~write-aggregates-asynchronously-with-idempotency-keys~1
+  # Needs: at
+  Scenario: Refuse a different save under a used key in a transaction of the application
+    Given the aggregate "Payment" with asynchronous writes, identity "paymentId", and attribute "amount" of type "DECIMAL"
+    And the application saved the new payment "p-4" of 30
+    When another instance saves the new payment "p-4" of 40 in a transaction of the application
+    Then the save fails with "E-SGR-SPR-12" naming the key "Payment:p-4:1"
+    And the payment "p-4" has the amount 30 at version 1
+
   @id:scn~persistence.idempotent-asynchronous-writer-refuses-an-asynchronous-aggregate-without-a-version~1
   # Covers: req~write-aggregates-asynchronously-with-idempotency-keys~1
   # Needs: at

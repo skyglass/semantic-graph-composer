@@ -399,6 +399,13 @@ public final class SemanticGraphRepository<T, I> {
             }
             transaction.keyed |= key.isPresent();
         } catch (final SQLException exception) {
+            // The gateway refuses a different transaction under a used key at COMMIT (GH-38); inside an application's
+            // transaction, SemanticGraphTransactionManager maps it.
+            final Optional<SemanticGraphException> keyInUse = SemanticGraphRepositories
+                    .differentTransactionUnderAUsedKey(exception);
+            if (keyInUse.isPresent()) {
+                throw keyInUse.get();
+            }
             throw new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-5", "Saving the " + this.concept.name() + " "
                     + identity + " failed: " + exception.getMessage(), "Check the connection to the gateway; an "
                             + "aggregate with asynchronous writes can be saved again with the same version, and the "

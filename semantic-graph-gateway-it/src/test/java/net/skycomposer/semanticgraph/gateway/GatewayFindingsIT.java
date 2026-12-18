@@ -23,13 +23,10 @@ import net.skycomposer.semanticgraph.test.gateway.GatewayEnvironment.TestSchema;
 import net.skycomposer.semanticgraph.test.gateway.SemanticGraphTest;
 
 /**
- * Behaviour of the pinned gateway that the library works around: each test asserts what the gateway should answer and
- * fails until it does. They are tagged {@code pending}, so the build leaves them out, and {@code gateway-finding}, so
- * they run on demand:
- * {@code ./mvnw verify -Psql-gateway-composer -pl semantic-graph-gateway-it -Dtest.excludeTags=none
- * -Dgroups=gateway-finding}. When one passes, the library drops its workaround and the test joins the gateway contract.
+ * Findings about the gateway that the library once worked around, kept as tests of the pinned gateway once fixed. GF-1
+ * was fixed by the gateway's PR #89 and holds since the pin 7d81688; a new finding starts here tagged {@code pending},
+ * and runs on demand with {@code -Dtest.excludeTags=none -Dgroups=gateway-finding} until the gateway fixes it.
  */
-@Tag("pending")
 @Tag("gateway-finding")
 @SemanticGraphTest(schema = "finding")
 class GatewayFindingsIT {
@@ -45,7 +42,7 @@ class GatewayFindingsIT {
     }
 
     @Test
-    @DisplayName("GF-1, seen on gateway 0a4ef5e: an asynchronous transaction after a committed synchronous one on the"
+    @DisplayName("GF-1, seen on gateway 0a4ef5e and fixed since 7d81688: an asynchronous transaction after a committed synchronous one on the"
             + " same session is acknowledged with W-SGC-96 and applied")
     void appliesAnAsynchronousTransactionAfterACommittedSynchronousOne() throws SQLException {
         final String id = UUID.randomUUID().toString();

@@ -13,7 +13,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCustomizer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import net.skycomposer.semanticgraph.model.SemanticGraphException;
 import net.skycomposer.semanticgraph.model.SemanticModel;
@@ -24,7 +26,8 @@ import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
 // [utest -> dsn~spring-boot-auto-configuration~1]
 class SemanticGraphAutoConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(SemanticGraphAutoConfiguration.class))
+            .withConfiguration(AutoConfigurations.of(SemanticGraphAutoConfiguration.class,
+                    SemanticGraphTransactionManagerAutoConfiguration.class))
             .withClassLoader(CompiledModel.of("Customer", "customerId", false));
 
     @Test
@@ -66,6 +69,18 @@ class SemanticGraphAutoConfigurationTest {
                 () -> context.getBean(SemanticGraphTemplate.class).nativeQuery("missing", Map.of()))
                 .isInstanceOf(SemanticGraphException.class).hasMessageStartingWith("E-SGR-SPR-1:")
                 .hasMessageContaining("semanticgraph/queries/missing.sql"));
+    }
+
+    // [utest -> dsn~stale-asynchronous-saves-refused-at-apply~1]
+    @Test
+    void offersTheTransactionManagerThatAnswersARefusedCommitAndGivesWayToTheApplicationsOwn() {
+        this.runner.withBean(DataSource.class, SimpleDriverDataSource::new).run(context -> assertThat(context)
+                .hasSingleBean(SemanticGraphTransactionManager.class));
+        this.runner.withBean(DataSource.class, SimpleDriverDataSource::new)
+                .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(
+                        new SimpleDriverDataSource()))
+                .run(context -> assertThat(context).doesNotHaveBean(SemanticGraphTransactionManager.class)
+                        .hasSingleBean(PlatformTransactionManager.class));
     }
 
     @Test

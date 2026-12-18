@@ -77,6 +77,42 @@ public abstract class GatewayContract {
         }
     }
 
+    // [utest -> dsn~stale-asynchronous-saves-refused-at-apply~1]
+    @Test
+    void refusesADifferentTransactionUnderAUsedKeyAtCommitAndTakesTheSameOneAsAResend() throws SQLException {
+        final String id = UUID.randomUUID().toString();
+        final String key = "Contract:" + id + ":1";
+        final String marker = "/* sgc: async key='" + key + "' */ ";
+        final String insert = "INSERT INTO " + table() + " (id, label) VALUES ('" + id + "', 'first')";
+
+        committed(marker + insert, GatewayStandIn.ASYNCHRONOUS + " UPDATE " + table() + " SET label = 'second' WHERE id = '"
+                + id + "'");
+        committed(marker + insert, GatewayStandIn.ASYNCHRONOUS + " UPDATE " + table() + " SET label = 'second' WHERE id = '"
+                + id + "'");
+        for (final String other : List.of(GatewayStandIn.ASYNCHRONOUS + " UPDATE " + table()
+                + " SET label = 'other value' WHERE id = '" + id + "'", GatewayStandIn.ASYNCHRONOUS + " DELETE FROM "
+                        + table() + " WHERE id = '" + id + "'")) {
+            assertThatThrownBy(() -> committed(marker + insert, other)).as(other)
+                    .isInstanceOfSatisfying(SQLException.class, refusal -> assertThat(refusal.getSQLState())
+                            .isEqualTo("22023"))
+                    .hasMessageContaining("E-SGC-131").hasMessageContaining(key);
+        }
+    }
+
+    private void committed(final String first, final String second) throws SQLException {
+        try (Connection connection = gateway().getConnection(); Statement statement = connection.createStatement()) {
+            connection.setAutoCommit(false);
+            try {
+                statement.executeUpdate(first);
+                statement.executeUpdate(second);
+            } catch (final SQLException refused) {
+                connection.rollback();
+                throw new AssertionError("refused at a statement, not at COMMIT: " + refused.getMessage(), refused);
+            }
+            connection.commit();
+        }
+    }
+
     @Test
     void answersASynchronousWriteWithItsRowCount() throws SQLException {
         try (Connection connection = gateway().getConnection(); Statement statement = connection.createStatement()) {
