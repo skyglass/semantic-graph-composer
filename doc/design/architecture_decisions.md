@@ -229,6 +229,25 @@ Needs: impl, utest
 Covers:
 - `constr~one-semantic-model-for-every-store~1`
 
+#### ADR-42: Declared queries in a semantic graph query language over the ontology's names
+`dsn~semantic-graph-query-language-over-the-ontologys-names~1`
+
+A client application reads its data with queries in the words of its ontology, never in raw SQL (maintainer,
+2026-12-19). The language is the read-only part of openCypher, aligned with ISO GQL, over the ontology's own names:
+node labels are concepts, relationship types the model's relationships, properties its attributes. A query is parsed
+into a `SemanticQuery` and resolved once into its `QueryPath`, so the translators of ADR-8 answer it from the
+relational schema, the property graph, or the analytical database interchangeably; clauses that write are refused.
+Options weighed: openCypher/GQL (chosen: the graph already runs openCypher on Apache AGE, GQL is the ISO standard of
+property-graph queries, and its patterns read like the model's relationships); SPARQL (the standard of RDF and Linked
+Data, but triple patterns over IRIs fit the property graph and the relational schema poorly; kept as a later import and
+export path); a language of the project's own (no tools, no standard, nothing a developer knows already). Enforced by
+`declare-semantic-graph-queries-on-the-librarys-own-repositories`.
+
+Status: proposed
+
+Covers:
+- `constr~one-semantic-model-for-every-store~1`
+
 #### ADR-18: The property graph is a projection of the relational state
 `dsn~property-graph-is-a-projection-of-the-relational-state~1`
 

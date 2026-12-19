@@ -26,6 +26,8 @@
 | Schema generation | the version of what the library's SQL module writes for a semantic model (`SqlDatabase.SCHEMA_GENERATION`); every released model records the one its migration was written with, so that migration stays as released and the next one adds what a newer generation brings (ADR-39) |
 | Closing event | the domain event recorded when an aggregate is deleted, at the version its deletion advances to |
 | Semantic query | a question in the words of the semantic model: start at a concept, filter, follow relationships, select (`SemanticQuery`) |
+| Semantic graph query language | the read-only part of openCypher over the ontology's own names, in which a declared query is written; parsed into a semantic query and answered from SQL, the graph, or the analytical database alike (ADR-42, planned) |
+| Declared query | a read written in the semantic graph query language on a method of the library's repository (`@SemanticGraphQuery`, planned) |
 | Property graph | vertices and edges with properties; here Apache AGE on PostgreSQL |
 | Asynchronous write | a write that SQL Gateway Composer answers once it is durable in its write log and applies later in a batch |
 | Aggregate version | the number of saves of an aggregate, 1 after its first; every save writes the version it loaded plus one (`@AggregateVersion`) |

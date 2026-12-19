@@ -17,6 +17,7 @@ Let an analyst query the current state and the state as of any past time of ever
 ## Dependencies
 
 * `replay-from-event-sourcing-checkpoints`
+* `declare-semantic-graph-queries-on-the-librarys-own-repositories`
 
 ## Demo Slice (the driving example)
 
@@ -27,6 +28,9 @@ The history of one demo aggregate is queried in the analytical database. The exa
 * The scenarios of `analytical-state-reader` pass.
 * Money Trail's four money flow reports (`semanticgraph/queries/*.sql`) run unchanged on the analytical database and
   give the same rows as through the gateway (review of the plan before merging GH-34, maintainer, 2026-12-18).
+* A query declared in the semantic graph query language (`@SemanticGraphQuery`, ADR-42) runs on the analytical
+  database too, also as of a past time, and gives the same rows as from the relational schema for the current state
+  (maintainer, 2026-12-19).
 
 ## Tasks
 
