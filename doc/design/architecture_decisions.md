@@ -487,7 +487,12 @@ asynchronous writes and no version (`E-SGR-PROC-11`). A synchronous save changes
 and is refused when another instance changed it (`E-SGR-SPR-2`); an asynchronous save has no row count, so its version
 guard refuses a stale one at apply (ADR-36), and two instances that change one version send one key, which the gateway
 takes as a resend until it compares the statements (note for SQL Gateway Composer). Hibernate's statements carry no values, so its key is
-`give-hibernate-writes-their-idempotency-keys` (maintainer, 2026-12-17, GH-19).
+`give-hibernate-writes-their-idempotency-keys` (maintainer, 2026-12-17, GH-19). A key whose transaction was refused
+is never applied again, so after the repositories read a refusal of a key, the next save of that aggregate at that
+version is sent under the retry key `<Aggregate>:<identity>:<version>:<n>` (n from 2), and a resend without a refusal
+read keeps the key it was sent under; the attempts live in memory, so after a restart the application reads the
+outcome before it saves again (GH-42, maintainer, 2026-12-19: D4 option A). Every transaction also carries a deadline
+on its keyed marker (`semantic-graph.async.deadline`, 30 s by default), after which the gateway never applies it.
 
 Status: draft
 

@@ -207,6 +207,61 @@ public class RepositoryThroughTheGatewaySteps {
         assertThat(this.refused.getMessage()).contains(aggregate, decision);
     }
 
+    // [at -> scn~persistence.aggregate-repository-refuses-a-save-the-gateway-did-not-apply-by-its-deadline~1]
+    // [itest -> dsn~stale-asynchronous-saves-refused-at-apply~1]
+    @When("the application pays {int} from {string} with the payment {string} under a deadline of {int} ms")
+    public void payUnderADeadline(final int amount, final String wallet, final String payment, final int deadline) {
+        pay(this.repositories.deadline(Duration.ofMillis(deadline)), this.session, wallets(this.repositories)
+                .findById(wallet).orElseThrow(), payment, amount);
+    }
+
+    @Then("the outcome of the payment {string}, awaited without a timeout, is refused with {string} naming its key")
+    public void refusedAtItsDeadline(final String payment, final String code) {
+        // Without a timeout, awaitOutcome waits for the deadline and 5 s more, so it never answers pending here.
+        final SaveOutcome late = this.repositories.deadline(Duration.ofMillis(1)).awaitOutcome(this.keys.get(payment));
+        assertThat(late.state()).isEqualTo(SaveOutcome.State.REFUSED);
+        assertThat(late.refusal().orElseThrow().code()).isEqualTo(code);
+        assertThat(late.refusal().orElseThrow().getMessage()).contains(this.keys.get(payment), "deadline passed");
+    }
+
+    @Then("the wallet {string} holds {int} at version {int}, and the payment {string} is not stored")
+    public void nothingOfTheLateTransaction(final String wallet, final int balance, final int version,
+            final String payment) {
+        final Wallet stored = wallets(this.repositories).findById(wallet).orElseThrow();
+        assertThat(stored.balance).isEqualByComparingTo(BigDecimal.valueOf(balance));
+        assertThat(stored.version).isEqualTo(version);
+        assertThat(payments().findById(payment)).isEmpty();
+    }
+
+    // [at -> scn~persistence.aggregate-repository-saves-again-under-a-retry-key-after-a-refusal~1]
+    // [itest -> dsn~idempotency-keys-from-the-aggregates-identity-and-version~1]
+    @Given("the application paid {int} from {string} with the payment {string} under a deadline of {int} ms, and read its refusal")
+    public void paidLateAndReadTheRefusal(final int amount, final String wallet, final String payment,
+            final int deadline) {
+        payUnderADeadline(amount, wallet, payment, deadline);
+        assertThat(this.repositories.awaitOutcome(this.keys.get(payment), APPLIED).refusal().orElseThrow().code())
+                .isEqualTo("E-SGR-SPR-17");
+    }
+
+    @When("it finds {string} again and pays {int} with the payment {string} again")
+    public void paysAgain(final String wallet, final int amount, final String payment) {
+        pay(this.repositories, this.session, wallets(this.repositories).findById(wallet).orElseThrow(), payment,
+                amount);
+    }
+
+    @Then("the payment {string} was sent under its key with the attempt {int}, and its outcome is applied")
+    public void sentUnderTheRetryKey(final String payment, final int attempt) {
+        assertThat(this.keys.get(payment)).isEqualTo(WriteMarker.idempotencyKey("Payment", payment, 1) + ":"
+                + attempt);
+        assertThat(this.repositories.awaitOutcome(this.keys.get(payment), APPLIED)).isEqualTo(SaveOutcome.APPLIED);
+    }
+
+    @Then("the wallet {string} holds {int} at version {int}, and the payment {string} is stored")
+    public void paidOnce(final String wallet, final int balance, final int version, final String payment) {
+        nothingOfTheLateTransaction(wallet, balance, version, "p-none");
+        assertThat(payments().findById(payment)).isPresent();
+    }
+
     @Then("the outcome of the payment {string} is applied")
     public void appliedOutcome(final String payment) {
         assertThat(this.otherRepositories.awaitOutcome(this.keys.get(payment), APPLIED))
@@ -318,14 +373,19 @@ public class RepositoryThroughTheGatewaySteps {
 
     @Then("the gateway answers that the transaction with the key {string} was in its write log already")
     public void answeredAsResend(final String key) {
-        assertThat(this.session.statements().getFirst()).startsWith("/* sgc: async key='" + key + "' */ INSERT");
+        assertThat(this.session.statements().getFirst()).startsWith(marker(key) + "INSERT");
         assertThat(this.session.warnings()).anySatisfy(warning -> assertThat(warning).contains("W-SGC-96",
                 "in the write log", "already"));
     }
 
+    /** The marker of a transaction's first write: its key and the repositories' deadline. */
+    private String marker(final String key) {
+        return WriteMarker.asynchronous(Optional.of(key), Optional.of(this.repositories.deadline()));
+    }
+
     @Then("the gateway takes the transaction with the key {string} as a new one")
     public void answeredAsNew(final String key) {
-        assertThat(this.session.statements().getFirst()).startsWith("/* sgc: async key='" + key + "' */ UPDATE");
+        assertThat(this.session.statements().getFirst()).startsWith(marker(key) + "UPDATE");
         assertThat(this.session.warnings()).isNotEmpty().allSatisfy(warning -> assertThat(warning)
                 .contains("W-SGC-96").doesNotContain("already"));
     }

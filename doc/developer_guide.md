@@ -236,7 +236,9 @@ application's data source:
   (`repository.idempotencyKey(saved)`): applied, pending, unchanged (`E-SGR-SPR-13`, a statement that had to change a
   row changed none), refused with `E-SGR-SPR-7` (another save changed it first; find it again and save anew) or
   `E-SGR-SPR-8`, or unknown. The repositories ask the gateway's `SHOW GATEWAY OUTCOME` on a connection of their own, so
-  the login needs no grant on the dead letters; `deadLetters(table)` is deprecated.
+  the login needs no grant on the dead letters; `deadLetters(table)` is deprecated. Each transaction carries a deadline
+  (`deadline(Duration)`, 30 s): a late one is refused with `E-SGR-SPR-17`, and after a refusal is read the next save of
+  the aggregate at that version goes under a retry key (`<key>:<n>`, ADR-35).
 * **Switching releases (ADR-24):** the statements leave out every attribute deprecated for removal that the release's
   uses file (`uses-<release>.json`) says the client no longer uses, so the next release may drop its column while this
   one runs; without a uses file every attribute stays in. A client refuses to start against a database two or more

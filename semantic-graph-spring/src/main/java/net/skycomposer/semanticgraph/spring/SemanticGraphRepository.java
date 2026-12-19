@@ -13,6 +13,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -311,7 +312,8 @@ public final class SemanticGraphRepository<T, I> {
      *         {@link SemanticGraphRepositories#outcome(String)} answers for
      */
     public String idempotencyKey(final T saved) {
-        return WriteMarker.idempotencyKey(this.concept.name(), identity(saved), loadedVersion(saved));
+        return this.repositories.lastKey(WriteMarker.idempotencyKey(this.concept.name(), identity(saved),
+                loadedVersion(saved)));
     }
 
     /**
@@ -364,6 +366,8 @@ public final class SemanticGraphRepository<T, I> {
     /** The write mode and key of the Spring transaction that saves aggregates. */
     private static final class WriteTransaction {
         private String first;
+        /** The first aggregate the transaction saved and the version it saves, for an unknown outcome. */
+        private String saved;
         private boolean asynchronous;
         private boolean keyed;
         /** Whether each statement of the transaction must change a row, in order, for its outcome. */
@@ -380,6 +384,7 @@ public final class SemanticGraphRepository<T, I> {
         final WriteTransaction transaction = joined ? joined(dataSource) : new WriteTransaction();
         if (transaction.first == null) {
             transaction.first = this.concept.name();
+            transaction.saved = this.concept.name() + " " + identity + " at version " + version;
             transaction.asynchronous = this.concept.asynchronousWrites();
         } else if (transaction.asynchronous != this.concept.asynchronousWrites()) {
             // [impl -> dsn~asynchronous-writes-by-the-gateways-leading-marker~1]
@@ -390,9 +395,12 @@ public final class SemanticGraphRepository<T, I> {
                             + "the gateway writes a transaction one way only."));
         }
         final Optional<String> key = this.concept.asynchronousWrites() && !transaction.keyed
-                ? Optional.of(WriteMarker.idempotencyKey(this.concept.name(), identity, version)) : Optional.empty();
+                ? Optional.of(this.repositories.keyToSend(WriteMarker.idempotencyKey(this.concept.name(), identity,
+                        version))) : Optional.empty();
         final Connection connection = DataSourceUtils.getConnection(dataSource);
-        final Marking marking = new Marking(key, transaction.expected, mayChangeNoRow());
+        final Marking marking = new Marking(key, transaction.expected, mayChangeNoRow(),
+                Optional.of(this.repositories.deadline()));
+        boolean committing = false;
         key.ifPresent(first -> this.repositories.expect(first, transaction.expected));
         try {
             if (joined) {
@@ -402,12 +410,15 @@ public final class SemanticGraphRepository<T, I> {
                 connection.setAutoCommit(false);
                 try {
                     writes.run(new MarkedConnection(connection, marking).connection());
+                    committing = true;
                     connection.commit();
                 } catch (final SQLException | RuntimeException failure) {
-                    connection.rollback();
+                    quietly(failure, connection::rollback);
                     throw failure;
                 } finally {
-                    connection.setAutoCommit(autoCommit);
+                    if (!connection.isClosed()) {
+                        connection.setAutoCommit(autoCommit);
+                    }
                 }
             }
             transaction.keyed |= key.isPresent();
@@ -419,6 +430,13 @@ public final class SemanticGraphRepository<T, I> {
             if (keyInUse.isPresent()) {
                 throw keyInUse.get();
             }
+            if (!this.concept.asynchronousWrites()) {
+                final Optional<SemanticGraphException> unknown = SemanticGraphRepositories.unknownOutcome(exception,
+                        committing, transaction.saved);
+                if (unknown.isPresent()) {
+                    throw unknown.get();
+                }
+            }
             throw new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-5", "Saving the " + this.concept.name() + " "
                     + identity + " failed: " + exception.getMessage(), "Check the connection to the gateway; an "
                             + "aggregate with asynchronous writes can be saved again with the same version, and the "
@@ -426,6 +444,33 @@ public final class SemanticGraphRepository<T, I> {
         } finally {
             DataSourceUtils.releaseConnection(connection, dataSource);
         }
+    }
+
+    private interface Step {
+        void run() throws SQLException;
+    }
+
+    /** Runs a cleanup after a failure, which stays the failure reported: a lost connection fails the cleanup too. */
+    private static void quietly(final Throwable failure, final Step cleanup) {
+        try {
+            cleanup.run();
+        } catch (final SQLException cleanupFailure) {
+            failure.addSuppressed(cleanupFailure);
+        }
+    }
+
+    /**
+     * @param dataSource the data source of the transaction that commits
+     * @return the first aggregate a synchronous save of the transaction bound to the current thread saved, with its
+     *         version, such as {@code Account MT-01 at version 3}; empty when no repository saved synchronously in it
+     */
+    static Optional<String> savedSynchronouslyIn(final DataSource dataSource) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            return Optional.empty();
+        }
+        return TransactionSynchronizationManager.getResource(new WriteTransactionKey(dataSource))
+                instanceof final WriteTransaction transaction && !transaction.asynchronous
+                        ? Optional.ofNullable(transaction.saved) : Optional.empty();
     }
 
     private static WriteTransaction joined(final DataSource dataSource) {
@@ -480,19 +525,24 @@ public final class SemanticGraphRepository<T, I> {
         private Optional<String> key;
         private final List<Boolean> expected;
         private final Set<String> mayChangeNoRow;
+        private final Optional<Duration> deadline;
 
         Marking(final Optional<String> key) {
-            this(key, new ArrayList<>(), Set.of());
+            this(key, new ArrayList<>(), Set.of(), Optional.empty());
         }
 
-        Marking(final Optional<String> key, final List<Boolean> expected, final Set<String> mayChangeNoRow) {
+        Marking(final Optional<String> key, final List<Boolean> expected, final Set<String> mayChangeNoRow,
+                final Optional<Duration> deadline) {
             this.key = key;
             this.expected = expected;
             this.mayChangeNoRow = mayChangeNoRow;
+            this.deadline = deadline;
         }
 
+        /** @return the marker of the next write: the key and the deadline, which covers the whole transaction, first */
         String next() {
-            final String marker = WriteMarker.asynchronous(this.key);
+            final String marker = WriteMarker.asynchronous(this.key, this.key.isPresent() ? this.deadline
+                    : Optional.empty());
             this.key = Optional.empty();
             return marker;
         }

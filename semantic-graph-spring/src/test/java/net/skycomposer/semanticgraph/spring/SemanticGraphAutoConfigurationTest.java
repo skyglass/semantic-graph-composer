@@ -48,6 +48,15 @@ class SemanticGraphAutoConfigurationTest {
                 });
     }
 
+    // [utest -> dsn~stale-asynchronous-saves-refused-at-apply~1]
+    @Test
+    void bindsTheDeadlineOfAsynchronousTransactionsWithItsDefault() {
+        this.runner.run(context -> assertThat(context.getBean(SemanticGraphProperties.class).async().deadline())
+                .isEqualTo(java.time.Duration.ofSeconds(30)));
+        this.runner.withPropertyValues("semantic-graph.async.deadline=2s").run(context -> assertThat(context
+                .getBean(SemanticGraphProperties.class).async().deadline()).isEqualTo(java.time.Duration.ofSeconds(2)));
+    }
+
     @Test
     void offersThePostgresqlModuleAndAMigratorThatWaitsForGeneratedMigrations() {
         this.runner.withBean(DataSource.class, SimpleDriverDataSource::new).run(context -> {

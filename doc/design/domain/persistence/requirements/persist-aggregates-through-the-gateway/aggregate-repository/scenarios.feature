@@ -96,3 +96,26 @@ Feature: aggregate-repository
     Given a released model whose aggregate "Payment" has asynchronous writes and no version
     When the application asks for the repository of "Payment"
     Then it fails with "E-SGR-SPR-14" naming "Payment" and "ADR-35"
+
+  @gateway
+  @id:scn~persistence.aggregate-repository-refuses-a-save-the-gateway-did-not-apply-by-its-deadline~1
+  # Covers: req~persist-aggregates-through-the-gateway~1
+  # Needs: at
+  Scenario: Refuse a save the gateway did not apply by its deadline
+    Given the aggregates "Payment" and "Wallet" with asynchronous writes
+    And the wallet "w-1" holds 100
+    When the application pays 30 from "w-1" with the payment "p-1" under a deadline of 1 ms
+    Then the outcome of the payment "p-1", awaited without a timeout, is refused with "E-SGR-SPR-17" naming its key
+    And the wallet "w-1" holds 100 at version 1, and the payment "p-1" is not stored
+
+  @gateway
+  @id:scn~persistence.aggregate-repository-saves-again-under-a-retry-key-after-a-refusal~1
+  # Covers: req~persist-aggregates-through-the-gateway~1
+  # Needs: at
+  Scenario: Save again under a retry key after a refusal
+    Given the aggregates "Payment" and "Wallet" with asynchronous writes
+    And the wallet "w-1" holds 100
+    And the application paid 30 from "w-1" with the payment "p-1" under a deadline of 1 ms, and read its refusal
+    When it finds "w-1" again and pays 30 with the payment "p-1" again
+    Then the payment "p-1" was sent under its key with the attempt 2, and its outcome is applied
+    And the wallet "w-1" holds 70 at version 2, and the payment "p-1" is stored
