@@ -570,6 +570,22 @@ Needs: impl, utest, itest
 Covers:
 - `constr~sql-gateway-composer-as-the-database~1`
 
+#### ADR-43: Append-only aggregates are refused changes by the database
+`dsn~append-only-aggregates-refused-changes-by-the-database~1`
+
+An aggregate declared append-only is only inserted, and the database itself refuses every update or delete of its rows,
+not only the library: every table of it gets a trigger `BEFORE UPDATE OR DELETE` that raises SQLSTATE `SGR08`, created
+like the version guard, because the client's Flyway runs with the application's own login, which owns the tables, so
+grants alone would bind nothing (ADR-23). When the application configures a separate migration login, the migration also
+grants the application's role `INSERT` and `SELECT` only. The repository answers `SGR08` and a duplicate identity as
+`E-SGR-SPR-20`; migrations never change a stored row of such an aggregate. Enforced by
+`refuse-changes-to-an-append-only-aggregate` (gap review before merging GH-44, maintainer, 2026-12-19, D1 option A).
+
+Status: proposed
+
+Covers:
+- `constr~sql-gateway-composer-as-the-database~1`
+
 #### ADR-38: Domain events are recorded with their change, in one append-only table per aggregate
 `dsn~events-recorded-with-their-change~1`
 
