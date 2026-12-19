@@ -546,8 +546,22 @@ that commit (GH-38, maintainer, 2026-12-18: "confirm a"). Since GH-40 the outcom
 5 s; it answers a dead letter's SQLSTATE without the database's message, so the guard raises its own, `SGR06`, which
 the outcome maps to `E-SGR-SPR-7`, and a guard created before it is replaced. A stale update of a row already deleted
 changes nothing and is no refusal: the outcome compares the applied row counts with what each statement this process
-sent had to change and answers unchanged (`E-SGR-SPR-13`) when one changed no row; preventing it is
-`keep-a-deleted-aggregate-as-a-tombstone`.
+sent had to change and answers unchanged (`E-SGR-SPR-13`) when one changed no row.
+
+Since GH-44 a delete of such an aggregate keeps its row as a tombstone: one guarded `UPDATE` writes its next version
+and `deleted_at`, clears its optional attributes, and keeps its identity, version, and required values. The guard
+checks the mark before the version, so a stale save of a tombstone raises `SGR07` (`E-SGR-SQL-7`), never `SGR06`, and
+a `BEFORE INSERT` check of the same guard refuses a new aggregate with a deleted identity; the outcome maps `SGR07` to
+`E-SGR-SPR-19`, and a guard without `SGR07` is replaced in place. `findById` and the semantic queries leave
+tombstones out of what a query asks for but follow references into them (D6); a native query must name `deleted_at` for
+every table with tombstones it reads, except one joined only on its identity, following a reference (`E-SGR-SQL-8`).
+Instances of an earlier release would read a tombstone as live, so deletes leave tombstones only when the schema has
+the mark (generation 3, ADR-39) and the release before the client's has it too (or no earlier release is on the class
+path), or once the operator turns them on after the rollout (`SemanticGraphRepositories.tombstones(boolean)`); until
+then they remove the row and a stale save is answered unchanged (D4 option A, maintainer, 2026-12-19). Evidence
+(GH-44): `AggregateStatementTranslatorTest`, `SchemaChangeTest`, `TombstonesInQueriesTest`, `NativeQueryCheckTest`,
+`TombstoneRuleTest`, `SaveOutcomeThroughTheGatewayTest`, the scenarios `keeps-a-deleted-aggregate-as-a-tombstone` and
+`refuses-a-new-aggregate-with-the-identity-of-a-deleted-one` through the gateway, and `MoneyTrailClosedAccountIT`.
 
 Status: draft
 
@@ -588,7 +602,8 @@ Covers:
 A released migration never changes (ADR-23, `E-SGR-MIG-6`), but a newer library may write more for the same model:
 the event tables of ADR-38 are the first case, since a model released before them already had events. The library
 therefore numbers what its SQL module writes as a schema generation (`SqlDatabase.SCHEMA_GENERATION`: 1, tables, link
-tables, and indexes; 2, also the event tables), and every released model records the generation its migration was
+tables, and indexes; 2, also the event tables; 3, also the column `deleted_at` of the tables of aggregates with
+asynchronous writes and a version, the mark of a tombstone, GH-44), and every released model records the generation its migration was
 written with (`schemaGeneration` in `model-<major>.<minor>.json`; a file without it is generation 1). The build writes
 every released migration again with its recorded generation, so it stays as released, and the next migration both
 applies the model's change and brings the released tables up to the current generation, such as the event tables of

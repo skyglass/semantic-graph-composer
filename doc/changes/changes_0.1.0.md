@@ -27,6 +27,7 @@ translated into SQL and into Apache AGE's property graph, with Hibernate and Spr
 * GH-38: Pin the Gateway That Refuses a Different Resend
 * GH-40: Refuse a Save That Changes No Row
 * GH-42: Give an Asynchronous Save a Deadline
+* GH-44: Keep a Deleted Aggregate as a Tombstone
 
 ## Refactoring
 

@@ -75,9 +75,34 @@ Feature: aggregate-repository
     Given the aggregates "Payment" and "Wallet" with asynchronous writes
     And the wallet "w-1" holds 100
     And two instances loaded the wallet "w-1" at version 1
+    And their deletes remove rows, because an instance of the release before theirs may still run
     When the first instance deletes "w-1", and then the second pays 50 from "w-1" with the payment "p-2"
     Then the outcome of the payment "p-2" is unchanged with "E-SGR-SPR-13" naming its statement 2
     And the payment "p-2" is stored, and the wallet "w-1" is not
+
+  @gateway
+  @id:scn~persistence.aggregate-repository-keeps-a-deleted-aggregate-as-a-tombstone~1
+  # Covers: req~persist-aggregates-through-the-gateway~1
+  # Needs: at
+  Scenario: Keep a deleted aggregate as a tombstone and refuse a stale save of it
+    Given the aggregates "Payment" and "Wallet" with asynchronous writes
+    And the wallet "w-1" holds 100
+    And two instances loaded the wallet "w-1" at version 1
+    When the first instance deletes "w-1", and then the second pays 50 from "w-1" with the payment "p-2"
+    Then the outcome of the payment "p-2" is refused with "E-SGR-SPR-19" naming its key
+    And "w-1" is not found, its tombstone keeps version 2 without its balance, and the payment "p-2" is not stored
+
+  @gateway
+  @id:scn~persistence.aggregate-repository-refuses-a-new-aggregate-with-the-identity-of-a-deleted-one~1
+  # Covers: req~persist-aggregates-through-the-gateway~1
+  # Needs: at
+  Scenario: Refuse a new aggregate with the identity of a deleted one
+    Given the aggregates "Payment" and "Wallet" with asynchronous writes
+    And the wallet "w-1" holds 100
+    And the application deleted "w-1"
+    When another instance saves the new payment "p-9" and a new wallet "w-1" holding 10 in one transaction
+    Then the outcome of the payment "p-9" is refused with "E-SGR-SPR-19" naming its key
+    And "w-1" is not found, its tombstone keeps version 2 without its balance, and the payment "p-9" is not stored
 
   @gateway
   @id:scn~persistence.aggregate-repository-reports-an-outcome-the-gateway-does-not-answer-as-unknown~1

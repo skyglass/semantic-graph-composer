@@ -158,6 +158,46 @@ public class RepositoryThroughTheGatewaySteps {
         pay(this.otherRepositories, this.otherSession, this.loaded.get("second"), payment, amount);
     }
 
+    @Given("their deletes remove rows, because an instance of the release before theirs may still run")
+    public void deletesRemoveRows() {
+        // Before the switch, a delete removes the row, so a stale save changes no row (D4).
+        this.repositories = this.repositories.tombstones(false);
+        this.otherRepositories = this.otherRepositories.tombstones(false);
+    }
+
+    @Given("the application deleted {string}")
+    public void deleted(final String wallet) {
+        final Wallet stored = wallets(this.repositories).findById(wallet).orElseThrow();
+        wallets(this.repositories).delete(stored);
+        assertThat(this.repositories.awaitOutcome(WriteMarker.idempotencyKey("Wallet", wallet, stored.version + 1),
+                APPLIED)).isEqualTo(SaveOutcome.APPLIED);
+    }
+
+    // [at -> scn~persistence.aggregate-repository-refuses-a-new-aggregate-with-the-identity-of-a-deleted-one~1]
+    // [itest -> dsn~stale-asynchronous-saves-refused-at-apply~1]
+    @When("another instance saves the new payment {string} and a new wallet {string} holding {int} in one transaction")
+    public void newWalletWithADeletedIdentity(final String payment, final String wallet, final int balance) {
+        final Payment paid = new Payment(payment, balance);
+        new TransactionTemplate(new SemanticGraphTransactionManager(this.otherSession.dataSource()))
+                .executeWithoutResult(status -> {
+                    this.otherRepositories.repository(Payment.class).save(paid);
+                    wallets(this.otherRepositories).save(new Wallet(wallet, balance));
+                });
+        this.keys.put(payment, this.otherRepositories.<Payment, String>repository(Payment.class).idempotencyKey(paid));
+    }
+
+    // [at -> scn~persistence.aggregate-repository-keeps-a-deleted-aggregate-as-a-tombstone~1]
+    @Then("{string} is not found, its tombstone keeps version {int} without its balance, and the payment {string} is not stored")
+    public void tombstone(final String wallet, final int version, final String payment) {
+        assertThat(wallets(this.repositories).findById(wallet)).isEmpty();
+        final Map<String, Object> row = jdbc().queryForMap("SELECT version, balance, deleted_at FROM "
+                + this.schema.schema() + ".wallet WHERE wallet_id = ?", wallet);
+        assertThat(row.get("version")).isEqualTo((long) version);
+        assertThat(row.get("balance")).isNull();
+        assertThat(row.get("deleted_at")).isNotNull();
+        assertThat(payments().findById(payment)).isEmpty();
+    }
+
     @Then("the outcome of the payment {string} is unchanged with {string} naming its statement {int}")
     public void unchangedOutcome(final String payment, final String code, final int statement) {
         final SaveOutcome outcome = this.otherRepositories.awaitOutcome(this.keys.get(payment), APPLIED);

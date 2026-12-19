@@ -17,10 +17,15 @@ import net.skycomposer.semanticgraph.model.query.SemanticQuery;
 public interface SqlDatabase {
     /**
      * The generation of the relational schema this library writes (ADR-39): 1, the tables, link tables, and indexes of
-     * the concepts; 2 adds the event table of every aggregate with domain events (ADR-38). A released model records
+     * the concepts; 2 adds the event table of every aggregate with domain events (ADR-38); 3 adds the mark of a deleted
+     * aggregate's tombstone to the table of every aggregate with asynchronous writes and a version
+     * (keep-a-deleted-aggregate-as-a-tombstone). A released model records
      * the generation its migration was written with, so a released migration is always written the same way again.
      */
-    int SCHEMA_GENERATION = 2;
+    int SCHEMA_GENERATION = 3;
+
+    /** The first schema generation whose tables keep a deleted aggregate as a tombstone. */
+    int TOMBSTONES_GENERATION = 3;
 
     /** @return the database product, as its JDBC driver names it, such as {@code PostgreSQL} */
     String product();
@@ -65,15 +70,39 @@ public interface SqlDatabase {
      *                (ADR-24); an attribute that is not deprecated stays in the statements
      * @return the statements that save, find, and delete one instance of the aggregate
      */
+    default AggregateStatements aggregateStatements(final SemanticModel model, final String concept,
+            final Optional<String> schema, final Set<String> leftOut) {
+        return aggregateStatements(model, concept, schema, leftOut, SCHEMA_GENERATION);
+    }
+
+    /**
+     * @param model      a valid semantic model
+     * @param concept    the name of an aggregate of it
+     * @param schema     the schema of the tables; the connection's search path when empty
+     * @param leftOut    the attributes deprecated for removal that the client no longer uses
+     * @param generation the schema generation of the tables the client writes, from its released model
+     * @return the statements that save, find, and delete one instance of the aggregate in tables of that generation
+     */
     AggregateStatements aggregateStatements(SemanticModel model, String concept, Optional<String> schema,
-            Set<String> leftOut);
+            Set<String> leftOut, int generation);
 
     /**
      * @param model a valid semantic model
      * @param query a semantic query in its words
      * @return the query's SQL, every value a bound parameter
      */
-    SqlQuery query(SemanticModel model, SemanticQuery query);
+    default SqlQuery query(final SemanticModel model, final SemanticQuery query) {
+        return query(model, query, SCHEMA_GENERATION);
+    }
+
+    /**
+     * @param model      a valid semantic model
+     * @param query      a semantic query in its words
+     * @param generation the schema generation of the tables it reads: from generation 3 it leaves deleted aggregates
+     *                   out of what it asks for, but follows references into them
+     * @return the query's SQL, every value a bound parameter
+     */
+    SqlQuery query(SemanticModel model, SemanticQuery query, int generation);
 
     /**
      * @param query an openCypher query

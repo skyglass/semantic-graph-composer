@@ -53,6 +53,22 @@ public final class Names {
         return snake(concept.name());
     }
 
+    /**
+     * The mark of a deleted aggregate's row, its tombstone: null while it lives (keep-a-deleted-aggregate-as-a-tombstone,
+     * schema generation 3).
+     */
+    public static final String DELETED_AT_COLUMN = "deleted_at";
+
+    /**
+     * @param concept a concept
+     * @return whether its table keeps a deleted aggregate as a tombstone: an aggregate with asynchronous writes and a
+     *         version, whose stale saves its version guard refuses
+     */
+    public static boolean keepsTombstones(final Concept concept) {
+        return concept.kind() == ConceptKind.AGGREGATE && concept.asynchronousWrites()
+                && concept.versionAttribute().isPresent();
+    }
+
     /** The columns of an event table after the aggregate's identity, in order (`record-the-domain-events-of-every-aggregate`). */
     public static final String AGGREGATE_VERSION_COLUMN = "aggregate_version";
     /** The event's place in its change, from 1. */

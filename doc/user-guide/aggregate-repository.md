@@ -48,6 +48,23 @@ accounts.delete(accounts.findById("MT-02").orElseThrow());
 instance changed it meanwhile, the save is refused with `E-SGR-SPR-2` (synchronous) or `E-SGR-SPR-7` (asynchronous).
 `findById` in the session of an asynchronous save waits for the gateway to apply it.
 
+**A deleted aggregate stays as a tombstone.** The delete of an aggregate with asynchronous writes and a version keeps
+its row at the next version with `deleted_at` set; it keeps the identity, the version, and the required values, and
+clears the optional ones. `findById` and the semantic queries no longer find it, but a query that follows a reference
+into it still finds the rows that refer to it, so a history through a deleted aggregate stays whole. The version guard
+refuses every later write of the tombstone, a stale save as well as a new aggregate with its identity
+(`E-SGR-SPR-19`): give a new aggregate a new identity. An aggregate with synchronous writes, or without a version,
+still loses its row.
+
+The tombstones need a schema of the third generation (ADR-39) and a reader that leaves them out, so an instance of an
+earlier release must no longer run. The repositories leave tombstones by themselves when the release before the
+client's has the third generation too, or when the class path has no earlier release; otherwise the operator turns
+them on once the rollout has finished, and off again to remove rows as before:
+
+```java
+SemanticGraphRepositories afterTheRollout = repositories.tombstones(true);
+```
+
 ## 3. Asynchronous writes and their idempotency keys
 
 An aggregate with `@AsynchronousWrites` (Money Trail's Account and Transfer) is written with the gateway's
@@ -120,8 +137,10 @@ version. Find the aggregate again before saving it. A transaction refused with
 `E-SGR-SPR-7` was stale: another save changed its aggregates first. Find them again and save the change again; never
 send the refused transaction again.
 
+* **Refused, deleted:** an aggregate of the transaction was deleted meanwhile and kept as a tombstone, or the
+  transaction inserts a new aggregate with a deleted aggregate's identity (`E-SGR-SPR-19`); none of it took effect.
 * **Unchanged:** the gateway applied the transaction, but a statement that had to change a row changed none, because
-  another instance deleted its aggregate meanwhile; the rest of the transaction took effect (`E-SGR-SPR-13` names the
+  another instance deleted its aggregate meanwhile while deletes still removed rows; the rest of the transaction took effect (`E-SGR-SPR-13` names the
   statements). Correct it, as Money Trail's clerk books a payment back. The repositories know which statements had to
   change a row only for transactions this process sent; for others, they answer applied.
 * **Unknown:** the gateway does not answer the key: it remembers the last 100,000 asynchronous transactions, and a key
@@ -198,6 +217,11 @@ tables and columns of the model, and hold no value written into the SQL. Every v
 constant such as the time zone: Money Trail's `monthly-cash-flow.sql` takes its month with `timezone(:zone, t.booked_at)`,
 never `'UTC'`. A name the class path lacks is refused at run time with `E-SGR-SPR-1`.
 
+A native query reads tombstones too, so it leaves them out itself: the build refuses a query that reads a table with
+tombstones, as what it asks for, without naming its `deleted_at` column (`E-SGR-SQL-8`). Money Trail's reports read
+`transfer t ... WHERE t.deleted_at IS NULL`. A table joined only on its identity, following another table's reference,
+needs no condition, so the money a closed account sent and received stays in the history.
+
 ## 8. The gateway version
 
 This page was checked against SQL Gateway Composer `7d816880cb068e43f4673c07b84ae87b88993221`
@@ -232,9 +256,12 @@ This page was checked against SQL Gateway Composer `7d816880cb068e43f4673c07b84a
 | `E-SGR-SPR-16` | A synchronous save lost its connection, or its commit was cancelled, before the database answered; the gateway may still apply it. | Find the aggregate again before saving it: save the change on the version you find; never send the same save again unread. |
 | `E-SGR-SPR-17` | The gateway did not start to apply an asynchronous transaction before its deadline, and applied none of it. | Find the aggregates again and save them again, which these repositories send under a new key; or give asynchronous transactions a longer deadline (semantic-graph.async.deadline). |
 | `E-SGR-SPR-18` | The deadline of asynchronous transactions is not at least a millisecond. | Give the deadline as a positive duration, such as semantic-graph.async.deadline=30s. |
+| `E-SGR-SPR-19` | The gateway refused the transaction when it applied it, and applied none of it: one of its aggregates was deleted meanwhile, or its identity is a deleted aggregate's. | Do not save the deleted aggregate again: find what is stored, and give a new aggregate a new identity. |
 | `E-SGR-SQL-1` | A native query cannot be read as SQL. | Write one SELECT statement in the SQL of PostgreSQL. |
 | `E-SGR-SQL-2` | A native query is not a SELECT. | Write the aggregates through the library; a native query only reads. |
 | `E-SGR-SQL-3` | A native query names a table the semantic model does not have. | Name a table of the model: <tables>. |
 | `E-SGR-SQL-4` | A native query names a column the semantic model does not have. | Name a column of the model, or add the attribute to the concept first. |
 | `E-SGR-SQL-5` | A native query has a value written into its SQL. | Pass the value as a named parameter, such as :kind, so it is bound and never part of the SQL. |
 | `E-SGR-SQL-6` | The version guard of the table refused a stale save when the gateway applied it; the client reads it in the message of `E-SGR-SPR-7`. | Find it again, apply the change to what is stored, and save it again. |
+| `E-SGR-SQL-7` | The version guard of the table refused a write of a deleted aggregate's tombstone, or an insert of its identity; the client reads it as `E-SGR-SPR-19`. | Find what is stored; give a new aggregate a new identity. |
+| `E-SGR-SQL-8` | A native query reads a table that keeps deleted aggregates as tombstones without leaving them out. | Add the condition deleted_at IS NULL for the table <table>, or name its column deleted_at where the query means deleted aggregates. |

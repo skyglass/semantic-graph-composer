@@ -78,7 +78,7 @@ public final class RelationalSchemaTranslator {
         final List<String> statements = new ArrayList<>();
         for (final Concept concept : model.concepts()) {
             if (concept.stored()) {
-                table(model, concept, statements);
+                table(model, concept, statements, generation);
             }
         }
         for (final Concept concept : model.concepts()) {
@@ -112,6 +112,9 @@ public final class RelationalSchemaTranslator {
                 } else {
                     columns.add(Names.referenceColumn(relation));
                 }
+            }
+            if (Names.keepsTombstones(concept)) {
+                columns.add(Names.DELETED_AT_COLUMN);
             }
             tables.put(Names.table(concept), columns);
             if (!model.eventsOf(concept.name()).isEmpty()) {
@@ -149,7 +152,7 @@ public final class RelationalSchemaTranslator {
             }
             final String table = qualified(Names.table(concept));
             switch (step) {
-                case AddConcept add -> table(change.next(), add.concept(), statements);
+                case AddConcept add -> table(change.next(), add.concept(), statements, next);
                 case AddAttribute add -> statements.add("ALTER TABLE " + table + " ADD COLUMN IF NOT EXISTS "
                         + q(Names.column(add.attribute())) + " " + type(add.attribute())
                         + (isVersion(concept, add.attribute()) ? VERSION_DEFAULT : ""));
@@ -165,6 +168,19 @@ public final class RelationalSchemaTranslator {
                         + q(Names.column(remove.attribute())));
                 case RemoveRelationship remove -> statements.add(removeRelation(change.previous(), concept,
                         remove.relation()));
+            }
+        }
+        for (final Concept concept : change.next().concepts()) {
+            // A table the change did not create gets the tombstone's mark when the next generation has it and the
+            // released one did not, or when its aggregate came to keep tombstones only now.
+            final boolean created = change.steps().stream().anyMatch(step -> step instanceof AddConcept add
+                    && add.concept().name().equals(concept.name()));
+            final boolean hadMark = released >= SqlDatabase.TOMBSTONES_GENERATION && change.previous().concept(
+                    concept.name()).filter(Names::keepsTombstones).isPresent();
+            if (next >= SqlDatabase.TOMBSTONES_GENERATION && concept.stored() && Names.keepsTombstones(concept)
+                    && !created && !hadMark) {
+                statements.add("ALTER TABLE " + qualified(Names.table(concept)) + " ADD COLUMN IF NOT EXISTS "
+                        + q(Names.DELETED_AT_COLUMN) + " " + this.dialect.columnType(Datatype.TIMESTAMP));
             }
         }
         for (final Concept concept : change.next().concepts()) {
@@ -209,7 +225,8 @@ public final class RelationalSchemaTranslator {
         return "ALTER TABLE " + qualified(Names.table(concept)) + " DROP COLUMN IF EXISTS " + q(column);
     }
 
-    private void table(final SemanticModel model, final Concept concept, final List<String> statements) {
+    private void table(final SemanticModel model, final Concept concept, final List<String> statements,
+            final int generation) {
         final String table = Names.table(concept);
         final List<String> columns = new ArrayList<>();
         final List<String> indexes = new ArrayList<>();
@@ -231,6 +248,9 @@ public final class RelationalSchemaTranslator {
                 columns.add(q(column) + " " + type(target.identity()) + notNull);
                 indexes.add(index(table, column));
             }
+        }
+        if (generation >= SqlDatabase.TOMBSTONES_GENERATION && Names.keepsTombstones(concept)) {
+            columns.add(q(Names.DELETED_AT_COLUMN) + " " + this.dialect.columnType(Datatype.TIMESTAMP));
         }
         statements.add("CREATE TABLE IF NOT EXISTS " + qualified(table) + " (\n    " + String.join(",\n    ", columns)
                 + "\n)");

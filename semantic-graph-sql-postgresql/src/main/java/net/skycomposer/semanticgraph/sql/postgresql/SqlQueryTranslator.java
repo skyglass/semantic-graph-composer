@@ -7,6 +7,7 @@ import net.skycomposer.semanticgraph.annotation.Cardinality;
 import net.skycomposer.semanticgraph.model.Attribute;
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.Names;
+import net.skycomposer.semanticgraph.sql.spi.SqlDatabase;
 import net.skycomposer.semanticgraph.sql.spi.SqlDialect;
 import net.skycomposer.semanticgraph.model.query.SemanticQuery;
 import net.skycomposer.semanticgraph.model.query.QueryPath;
@@ -21,14 +22,25 @@ import net.skycomposer.semanticgraph.sql.spi.SqlQuery;
 public final class SqlQueryTranslator {
     private final SemanticModel model;
     private final SqlDialect dialect;
+    private final int generation;
 
     /**
      * @param model   the semantic model
      * @param dialect the SQL dialect
      */
     public SqlQueryTranslator(final SemanticModel model, final SqlDialect dialect) {
+        this(model, dialect, SqlDatabase.SCHEMA_GENERATION);
+    }
+
+    /**
+     * @param model      the semantic model
+     * @param dialect    the SQL dialect
+     * @param generation the schema generation of the tables it reads
+     */
+    public SqlQueryTranslator(final SemanticModel model, final SqlDialect dialect, final int generation) {
         this.model = model;
         this.dialect = dialect;
+        this.generation = generation;
     }
 
     /**
@@ -53,6 +65,11 @@ public final class SqlQueryTranslator {
             }
         }
         final int last = steps.size() - 1;
+        // A deleted aggregate is left out as what the query asks for; a reference into one is still followed, so a
+        // history through a deleted aggregate stays whole (keep-a-deleted-aggregate-as-a-tombstone, D6).
+        if (this.generation >= SqlDatabase.TOMBSTONES_GENERATION && Names.keepsTombstones(steps.get(last).concept())) {
+            conditions.add("t" + last + "." + q(Names.DELETED_AT_COLUMN) + " IS NULL");
+        }
         final List<String> columns = new ArrayList<>();
         for (final Attribute attribute : path.selected()) {
             columns.add("t" + last + "." + q(Names.column(attribute)) + " AS " + q(attribute.name()));

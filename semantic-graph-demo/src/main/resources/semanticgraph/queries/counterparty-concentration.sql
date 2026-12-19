@@ -10,6 +10,7 @@ WITH sent AS (
     LEFT JOIN customer sc ON sc.customer_id = sa.beneficial_owner_id
     JOIN account ra ON ra.account_number = t.target_id
     LEFT JOIN customer rc ON rc.customer_id = ra.beneficial_owner_id
+    WHERE t.deleted_at IS NULL
     GROUP BY 1, 2
 ),
 shares AS (

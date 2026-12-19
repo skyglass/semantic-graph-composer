@@ -93,7 +93,7 @@ public final class SemanticGraphRepository<T, I> {
                             + "with a client of a release that has the version."));
         }
         this.statements = repositories.database().aggregateStatements(repositories.model(), this.concept.name(),
-                repositories.schema(), repositories.leftOut(this.concept));
+                repositories.schema(), repositories.leftOut(this.concept), repositories.schemaGenerationOfTheTables());
         if (!this.statements.unmapped().isEmpty()) {
             throw unmappable("its relationships " + this.statements.unmapped()
                     + " to value objects, which the repository does not save yet");
@@ -179,22 +179,33 @@ public final class SemanticGraphRepository<T, I> {
             for (final Link link : this.statements.links()) {
                 execute(connection, link.deleteAll(), List.of(identity));
             }
-            final List<Object> values = new ArrayList<>(List.of(identity));
-            if (this.statements.advance().isPresent()) {
-                // The version guard checks the delete through the version it writes first (ADR-35).
-                execute(connection, this.statements.advance().get(), List.of(next, identity));
-                values.add(next);
+            if (this.statements.tombstone().isPresent() && this.repositories.leavesTombstones()) {
+                // The row stays as a tombstone at the next version, which the version guard checks; it then refuses
+                // every later write of it (keep-a-deleted-aggregate-as-a-tombstone).
+                execute(connection, this.statements.tombstone().get(), List.of(next, identity));
             } else {
-                this.statements.version().ifPresent(version -> values.add(loaded));
-            }
-            if (execute(connection, this.statements.delete(), values) == 0 && !this.concept.asynchronousWrites()
-                    && this.statements.version().isPresent()) {
-                throw changedByAnother(identity, loaded);
+                deleteTheRow(connection, identity, loaded, next);
             }
             // The closing event is recorded at the version the deletion advances to.
             recordEvents(connection, aggregate, identity, next);
         });
         afterCommit(() -> registered(aggregate).clear());
+    }
+
+    private void deleteTheRow(final Connection connection, final Object identity, final long loaded, final long next)
+            throws SQLException {
+        final List<Object> values = new ArrayList<>(List.of(identity));
+        if (this.statements.advance().isPresent()) {
+            // The version guard checks the delete through the version it writes first (ADR-35).
+            execute(connection, this.statements.advance().get(), List.of(next, identity));
+            values.add(next);
+        } else {
+            this.statements.version().ifPresent(version -> values.add(loaded));
+        }
+        if (execute(connection, this.statements.delete(), values) == 0 && !this.concept.asynchronousWrites()
+                && this.statements.version().isPresent()) {
+            throw changedByAnother(identity, loaded);
+        }
     }
 
     /**
