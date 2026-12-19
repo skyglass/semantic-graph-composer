@@ -1,5 +1,5 @@
 Feature: aggregate-repository
-  A client application must save, find, and delete its annotated aggregates through SQL Gateway Composer without an ORM, with statements the SQL module of its database generates from the semantic model: its attributes, its references, and the link tables of its relationships to many. A save of an aggregate with synchronous writes changes it only at the version the application loaded and refuses it when another instance changed it since; a save of an aggregate with asynchronous writes that another instance changed since is refused when the gateway applies it, none of its transaction's writes take effect, and the application reads the refusal from the outcome of its transaction's idempotency key and saves again after finding the aggregate again; a transaction that saves an aggregate with asynchronous writes and one without is refused before a statement is sent. A read after a synchronous save sees the saved aggregate, and after an asynchronous one once the gateway applied it.
+  A client application must save, find, and delete its annotated aggregates through SQL Gateway Composer without an ORM, with statements the SQL module of its database generates from the semantic model: its attributes, its references, and the link tables of its relationships to many. A save of an aggregate with synchronous writes changes it only at the version the application loaded and refuses it when another instance changed it since; a save of an aggregate with asynchronous writes that another instance changed since is refused when the gateway applies it, none of its transaction's writes take effect, and the application reads the refusal from the outcome of its transaction's idempotency key and saves again after finding the aggregate again; a transaction that saves an aggregate with asynchronous writes and one without is refused before a statement is sent. A read after a synchronous save sees the saved aggregate, and after an asynchronous one once the gateway applied it. A delete of an aggregate with asynchronous writes and a version keeps it as a tombstone, which no read finds as what it asks for and which refuses every later save of it and every new aggregate with its identity.
 
   @gateway
   @id:scn~persistence.aggregate-repository-saves-and-finds-an-aggregate~1
@@ -75,9 +75,34 @@ Feature: aggregate-repository
     Given the aggregates "Payment" and "Wallet" with asynchronous writes
     And the wallet "w-1" holds 100
     And two instances loaded the wallet "w-1" at version 1
+    And their deletes remove rows, because an instance of the release before theirs may still run
     When the first instance deletes "w-1", and then the second pays 50 from "w-1" with the payment "p-2"
     Then the outcome of the payment "p-2" is unchanged with "E-SGR-SPR-13" naming its statement 2
     And the payment "p-2" is stored, and the wallet "w-1" is not
+
+  @gateway
+  @id:scn~persistence.aggregate-repository-keeps-a-deleted-aggregate-as-a-tombstone~1
+  # Covers: req~persist-aggregates-through-the-gateway~1
+  # Needs: at
+  Scenario: Keep a deleted aggregate as a tombstone and refuse a stale save of it
+    Given the aggregates "Payment" and "Wallet" with asynchronous writes
+    And the wallet "w-1" holds 100
+    And two instances loaded the wallet "w-1" at version 1
+    When the first instance deletes "w-1", and then the second pays 50 from "w-1" with the payment "p-2"
+    Then the outcome of the payment "p-2" is refused with "E-SGR-SPR-19" naming its key
+    And "w-1" is not found, its tombstone keeps version 2 without its balance, and the payment "p-2" is not stored
+
+  @gateway
+  @id:scn~persistence.aggregate-repository-refuses-a-new-aggregate-with-the-identity-of-a-deleted-one~1
+  # Covers: req~persist-aggregates-through-the-gateway~1
+  # Needs: at
+  Scenario: Refuse a new aggregate with the identity of a deleted one
+    Given the aggregates "Payment" and "Wallet" with asynchronous writes
+    And the wallet "w-1" holds 100
+    And the application deleted "w-1"
+    When another instance saves the new payment "p-9" and a new wallet "w-1" holding 10 in one transaction
+    Then the outcome of the payment "p-9" is refused with "E-SGR-SPR-19" naming its key
+    And "w-1" is not found, its tombstone keeps version 2 without its balance, and the payment "p-9" is not stored
 
   @gateway
   @id:scn~persistence.aggregate-repository-reports-an-outcome-the-gateway-does-not-answer-as-unknown~1

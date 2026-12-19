@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -53,6 +54,37 @@ public record ReleaseUses(String release, Set<String> used) {
         } catch (final IOException exception) {
             throw new UncheckedIOException(exception);
         }
+    }
+
+    /**
+     * The schema generation of the release before the client's, whose instances may still run during a rollout
+     * (ADR-24), from the released model files of the client's class path ({@code releases/model-<version>.json}).
+     *
+     * @param classLoader the class loader of the client's classes
+     * @return the highest schema generation of the release before the newest one; empty when the class path has no
+     *         earlier release, so no instance of one runs
+     */
+    // [impl -> dsn~released-models-keep-their-schema-generation~1]
+    public static java.util.OptionalInt previousGeneration(final ClassLoader classLoader) {
+        final Map<Long, Integer> generations = new java.util.TreeMap<>();
+        try {
+            for (final Resource file : new PathMatchingResourcePatternResolver(classLoader).getResources(
+                    "classpath*:META-INF/semantic-graph/releases/model-*.json")) {
+                try (InputStream in = file.getInputStream()) {
+                    final JsonNode released = JSON.readTree(in);
+                    final String release = released.path("release").asString("");
+                    if (release.matches("\\d+")) {
+                        final int generation = released.path("schemaGeneration").asInt(1);
+                        generations.merge(Long.parseLong(release), generation, Math::max);
+                    }
+                }
+            }
+        } catch (final IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+        final List<Integer> ordered = List.copyOf(generations.values());
+        return ordered.size() < 2 ? java.util.OptionalInt.empty() : java.util.OptionalInt.of(ordered.get(ordered
+                .size() - 2));
     }
 
     /**

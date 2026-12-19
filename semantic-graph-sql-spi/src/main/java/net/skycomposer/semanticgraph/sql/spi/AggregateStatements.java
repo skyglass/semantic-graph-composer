@@ -25,13 +25,16 @@ import java.util.Optional;
  *                  ({@code E-SGR-SQL-6}), so a stale save is a dead letter at the gateway instead of a lost update
  * @param links     the link tables of its relationships to many
  * @param unmapped  the relationships the statements do not save, such as those to value objects
+ * @param tombstone for an aggregate whose table keeps tombstones, marks the row with the identity deleted at the next
+ *                  version, bound first, and clears its optional attributes; its version guard checks it, and then
+ *                  refuses every later write of the row
  * @param recordEvent for an aggregate with domain events, inserts one row into its event table: the identity, the
  *                  aggregate version the change writes, the event's sequence in the change, its type, its type's
  *                  version, the recording time, the client's login, and its fields as JSON, in that order
  */
 public record AggregateStatements(String concept, List<Column> columns, Optional<String> version, String select,
         String insert, String update, String delete, Optional<String> advance, Optional<String> guard,
-        List<Link> links, List<String> unmapped, Optional<String> recordEvent) {
+        List<Link> links, List<String> unmapped, Optional<String> tombstone, Optional<String> recordEvent) {
     /** Copies the lists. */
     public AggregateStatements {
         columns = List.copyOf(columns);

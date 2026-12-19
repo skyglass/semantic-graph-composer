@@ -51,6 +51,30 @@ class SchemaChangeTest {
                 "ALTER TABLE \"shop\".\"customer\" ALTER COLUMN \"name\" DROP NOT NULL");
     }
 
+    // [utest -> dsn~released-models-keep-their-schema-generation~1]
+    @Test
+    void marksTheTableOfAnAggregateWithAsynchronousWritesForTombstonesFromTheThirdGeneration() {
+        final Concept wallet = new Concept("Wallet", "x.Wallet", ConceptKind.AGGREGATE, "", "", List.of(),
+                new Attribute("walletId", Datatype.TEXT, true), List.of(new Attribute("version", Datatype.BIGINT, true)),
+                List.of(), List.of(), true, "version");
+        final Concept purse = new Concept("Purse", "x.Purse", ConceptKind.AGGREGATE, "", "", List.of(),
+                new Attribute("purseId", Datatype.TEXT, true), List.of(new Attribute("version", Datatype.BIGINT, true)),
+                List.of(), List.of(), true, "version");
+        final ModelChange unchanged = ModelChange.between(model(wallet), model(wallet));
+        final ModelChange added = ModelChange.between(model(wallet), model(wallet, purse));
+
+        assertThat(DATABASE.schemaChange(unchanged, Optional.empty(), 2, 3)).containsExactly(
+                "ALTER TABLE \"wallet\" ADD COLUMN IF NOT EXISTS \"deleted_at\" TIMESTAMP WITH TIME ZONE");
+        assertThat(DATABASE.schemaChange(unchanged, Optional.empty(), 3, 3)).isEmpty();
+        assertThat(DATABASE.schemaChange(added, Optional.empty(), 3, 3)).singleElement().asString()
+                .startsWith("CREATE TABLE IF NOT EXISTS \"purse\"").contains("\"deleted_at\" TIMESTAMP WITH TIME ZONE");
+        assertThat(DATABASE.relationalSchema(model(wallet), Optional.empty(), 3)).filteredOn(statement -> statement
+                .contains("deleted_at")).singleElement().asString().startsWith("CREATE TABLE IF NOT EXISTS \"wallet\"")
+                .as("an aggregate with synchronous writes, the account, deletes its row");
+        assertThat(DATABASE.relationalSchema(model(wallet), Optional.empty(), 2)).noneMatch(statement -> statement
+                .contains("deleted_at"));
+    }
+
     @Test
     void keepsADeprecatedColumnAndCopiesItIntoItsSuccessorCastWhenTheDatatypeDiffers() {
         final ModelChange change = ModelChange.between(model(customer(List.of(new Attribute("age", Datatype.TEXT,

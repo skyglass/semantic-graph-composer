@@ -176,7 +176,7 @@ class ModelReleasesTest {
         releases("1").release(model);
         // Release 1 as a library of the first schema generation wrote it: no generation recorded, no event table.
         final Path released = resources().resolve(MODEL_1_0);
-        Files.writeString(released, Files.readString(released).replace("  \"schemaGeneration\" : 2,\n", ""));
+        Files.writeString(released, Files.readString(released).replace("  \"schemaGeneration\" : 3,\n", ""));
         Files.writeString(resources().resolve(V1), new PostgresqlDatabase().migration(model, 1));
         assertThat(releases("2").releasedModels().getFirst().generation()).isOne();
 
@@ -186,10 +186,11 @@ class ModelReleasesTest {
         assertThat(outcome.version()).hasValueSatisfying(version -> assertThat(version).hasToString("1.1"));
         assertThat(resources().resolve(V1)).content().doesNotContain("account_event");
         assertThat(resources().resolve("db/migration/semanticgraph/V2__semantic_graph_1_1.sql")).content()
-                .contains("CREATE TABLE IF NOT EXISTS \"account_event\"").doesNotContain("CREATE TABLE IF NOT EXISTS "
+                .contains("CREATE TABLE IF NOT EXISTS \"account_event\"", "ALTER TABLE \"account\" ADD COLUMN IF NOT "
+                        + "EXISTS \"deleted_at\" TIMESTAMP WITH TIME ZONE").doesNotContain("CREATE TABLE IF NOT EXISTS "
                         + "\"account\"");
         assertThat(resources().resolve("META-INF/semantic-graph/releases/model-1.1.json")).content()
-                .contains("\"schemaGeneration\" : 2");
+                .contains("\"schemaGeneration\" : 3");
         assertThat(releases("3").release(model).kind()).isEqualTo(ChangeKind.UNCHANGED);
     }
 }

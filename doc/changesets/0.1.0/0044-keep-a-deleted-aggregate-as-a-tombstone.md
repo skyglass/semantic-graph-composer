@@ -1,4 +1,4 @@
-# Keep a Deleted Aggregate as a Tombstone
+# GH-44 Keep a Deleted Aggregate as a Tombstone
 
 **Milestone:** OS-1
 
@@ -8,7 +8,7 @@ Refuse, not only report, an asynchronous save of an aggregate another instance d
 aggregate's row as a tombstone at its next version, so the version guard (ADR-36) refuses every later update of it and
 the gateway applies none of that transaction (gap review before merging GH-38, maintainer, 2026-12-18: "confirm all").
 
-## Design (proposed, to be confirmed with the maintainer)
+## Design
 
 * A delete of an aggregate with asynchronous writes sets its next version and marks the row deleted instead of removing
   it; its relationships and owned entities are removed as today.
@@ -65,9 +65,41 @@ A Money Trail booking on an account another instance deleted is refused with the
 
 ## Tasks
 
-- [ ] Scenarios red first; the delete, the guard and its insert check, the reads, the native query check, the migration.
-- [ ] The release switch condition for tombstones; ADR-36 and the guide (`E-SGR-SPR-19`, the limit of D7).
-- [ ] Run `scripts/local-ci.sh --affected`; record the acceptance evidence.
+- [x] Scenarios red first; the delete, the guard and its insert check, the reads, the native query check, the migration.
+- [x] The release switch condition for tombstones; ADR-36 and the guide (`E-SGR-SPR-19`, the limit of D7).
+- [x] Run `scripts/local-ci.sh --affected`; record the acceptance evidence.
+
+## Found during the implementation
+
+* **Schema generation 3 (maintainer, 2026-12-19: "confirm all").** The mark is a new schema generation (ADR-39), so a
+  released migration stays as released and the next one adds `deleted_at`; Money Trail's pending release 2
+  (`model-1.1.json`, `V2__semantic_graph_1_1.sql`) was written again at generation 3.
+* **The release switch condition (D4 option A, maintainer, 2026-12-19: "confirm all").** The repositories read the
+  generation of the release before the client's from the released model files on the class path; deletes leave
+  tombstones when it is 3 or more, or when no earlier release is there, and `tombstones(boolean)` lets an operator turn
+  them on once the rollout has finished. Money Trail's demo slice uses the switch, since its release 1 is generation 1.
+* **No graph change (D6).** The library writes no graph vertices yet, so leaving tombstones out of the graph
+  projection belongs to `keep-the-graph-in-step-with-committed-aggregates`.
+* **The native query check follows references (D5 with D6, maintainer, 2026-12-19: "confirm").** A table joined only
+  on its identity, following another table's reference, needs no `deleted_at` condition, so a report keeps the money a
+  closed account sent and received; every other read of a table with tombstones must name `deleted_at`
+  (`E-SGR-SQL-8`). The guard's own refusal is `E-SGR-SQL-7`.
+* **A new aggregate with a deleted identity in its own transaction** sends the key of the deleted aggregate's first
+  save, so the gateway's check of a used key (`E-SGR-SPR-12`) should refuse it before the guard does; not measured. The
+  scenario proves the guard's insert check in a transaction whose key is another aggregate's.
+
+## Acceptance Evidence
+
+| Criterion | Evidence | Status |
+|---|---|---|
+| A save of an aggregate deleted meanwhile is refused at apply, nothing of its transaction applied, with `E-SGR-SPR-19`, listed in the guide. | Scenario `keeps-a-deleted-aggregate-as-a-tombstone` (payment and wallet, neither applied); `answersAWriteOfADeletedAggregateAsRefusedWithItsOwnCode`; guide row `E-SGR-SPR-19`, `UserGuideSnippetsTest`. | Verified |
+| The guard raises `SGR07` before the version check; a guard without it is replaced (D1). | `keepsADeletedAggregateAsATombstoneFromTheThirdSchemaGeneration`, `guardsTheVersionOf...` (replacement by `SGR07`); the scenario above answers `E-SGR-SPR-19`, not `-7`. | Verified |
+| An asynchronous delete is one guarded `UPDATE` of the next version and `deleted_at`; a synchronous delete removes the row (D2). | The tombstone statement in `AggregateStatementTranslatorTest`; the scenario's tombstone at version 2; `deletes-an-aggregate` (synchronous customer). | Verified |
+| An insert of a deleted identity is refused with `E-SGR-SPR-19` (D3). | Scenario `refuses-a-new-aggregate-with-the-identity-of-a-deleted-one`. | Verified |
+| Tombstones only after the release switch; before it, deletes remove the row (D4). | `TombstoneRuleTest`; scenario `reports-a-save-that-changed-no-row` with tombstones off; `MoneyTrailClosedAccountIT` with `tombstones(true)`. | Verified |
+| No `findById` or semantic query finds a tombstone as what it asks for; references into it are followed (D6); `NativeQueryCheck` reports a read without `deleted_at IS NULL` (D5). | `TombstonesInQueriesTest`; the scenarios' `findById`; `reportsAQueryOfATableWithTombstonesThatDoesNotLeaveThemOut`; Money Trail's reports. | Verified |
+| A delete clears the tombstone's nullable attributes; the guide names what stays (D7). | The scenario's tombstone without its balance; guide section 2. | Verified |
+| The generated migration adds the mark without a pause. | `marksTheTableOfAnAggregateWithAsynchronousWritesForTombstonesFromTheThirdGeneration`; `keepsAMigrationOfAnEarlierSchemaGeneration...`; Money Trail's V2. | Verified |
 
 ## Trace Targets
 

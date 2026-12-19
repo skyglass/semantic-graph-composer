@@ -41,6 +41,32 @@ class NativeQueryCheckTest {
         return new PostgresqlDatabase().checkNativeQuery(BANK, "money-received", sql);
     }
 
+    // [utest -> dsn~stale-asynchronous-saves-refused-at-apply~1]
+    @Test
+    void reportsAQueryOfATableWithTombstonesThatDoesNotLeaveThemOut() {
+        final SemanticModel wallets = new SemanticModel("urn:bank#", "bank", List.of(new Concept("Wallet",
+                "com.example.Wallet", ConceptKind.AGGREGATE, "", "", List.of(), new Attribute("walletId", Datatype.TEXT,
+                        true), List.of(new Attribute("version", Datatype.BIGINT, true)), List.of(), List.of(), true,
+                "version"), aggregate("Payment", "paymentId", List.of(), List.of(new Relationship("wallet", "Wallet",
+                        Cardinality.ONE, "", false, false)))), List.of());
+
+        assertThat(new PostgresqlDatabase().checkNativeQuery(wallets, "wallets", "SELECT w.wallet_id FROM wallet w"))
+                .singleElement().asString().startsWith("E-SGR-SQL-8").contains("table wallet",
+                        "deleted_at IS NULL");
+        assertThat(new PostgresqlDatabase().checkNativeQuery(wallets, "wallets",
+                "SELECT w.wallet_id FROM wallet w WHERE w.deleted_at IS NULL")).isEmpty();
+        assertThat(new PostgresqlDatabase().checkNativeQuery(wallets, "deleted",
+                "SELECT wallet_id FROM wallet WHERE deleted_at IS NOT NULL")).as("a query of deleted aggregates")
+                .isEmpty();
+        assertThat(new PostgresqlDatabase().checkNativeQuery(wallets, "history",
+                "SELECT p.payment_id, w.wallet_id FROM payment p JOIN wallet w ON w.wallet_id = p.wallet_id"))
+                .as("a reference followed into a deleted wallet keeps the history whole").isEmpty();
+        assertThat(new PostgresqlDatabase().checkNativeQuery(wallets, "joined on more", "SELECT p.payment_id FROM "
+                + "payment p JOIN wallet w ON w.wallet_id = p.wallet_id AND w.version > 1"))
+                .as("a join on more than the identity reads the table itself").singleElement().asString()
+                .startsWith("E-SGR-SQL-8");
+    }
+
     // [utest -> dsn~sql-generated-by-a-module-per-database~1]
     @Test
     void acceptsAQueryInTheWordsOfTheModelWithBoundParameters() {

@@ -43,14 +43,14 @@ public final class PostgresqlDatabase implements SqlDatabase {
 
     @Override
     public AggregateStatements aggregateStatements(final SemanticModel model, final String concept,
-            final Optional<String> schema, final Set<String> leftOut) {
+            final Optional<String> schema, final Set<String> leftOut, final int generation) {
         return new AggregateStatementTranslator(dialect(), schema).translate(model, model.requireConcept(concept),
-                leftOut);
+                leftOut, generation);
     }
 
     @Override
-    public SqlQuery query(final SemanticModel model, final SemanticQuery query) {
-        return new SqlQueryTranslator(model, this.dialect).translate(query);
+    public SqlQuery query(final SemanticModel model, final SemanticQuery query, final int generation) {
+        return new SqlQueryTranslator(model, this.dialect, generation).translate(query);
     }
 
     @Override

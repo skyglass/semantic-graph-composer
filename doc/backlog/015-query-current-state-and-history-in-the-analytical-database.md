@@ -13,10 +13,14 @@ Let an analyst query the current state and the state as of any past time of ever
 * **Corrections (handoff of SQL Gateway Composer, maintainer, 2026-12-17):** the history shows a correction as the compensating event that made it; nothing in the history is
   updated in place.
 * **Security:** none beyond the data source's own login.
+* **Long reads (review of the plan before merging GH-44, maintainer, 2026-12-19).** A long report may run as a long read of the gateway (`sgc.submit_query`, its
+  result fetched later from any instance), once the gateway is pinned at a commit that has it (the reference project's
+  "Run Long Reads Asynchronously and Fetch Their Results Later").
 
 ## Dependencies
 
 * `replay-from-event-sourcing-checkpoints`
+* `declare-semantic-graph-queries-on-the-librarys-own-repositories`
 
 ## Demo Slice (the driving example)
 
@@ -27,6 +31,11 @@ The history of one demo aggregate is queried in the analytical database. The exa
 * The scenarios of `analytical-state-reader` pass.
 * Money Trail's four money flow reports (`semanticgraph/queries/*.sql`) run unchanged on the analytical database and
   give the same rows as through the gateway (review of the plan before merging GH-34, maintainer, 2026-12-18).
+* A query declared in the semantic graph query language (`@SemanticGraphQuery`, ADR-42) runs on the analytical
+  database too, also as of a past time, and gives the same rows as from the relational schema for the current state
+  (maintainer, 2026-12-19).
+* The history shows an aggregate up to its delete, kept as a tombstone with its closing event; the current state, and
+  the state as of a time after the delete, leave it out (review of the plan before merging GH-44, maintainer, 2026-12-19).
 
 ## Tasks
 

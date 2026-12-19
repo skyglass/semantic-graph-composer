@@ -10,5 +10,6 @@ SELECT CAST(EXTRACT(YEAR FROM timezone(:zone, t.booked_at)) AS INTEGER) AS booke
        ROUND(CAST(percentile_cont(0.5) WITHIN GROUP (ORDER BY t.amount) AS NUMERIC), 2) AS median
 FROM transfer t
 JOIN account a ON a.account_number = t.source_id
+WHERE t.deleted_at IS NULL
 GROUP BY 1, 2, 3
 ORDER BY 1, 2, 3

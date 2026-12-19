@@ -30,6 +30,8 @@ Saving a demo aggregate updates its vertices and edges in the same transaction. 
   snapshot and refuses one that calls a function outside `pg_catalog` (`E-SGC-126`), which `cypher()` of `ag_catalog`
   is; the note OI-13 b asks the gateway for a way to decide the grants of a graph write too, and graph writes stay
   synchronous until both exist.
+* A tombstone (`keep-a-deleted-aggregate-as-a-tombstone`) removes its aggregate's vertex as what a graph query asks
+  for, but keeps the edges of history that point to it, as SQL does (review of the plan before merging GH-44, maintainer, 2026-12-19).
 
 ## Tasks
 

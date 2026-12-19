@@ -23,6 +23,7 @@ public final class SemanticGraphTranslator {
     private final String graph;
     private final GraphSchemaTranslator graphSchema;
     private final CypherQueryTranslator cypherQueries;
+    private final int generation;
 
     /**
      * @param model    the semantic model
@@ -32,6 +33,19 @@ public final class SemanticGraphTranslator {
      */
     public SemanticGraphTranslator(final SemanticModel model, final SqlDatabase database,
             final Optional<String> schema, final String graph) {
+        this(model, database, schema, graph, SqlDatabase.SCHEMA_GENERATION);
+    }
+
+    /**
+     * @param model      the semantic model
+     * @param database   the module of the database behind the gateway
+     * @param schema     the schema of the tables; the connection's search path when empty
+     * @param graph      the name of the property graph
+     * @param generation the schema generation of the tables its queries read, from the client's released model
+     */
+    public SemanticGraphTranslator(final SemanticModel model, final SqlDatabase database,
+            final Optional<String> schema, final String graph, final int generation) {
+        this.generation = generation;
         this.model = model;
         this.database = database;
         this.schema = schema;
@@ -65,7 +79,7 @@ public final class SemanticGraphTranslator {
      * @return its SQL
      */
     public SqlQuery toSql(final SemanticQuery query) {
-        return this.database.query(this.model, query);
+        return this.database.query(this.model, query, this.generation);
     }
 
     /**

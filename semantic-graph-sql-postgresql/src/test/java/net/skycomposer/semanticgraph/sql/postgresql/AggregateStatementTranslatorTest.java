@@ -48,7 +48,7 @@ class AggregateStatementTranslatorTest {
                 new Column("branch", "branch_id", true));
         assertThat(account.version()).contains("version");
         assertThat(account.select()).isEqualTo("SELECT \"account_number\", \"balance\", \"version\", \"branch_id\" "
-                + "FROM \"bank\".\"account\" WHERE \"account_number\" = ?");
+                + "FROM \"bank\".\"account\" WHERE \"account_number\" = ? AND \"deleted_at\" IS NULL");
         assertThat(account.insert()).isEqualTo("INSERT INTO \"bank\".\"account\" (\"account_number\", \"balance\", "
                 + "\"version\", \"branch_id\") VALUES (?, ?, ?, ?)");
         // The account has asynchronous writes: its version guard checks the version at apply (ADR-36).
@@ -79,8 +79,8 @@ class AggregateStatementTranslatorTest {
         assertThat(account.guard().orElseThrow()).startsWith("DO $guard$").contains(
                 "pg_advisory_xact_lock(hashtext('semantic_graph_version_guard'))",
                 "CREATE OR REPLACE FUNCTION \"bank\".semantic_graph_version_guard_1() RETURNS trigger",
-                // A guard created before its own SQLSTATE is replaced (refuse-a-save-that-changes-no-row).
-                "position('SGR06' IN (SELECT prosrc FROM pg_proc WHERE oid = "
+                // A guard created before its own SQLSTATEs is replaced (keep-a-deleted-aggregate-as-a-tombstone).
+                "position('SGR07' IN (SELECT prosrc FROM pg_proc WHERE oid = "
                         + "to_regprocedure('\"bank\".semantic_graph_version_guard_1()'))) = 0",
                 "IF written IS DISTINCT FROM stored + 1 THEN", "RAISE EXCEPTION 'E-SGR-SQL-6: ",
                 "stored, written USING ERRCODE = 'SGR06';",
@@ -91,6 +91,33 @@ class AggregateStatementTranslatorTest {
         assertThat(ledger.update()).endsWith("WHERE \"ledger_id\" = ? AND \"version\" = ?");
         assertThat(ledger.advance()).isEmpty();
         assertThat(ledger.guard()).isEmpty();
+    }
+
+    // [utest -> dsn~stale-asynchronous-saves-refused-at-apply~1]
+    @Test
+    void keepsADeletedAggregateAsATombstoneFromTheThirdSchemaGeneration() {
+        final AggregateStatements account = new PostgresqlDatabase().aggregateStatements(MODEL, "Account",
+                Optional.of("bank"), Set.of(), 3);
+        final AggregateStatements earlier = new PostgresqlDatabase().aggregateStatements(MODEL, "Account",
+                Optional.of("bank"), Set.of(), 2);
+
+        // The delete marks the row at its next version and clears the optional balance; the identity stays.
+        assertThat(account.tombstone()).contains("UPDATE \"bank\".\"account\" SET \"version\" = ?, \"deleted_at\" "
+                + "= now(), \"balance\" = NULL WHERE \"account_number\" = ?");
+        assertThat(account.guard().orElseThrow()).contains(
+                "IF TG_OP = 'INSERT' THEN", "AND deleted_at IS NOT NULL)', TG_TABLE_SCHEMA, TG_TABLE_NAME, TG_ARGV[1])",
+                "RAISE EXCEPTION 'E-SGR-SQL-7: The % % was deleted, and its identity is not used again.",
+                "IF (to_jsonb(OLD) ->> 'deleted_at') IS NOT NULL THEN",
+                "TG_ARGV[1], stored USING ERRCODE = 'SGR07';",
+                "CREATE TRIGGER \"account_insert_guard\" BEFORE INSERT ON \"bank\".\"account\" FOR EACH ROW "
+                        + "EXECUTE FUNCTION \"bank\".semantic_graph_version_guard_1('version', 'account_number')");
+        assertThat(account.guard().orElseThrow().indexOf("'SGR07'")).as("the mark is checked before the version")
+                .isLessThan(account.guard().orElseThrow().indexOf("IF written IS DISTINCT"));
+        assertThat(earlier.tombstone()).isEmpty();
+        assertThat(earlier.select()).doesNotContain("deleted_at");
+        assertThat(earlier.guard().orElseThrow()).doesNotContain("account_insert_guard");
+        assertThat(new PostgresqlDatabase().aggregateStatements(MODEL, "Branch", Optional.empty(), Set.of(), 3)
+                .tombstone()).as("an aggregate with synchronous writes deletes its row").isEmpty();
     }
 
     @Test

@@ -8,6 +8,10 @@ CREATE INDEX IF NOT EXISTS "account_beneficial_owner_id_idx" ON "account" ("bene
 
 ALTER TABLE "transfer" ADD COLUMN IF NOT EXISTS "version" BIGINT NOT NULL DEFAULT 0;
 
+ALTER TABLE "account" ADD COLUMN IF NOT EXISTS "deleted_at" TIMESTAMP WITH TIME ZONE;
+
+ALTER TABLE "transfer" ADD COLUMN IF NOT EXISTS "deleted_at" TIMESTAMP WITH TIME ZONE;
+
 CREATE TABLE IF NOT EXISTS "account_event" (
     "account_number" TEXT NOT NULL,
     "aggregate_version" BIGINT NOT NULL,

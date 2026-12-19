@@ -12,6 +12,7 @@ The terms are defined in the [glossary](../glossary.md); the requirements are li
 | Hibernate settings | `SemanticGraphHibernateProperties` | semantic-graph-hibernate | IMPLEMENTED |
 | Spring Boot configuration | `SemanticGraphAutoConfiguration`, `SemanticGraphTemplate` | semantic-graph-spring | IMPLEMENTED |
 | Aggregate repository | `SemanticGraphRepositories`, `SemanticGraphRepository` | semantic-graph-spring | IMPLEMENTED |
+| Tombstone | `AggregateStatements.tombstone`, `SemanticGraphRepositories.tombstones`, `Names.keepsTombstones` | semantic-graph-spring | IMPLEMENTED |
 | Refused commit of a different transaction under a used key | `SemanticGraphTransactionManager`, `GatewayAnswers` | semantic-graph-spring | IMPLEMENTED |
 | Aggregate statements | `AggregateStatements`, `AggregateStatementTranslator` (semantic-graph-sql-postgresql) | semantic-graph-sql-spi | IMPLEMENTED |
 | Idempotent asynchronous writer | `WriteMarker`, `SemanticGraphRepository.save` | semantic-graph-sql-spi | IMPLEMENTED |

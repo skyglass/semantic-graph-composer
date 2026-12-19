@@ -6,6 +6,7 @@ WITH history AS (
            LAG(t.booked_at) OVER (PARTITION BY t.source_id ORDER BY t.booked_at) AS previous_at,
            ROW_NUMBER() OVER (PARTITION BY t.source_id ORDER BY t.booked_at) AS place
     FROM transfer t
+    WHERE t.deleted_at IS NULL
 ),
 average_before AS (
     SELECT later.account_number, later.place, AVG(earlier.amount) AS average_amount

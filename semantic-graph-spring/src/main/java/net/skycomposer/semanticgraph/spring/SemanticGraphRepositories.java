@@ -44,6 +44,8 @@ public final class SemanticGraphRepositories {
     public static final String DEAD_LETTERS = "sgc_apply.dead_letter";
     /** The SQLSTATE of the version guard's refusal (`AggregateStatementTranslator`), which a dead letter keeps. */
     static final String VERSION_GUARD_SQLSTATE = "SGR06";
+    /** The SQLSTATE of the version guard's refusal of a write of a deleted aggregate. */
+    static final String DELETED_SQLSTATE = "SGR07";
     /** The longest wait of one `SHOW GATEWAY OUTCOME ... WAIT`: the gateway's read-your-writes timeout. */
     static final Duration LONGEST_WAIT = Duration.ofSeconds(5);
     /** How many keys' expected row counts are remembered, the oldest forgotten first. */
@@ -73,6 +75,8 @@ public final class SemanticGraphRepositories {
     /** The aggregates whose table has its guard, shared by every copy of these repositories. */
     private final Set<String> guarded;
     private final int schemaGeneration;
+    /** When deletes leave tombstones: by the release before the client's, or as the application switched it. */
+    private final TombstoneRule tombstoneRule;
 
     /**
      * @param dataSource       the application's data source; for aggregates with asynchronous writes it reaches the
@@ -104,7 +108,10 @@ public final class SemanticGraphRepositories {
             final SqlDatabase database, final Optional<String> schema, final Optional<ReleaseUses> uses,
             final Class<?>... aggregateClasses) {
         this(dataSource, model, database, schema, uses, DEAD_LETTERS, List.of(aggregateClasses),
-                SqlDatabase.SCHEMA_GENERATION, remembered(), remembered(), DEFAULT_DEADLINE, ConcurrentHashMap.newKeySet());
+                SqlDatabase.SCHEMA_GENERATION, remembered(), remembered(), DEFAULT_DEADLINE, ConcurrentHashMap.newKeySet(),
+                new TombstoneRule(ReleaseUses.previousGeneration(aggregateClasses.length == 0
+                        ? SemanticGraphRepositories.class.getClassLoader() : aggregateClasses[0].getClassLoader()),
+                        Optional.empty()));
     }
 
     private static <V> Map<String, V> remembered() {
@@ -122,8 +129,9 @@ public final class SemanticGraphRepositories {
             final SqlDatabase database, final Optional<String> schema, final Optional<ReleaseUses> uses,
             final String deadLetters, final List<Class<?>> aggregateClasses, final int schemaGeneration,
             final Map<String, List<Boolean>> expectations, final Map<String, Attempt> attempts,
-            final Duration deadline, final Set<String> guarded) {
+            final Duration deadline, final Set<String> guarded, final TombstoneRule tombstoneRule) {
         this.guarded = guarded;
+        this.tombstoneRule = tombstoneRule;
         this.schemaGeneration = schemaGeneration;
         this.expectations = expectations;
         this.attempts = attempts;
@@ -147,7 +155,7 @@ public final class SemanticGraphRepositories {
     public SemanticGraphRepositories deadLetters(final String table) {
         return new SemanticGraphRepositories(this.dataSource, this.model, this.database, this.schema, this.uses,
                 table, this.aggregateClasses, this.schemaGeneration, this.expectations, this.attempts, this.deadline,
-                this.guarded);
+                this.guarded, this.tombstoneRule);
     }
 
     /**
@@ -163,7 +171,7 @@ public final class SemanticGraphRepositories {
     public SemanticGraphRepositories schemaGeneration(final int generation) {
         return new SemanticGraphRepositories(this.dataSource, this.model, this.database, this.schema, this.uses,
                 this.deadLetters, this.aggregateClasses, generation, this.expectations, this.attempts, this.deadline,
-                this.guarded);
+                this.guarded, this.tombstoneRule);
     }
 
     /**
@@ -183,7 +191,7 @@ public final class SemanticGraphRepositories {
         }
         return new SemanticGraphRepositories(this.dataSource, this.model, this.database, this.schema, this.uses,
                 this.deadLetters, this.aggregateClasses, this.schemaGeneration, this.expectations, this.attempts,
-                deadline, this.guarded);
+                deadline, this.guarded, this.tombstoneRule);
     }
 
     /** @return the deadline of the asynchronous transactions these repositories send */
@@ -253,6 +261,47 @@ public final class SemanticGraphRepositories {
 
     private static String attemptKey(final String base, final int attempt) {
         return attempt == 1 ? base : base + ":" + attempt;
+    }
+
+    /**
+     * When a delete leaves a tombstone instead of removing the row (keep-a-deleted-aggregate-as-a-tombstone, D4).
+     *
+     * @param previousGeneration the schema generation of the release before the client's; empty when none runs
+     * @param switched           the application's own choice, once it knows no instance of an earlier release runs
+     */
+    record TombstoneRule(java.util.OptionalInt previousGeneration, Optional<Boolean> switched) {
+    }
+
+    /**
+     * Lets deletes leave tombstones, or remove rows, regardless of the release before the client's: an application
+     * switches them on once its rollout finished and no instance of a release without the mark runs, since such an
+     * instance would read a tombstone as a live aggregate (D4).
+     *
+     * @param tombstones whether deletes leave tombstones
+     * @return repositories that share these ones' state and delete so
+     */
+    // [impl -> dsn~stale-asynchronous-saves-refused-at-apply~1]
+    public SemanticGraphRepositories tombstones(final boolean tombstones) {
+        return new SemanticGraphRepositories(this.dataSource, this.model, this.database, this.schema, this.uses,
+                this.deadLetters, this.aggregateClasses, this.schemaGeneration, this.expectations, this.attempts,
+                this.deadline, this.guarded, new TombstoneRule(this.tombstoneRule.previousGeneration(), Optional.of(
+                        tombstones)));
+    }
+
+    /**
+     * @return whether a delete of an aggregate whose table keeps tombstones leaves one: the schema these repositories
+     *         write has the mark, and the application switched them on, or the release before the client's has the
+     *         mark too, so every instance that may run leaves tombstones out of its reads
+     */
+    public boolean leavesTombstones() {
+        return this.schemaGeneration >= SqlDatabase.TOMBSTONES_GENERATION && this.tombstoneRule.switched().orElseGet(
+                () -> this.tombstoneRule.previousGeneration().orElse(SqlDatabase.TOMBSTONES_GENERATION)
+                        >= SqlDatabase.TOMBSTONES_GENERATION);
+    }
+
+    /** @return the schema generation of the tables these repositories write */
+    int schemaGenerationOfTheTables() {
+        return this.schemaGeneration;
     }
 
     /** @return whether the schema these repositories write to has the event tables of their aggregates */
@@ -455,6 +504,13 @@ public final class SemanticGraphRepositories {
     }
 
     static SemanticGraphException refusal(final String key, final String sqlState, final String message) {
+        if (DELETED_SQLSTATE.equals(sqlState)) {
+            return new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-19", "The gateway refused the transaction "
+                    + key + " when it applied it, and applied none of its writes: one of its aggregates was deleted "
+                    + "meanwhile, or its identity is that of a deleted aggregate (SQLSTATE " + sqlState + ").",
+                    "Do not save the deleted aggregate again: find what is stored, and give a new aggregate a new "
+                            + "identity."));
+        }
         if (GatewayAnswers.deadlinePassed(sqlState, message)) {
             return new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-17", "The gateway did not apply the "
                     + "transaction " + key + ": its deadline passed before the gateway started to apply it, and none "
@@ -488,7 +544,8 @@ public final class SemanticGraphRepositories {
     public SemanticGraphRepositories guardVersions() {
         for (final Concept concept : this.model.concepts()) {
             if (concept.kind() == ConceptKind.AGGREGATE && concept.asynchronousWrites()) {
-                this.database.aggregateStatements(this.model, concept.name(), this.schema, leftOut(concept)).guard()
+                this.database.aggregateStatements(this.model, concept.name(), this.schema, leftOut(concept),
+                        this.schemaGeneration).guard()
                         .ifPresent(guard -> guard(concept.name(), guard));
             }
         }

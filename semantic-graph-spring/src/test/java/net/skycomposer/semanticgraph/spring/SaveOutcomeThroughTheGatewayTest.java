@@ -115,6 +115,17 @@ class SaveOutcomeThroughTheGatewayTest {
     }
 
     @Test
+    void answersAWriteOfADeletedAggregateAsRefusedWithItsOwnCode() {
+        final SaveOutcome deleted = SemanticGraphRepositories.outcomeOf("P:1:2", "dead letter", null, "SGR07",
+                "W-SGC-97", Optional.empty());
+
+        assertThat(deleted.state()).isEqualTo(SaveOutcome.State.REFUSED);
+        assertThat(deleted.refusal().orElseThrow().code()).isEqualTo("E-SGR-SPR-19");
+        assertThat(deleted.refusal().orElseThrow().getMessage()).contains("P:1:2", "was deleted meanwhile",
+                "give a new aggregate a new identity");
+    }
+
+    @Test
     void sendsTheNextSaveUnderARetryKeyOnlyAfterARefusalWasRead() {
         final SemanticGraphRepositories repositories = repositories("jdbc:postgresql://gateway/db",
                 List.of("dead letter", "applied", "dead letter").iterator());

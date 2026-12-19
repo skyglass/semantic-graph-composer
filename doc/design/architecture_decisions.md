@@ -229,6 +229,25 @@ Needs: impl, utest
 Covers:
 - `constr~one-semantic-model-for-every-store~1`
 
+#### ADR-42: Declared queries in a semantic graph query language over the ontology's names
+`dsn~semantic-graph-query-language-over-the-ontologys-names~1`
+
+A client application reads its data with queries in the words of its ontology, never in raw SQL (maintainer,
+2026-12-19). The language is the read-only part of openCypher, aligned with ISO GQL, over the ontology's own names:
+node labels are concepts, relationship types the model's relationships, properties its attributes. A query is parsed
+into a `SemanticQuery` and resolved once into its `QueryPath`, so the translators of ADR-8 answer it from the
+relational schema, the property graph, or the analytical database interchangeably; clauses that write are refused.
+Options weighed: openCypher/GQL (chosen: the graph already runs openCypher on Apache AGE, GQL is the ISO standard of
+property-graph queries, and its patterns read like the model's relationships); SPARQL (the standard of RDF and Linked
+Data, but triple patterns over IRIs fit the property graph and the relational schema poorly; kept as a later import and
+export path); a language of the project's own (no tools, no standard, nothing a developer knows already). Enforced by
+`declare-semantic-graph-queries-on-the-librarys-own-repositories`.
+
+Status: proposed
+
+Covers:
+- `constr~one-semantic-model-for-every-store~1`
+
 #### ADR-18: The property graph is a projection of the relational state
 `dsn~property-graph-is-a-projection-of-the-relational-state~1`
 
@@ -527,12 +546,42 @@ that commit (GH-38, maintainer, 2026-12-18: "confirm a"). Since GH-40 the outcom
 5 s; it answers a dead letter's SQLSTATE without the database's message, so the guard raises its own, `SGR06`, which
 the outcome maps to `E-SGR-SPR-7`, and a guard created before it is replaced. A stale update of a row already deleted
 changes nothing and is no refusal: the outcome compares the applied row counts with what each statement this process
-sent had to change and answers unchanged (`E-SGR-SPR-13`) when one changed no row; preventing it is
-`keep-a-deleted-aggregate-as-a-tombstone`.
+sent had to change and answers unchanged (`E-SGR-SPR-13`) when one changed no row.
+
+Since GH-44 a delete of such an aggregate keeps its row as a tombstone: one guarded `UPDATE` writes its next version
+and `deleted_at`, clears its optional attributes, and keeps its identity, version, and required values. The guard
+checks the mark before the version, so a stale save of a tombstone raises `SGR07` (`E-SGR-SQL-7`), never `SGR06`, and
+a `BEFORE INSERT` check of the same guard refuses a new aggregate with a deleted identity; the outcome maps `SGR07` to
+`E-SGR-SPR-19`, and a guard without `SGR07` is replaced in place. `findById` and the semantic queries leave
+tombstones out of what a query asks for but follow references into them (D6); a native query must name `deleted_at` for
+every table with tombstones it reads, except one joined only on its identity, following a reference (`E-SGR-SQL-8`).
+Instances of an earlier release would read a tombstone as live, so deletes leave tombstones only when the schema has
+the mark (generation 3, ADR-39) and the release before the client's has it too (or no earlier release is on the class
+path), or once the operator turns them on after the rollout (`SemanticGraphRepositories.tombstones(boolean)`); until
+then they remove the row and a stale save is answered unchanged (D4 option A, maintainer, 2026-12-19). Evidence
+(GH-44): `AggregateStatementTranslatorTest`, `SchemaChangeTest`, `TombstonesInQueriesTest`, `NativeQueryCheckTest`,
+`TombstoneRuleTest`, `SaveOutcomeThroughTheGatewayTest`, the scenarios `keeps-a-deleted-aggregate-as-a-tombstone` and
+`refuses-a-new-aggregate-with-the-identity-of-a-deleted-one` through the gateway, and `MoneyTrailClosedAccountIT`.
 
 Status: draft
 
 Needs: impl, utest, itest
+
+Covers:
+- `constr~sql-gateway-composer-as-the-database~1`
+
+#### ADR-43: Append-only aggregates are refused changes by the database
+`dsn~append-only-aggregates-refused-changes-by-the-database~1`
+
+An aggregate declared append-only is only inserted, and the database itself refuses every update or delete of its rows,
+not only the library: every table of it gets a trigger `BEFORE UPDATE OR DELETE` that raises SQLSTATE `SGR08`, created
+like the version guard, because the client's Flyway runs with the application's own login, which owns the tables, so
+grants alone would bind nothing (ADR-23). When the application configures a separate migration login, the migration also
+grants the application's role `INSERT` and `SELECT` only. The repository answers `SGR08` and a duplicate identity as
+`E-SGR-SPR-20`; migrations never change a stored row of such an aggregate. Enforced by
+`refuse-changes-to-an-append-only-aggregate` (gap review before merging GH-44, maintainer, 2026-12-19, D1 option A).
+
+Status: proposed
 
 Covers:
 - `constr~sql-gateway-composer-as-the-database~1`
@@ -569,7 +618,8 @@ Covers:
 A released migration never changes (ADR-23, `E-SGR-MIG-6`), but a newer library may write more for the same model:
 the event tables of ADR-38 are the first case, since a model released before them already had events. The library
 therefore numbers what its SQL module writes as a schema generation (`SqlDatabase.SCHEMA_GENERATION`: 1, tables, link
-tables, and indexes; 2, also the event tables), and every released model records the generation its migration was
+tables, and indexes; 2, also the event tables; 3, also the column `deleted_at` of the tables of aggregates with
+asynchronous writes and a version, the mark of a tombstone, GH-44), and every released model records the generation its migration was
 written with (`schemaGeneration` in `model-<major>.<minor>.json`; a file without it is generation 1). The build writes
 every released migration again with its recorded generation, so it stays as released, and the next migration both
 applies the model's change and brings the released tables up to the current generation, such as the event tables of

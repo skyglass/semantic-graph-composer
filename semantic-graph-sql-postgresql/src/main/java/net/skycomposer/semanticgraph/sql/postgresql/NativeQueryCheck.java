@@ -1,7 +1,9 @@
 package net.skycomposer.semanticgraph.sql.postgresql;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -13,14 +15,18 @@ import java.util.regex.Pattern;
 
 import net.sf.jsqlparser.JSQLParserException;
 import net.sf.jsqlparser.expression.StringValue;
+import net.sf.jsqlparser.expression.operators.relational.EqualsTo;
 import net.sf.jsqlparser.parser.CCJSqlParserUtil;
 import net.sf.jsqlparser.schema.Column;
 import net.sf.jsqlparser.schema.Table;
 import net.sf.jsqlparser.statement.Statement;
+import net.sf.jsqlparser.statement.select.Join;
+import net.sf.jsqlparser.statement.select.PlainSelect;
 import net.sf.jsqlparser.statement.select.Select;
 import net.sf.jsqlparser.statement.select.SelectItem;
 import net.sf.jsqlparser.util.TablesNamesFinder;
 import net.skycomposer.semanticgraph.model.ErrorMessage;
+import net.skycomposer.semanticgraph.model.Names;
 import net.skycomposer.semanticgraph.model.SemanticModel;
 
 /**
@@ -30,9 +36,17 @@ import net.skycomposer.semanticgraph.model.SemanticModel;
  */
 final class NativeQueryCheck {
     private final Map<String, Set<String>> tables;
+    /** The tables that keep deleted aggregates as tombstones. */
+    private final Set<String> tombstones = new TreeSet<>();
+    /** The identity column of each table of an aggregate, by which a reference into it is followed. */
+    private final Map<String, String> identities = new HashMap<>();
 
     NativeQueryCheck(final SemanticModel model) {
         this.tables = RelationalSchemaTranslator.columns(model);
+        model.concepts().stream().filter(Names::keepsTombstones).forEach(concept -> {
+            this.tombstones.add(Names.table(concept));
+            this.identities.put(Names.table(concept), Names.column(concept.identity()));
+        });
     }
 
     // [impl -> dsn~sql-generated-by-a-module-per-database~1]
@@ -48,7 +62,7 @@ final class NativeQueryCheck {
             return List.of(ErrorMessage.of("E-SGR-SQL-2", "The native query " + name + " (line 1) is not a SELECT.",
                     "Write the aggregates through the library; a native query only reads."));
         }
-        final Found found = new Found();
+        final Found found = new Found(this.identities);
         found.find(statement);
         final List<String> problems = new ArrayList<>();
         final Set<String> known = new TreeSet<>();
@@ -83,6 +97,21 @@ final class NativeQueryCheck {
                         + (owner == null ? "no table of the query has" : "the table " + owner + " does not have")
                         + " in the semantic model.",
                         "Name a column of the model, or add the attribute to the concept first."));
+            }
+        }
+        // A native query reads what the application writes, tombstones too: it leaves them out itself (D5).
+        for (final String table : known) {
+            final boolean marked = found.columns.stream().anyMatch(column -> Names.DELETED_AT_COLUMN.equals(unquote(
+                    column.getColumnName())) && (column.getTable() == null || column.getTable().getName() == null
+                            || table.equals(found.aliases.getOrDefault(unquote(column.getTable().getName()),
+                                    unquote(column.getTable().getName())))));
+            // A reference followed into the table (a join on its identity only) keeps a history whole (D6): only a
+            // read of the table as what the query asks for has to leave tombstones out.
+            if (this.tombstones.contains(table) && !marked && found.readAsSubject(table)) {
+                problems.add(ErrorMessage.of("E-SGR-SQL-8", "The native query " + name + " (line " + line(sql, table)
+                        + ") reads the table " + table + ", which keeps deleted aggregates as tombstones, without "
+                        + "leaving them out.", "Add the condition deleted_at IS NULL for the table " + table
+                                + ", or name its column deleted_at where the query means deleted aggregates."));
             }
         }
         for (final String value : found.values) {
@@ -120,6 +149,57 @@ final class NativeQueryCheck {
         private final List<Column> columns = new ArrayList<>();
         private final Set<String> selectAliases = new TreeSet<>();
         private final List<String> values = new ArrayList<>();
+        private final Map<String, String> identities;
+        // The parser visits a joined table more than once, so each occurrence is counted by identity.
+        private final Set<Table> reads = Collections.newSetFromMap(new IdentityHashMap<>());
+        private final Set<Table> followed = Collections.newSetFromMap(new IdentityHashMap<>());
+
+        Found(final Map<String, String> identities) {
+            this.identities = identities;
+        }
+
+        boolean readAsSubject(final String table) {
+            return count(this.reads, table) > count(this.followed, table);
+        }
+
+        private static long count(final Set<Table> occurrences, final String table) {
+            return occurrences.stream().filter(occurrence -> table.equals(unquote(occurrence.getName()))).count();
+        }
+
+        @Override
+        public <S> Void visit(final PlainSelect select, final S context) {
+            if (select.getJoins() != null) {
+                for (final Join join : select.getJoins()) {
+                    if (join.getRightItem() instanceof Table table && followsAReference(table, join)) {
+                        this.followed.add(table);
+                    }
+                }
+            }
+            return super.visit(select, context);
+        }
+
+        /** Whether the join's only condition is the table's identity equal to a column of another table. */
+        private boolean followsAReference(final Table table, final Join join) {
+            final String identity = this.identities.get(unquote(table.getName()));
+            if (identity == null || join.getOnExpressions() == null || join.getOnExpressions().size() != 1
+                    || !(join.getOnExpressions().iterator().next() instanceof EqualsTo equals)
+                    || !(equals.getLeftExpression() instanceof Column left)
+                    || !(equals.getRightExpression() instanceof Column right)) {
+                return false;
+            }
+            final String name = unquote(table.getAlias() == null ? table.getName() : table.getAlias().getName());
+            return identityOf(left, name, identity) && !qualifiedBy(right, name)
+                    || identityOf(right, name, identity) && !qualifiedBy(left, name);
+        }
+
+        private static boolean identityOf(final Column column, final String table, final String identity) {
+            return qualifiedBy(column, table) && identity.equals(unquote(column.getColumnName()));
+        }
+
+        private static boolean qualifiedBy(final Column column, final String table) {
+            return column.getTable() != null && column.getTable().getName() != null
+                    && table.equals(unquote(column.getTable().getName()));
+        }
 
         void find(final Statement statement) {
             getTables(statement).forEach(table -> this.tables.add(unquote(table)));
@@ -127,6 +207,7 @@ final class NativeQueryCheck {
 
         @Override
         public <S> Void visit(final Table table, final S context) {
+            this.reads.add(table);
             if (table.getAlias() != null) {
                 this.aliases.put(unquote(table.getAlias().getName()), unquote(table.getName()));
             }

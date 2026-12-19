@@ -166,6 +166,29 @@ public final class MoneyTrailBank {
     }
 
     /**
+     * Closes an account once the bank's rollout has finished, so no instance of a release before the tombstones runs:
+     * its delete leaves a tombstone, which refuses every later booking on it (keep-a-deleted-aggregate-as-a-tombstone).
+     *
+     * @param account the account number
+     * @return what became of the delete once the gateway applied it
+     */
+    public SaveOutcome close(final String account) {
+        final SemanticGraphRepositories afterTheRollout = this.repositories.tombstones(true);
+        final SemanticGraphRepository<Account, String> closing = afterTheRollout.repository(Account.class);
+        final Account stored = stored(account);
+        this.transaction.executeWithoutResult(status -> closing.delete(stored));
+        return afterTheRollout.awaitOutcome(closing.idempotencyKey(stored), Duration.ofSeconds(30));
+    }
+
+    /**
+     * @param account an account number
+     * @return whether the bank still finds it: a closed account is not found
+     */
+    public boolean finds(final String account) {
+        return accounts().findById(account).isPresent();
+    }
+
+    /**
      * @param source   the paying account
      * @param target   the receiving account
      * @param amount   the money sent

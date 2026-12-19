@@ -5,9 +5,11 @@
 WITH movement AS (
     SELECT t.target_id AS account_number, t.amount AS inflow, 0 AS outflow, timezone(:zone, t.booked_at) AS booked_local
     FROM transfer t
+    WHERE t.deleted_at IS NULL
     UNION ALL
     SELECT t.source_id AS account_number, 0 AS inflow, t.amount AS outflow, timezone(:zone, t.booked_at) AS booked_local
     FROM transfer t
+    WHERE t.deleted_at IS NULL
 ),
 monthly AS (
     SELECT COALESCE(c.full_name, :noOwner) AS customer,
