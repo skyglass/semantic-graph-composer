@@ -1,4 +1,4 @@
-# Give an Asynchronous Save a Deadline
+# GH-42 Give an Asynchronous Save a Deadline
 
 **Milestone:** OS-1
 
@@ -36,6 +36,18 @@ later.
 * Uses the pin of `pin-the-gateway-that-refuses-a-different-resend`, which has the deadline in the marker (the reference project's `7d81688` or later); no second pin (review of the plan before merging GH-36, maintainer, 2026-12-18).
 * **Security:** none; the refusal names only the key.
 
+* **Found while implementing (GH-42):**
+  * The property is `semantic-graph.async.deadline`, under the library's existing prefix `semantic-graph`, not
+    `semanticgraph.async.deadline`. The library offers no repositories bean, so the application passes it:
+    `repositories.deadline(properties.async().deadline())`.
+  * A deadline under a millisecond is refused with `E-SGR-SPR-18`.
+  * Spring rolls back after a failed commit, and on a lost connection the failed rollback replaced the commit's error;
+    `SemanticGraphTransactionManager` keeps `E-SGR-SPR-16` through that rollback.
+  * A copy of the repositories (`deadline(...)`, `schemaGeneration(...)`) did not share which tables had their
+    version guard, and created it again inside a transaction (`E-SGC-93`); every copy now shares it.
+  * Probe at `7d81688`: a 1 ms deadline made 10 of 10 two-statement transactions dead letters (`57014`,
+    `W-SGC-139`), none of their statements applied; a 30 s deadline was applied.
+
 ## Dependencies
 
 * `pin-the-gateway-that-refuses-a-different-resend`
@@ -65,11 +77,23 @@ again with the accounts' current versions, and the first booking never lands aft
 
 ## Tasks
 
-- [ ] Scenarios through the gateway, red first.
-- [ ] Deadline in the marker, the mapping of the dead letter, the configuration property.
-- [ ] The retry key after a read refusal; update ADR-35 (the key) and the guide's section on resends.
-- [ ] `E-SGR-SPR-16` in the repository and in `SemanticGraphTransactionManager`; guide rows for `-16` and `-17`.
-- [ ] Run `scripts/local-ci.sh`; record the acceptance evidence.
+- [x] Scenarios through the gateway, red first.
+- [x] Deadline in the marker, the mapping of the dead letter, the configuration property.
+- [x] The retry key after a read refusal; update ADR-35 (the key) and the guide's section on resends.
+- [x] `E-SGR-SPR-16` in the repository and in `SemanticGraphTransactionManager`; guide rows for `-16` and `-17`.
+- [x] Run `scripts/local-ci.sh`; record the acceptance evidence.
+
+## Acceptance Evidence
+
+| Criterion | Evidence | Status |
+|---|---|---|
+| Every asynchronous transaction carries a deadline on its first, keyed marker, from `semantic-graph.async.deadline` (30 s) or `deadline(Duration)`; it covers every statement (D2, D5). | `writesTheDeadlineOnTheFirstKeyedMarkerOnly`; `bindsTheDeadlineOfAsynchronousTransactionsWithItsDefault`; scenario `refuses-a-save-the-gateway-did-not-apply-by-its-deadline` (payment and wallet, neither applied). | Verified |
+| A late save is refused with an `E-SGR-SPR` code naming its key, and its changes never appear. | `E-SGR-SPR-17`; the same scenario; `MoneyTrailLateBookingIT`. | Verified |
+| `awaitOutcome(key)` without a timeout waits for the deadline plus 5 s, so it answers refused, not pending (D1). | The scenario awaits without a timeout; `waitsForAnOutcomeUntilTheDeadlineAndTheGatewaysLongestWaitPassed`. | Verified |
+| After a refusal is read, the next save at the same version goes under a retry key and is applied; a resend keeps the plain key (D4, ADR-35). | Scenario `saves-again-under-a-retry-key-after-a-refusal` (`Payment:p-1:1:2` applied); `sendsTheNextSaveUnderARetryKeyOnlyAfterARefusalWasRead`; `takes-a-resent-write-once`. | Verified |
+| The guide lists the new codes, checked by `UserGuideSnippetsTest`. | Rows `E-SGR-SPR-16` to `-18`, section 4; `UserGuideSnippetsTest` 2/2. | Verified |
+| A synchronous save whose wait was cut is an unknown outcome naming the aggregate and its version, also at a Spring commit (D6). | `E-SGR-SPR-16`; `SynchronousSaveWithAnUnknownOutcomeTest` (repository and transaction manager, fake connection). | Verified (unit) |
+| The guide says a resend across a rollout that changed the deadline is refused as different (D7). | Section 4, "A deadline". | Verified |
 
 ## Trace Targets
 

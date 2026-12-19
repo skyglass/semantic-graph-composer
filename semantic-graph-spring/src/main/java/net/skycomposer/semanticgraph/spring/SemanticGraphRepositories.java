@@ -48,6 +48,10 @@ public final class SemanticGraphRepositories {
     static final Duration LONGEST_WAIT = Duration.ofSeconds(5);
     /** How many keys' expected row counts are remembered, the oldest forgotten first. */
     private static final int REMEMBERED_KEYS = 10_000;
+    /** The deadline of an asynchronous transaction when the application sets none. */
+    public static final Duration DEFAULT_DEADLINE = Duration.ofSeconds(30);
+    /** The SQLSTATE of a cancelled statement, such as a commit that timed out. */
+    static final String CANCELLED = "57014";
     /** The text the version guard's refusal starts with. */
     static final String VERSION_GUARD = "E-SGR-SQL-6";
 
@@ -57,13 +61,17 @@ public final class SemanticGraphRepositories {
     private final DataSource dataSource;
     /** For each key of a transaction this process sent: whether each of its statements must change a row. */
     private final Map<String, List<Boolean>> expectations;
+    /** For each base key of a transaction this process sent: its attempts, and whether the last was read refused. */
+    private final Map<String, Attempt> attempts;
+    private final Duration deadline;
     private final SemanticModel model;
     private final SqlDatabase database;
     private final Optional<String> schema;
     private final List<Class<?>> aggregateClasses;
     private final Optional<ReleaseUses> uses;
     private final String deadLetters;
-    private final Set<String> guarded = ConcurrentHashMap.newKeySet();
+    /** The aggregates whose table has its guard, shared by every copy of these repositories. */
+    private final Set<String> guarded;
     private final int schemaGeneration;
 
     /**
@@ -96,22 +104,30 @@ public final class SemanticGraphRepositories {
             final SqlDatabase database, final Optional<String> schema, final Optional<ReleaseUses> uses,
             final Class<?>... aggregateClasses) {
         this(dataSource, model, database, schema, uses, DEAD_LETTERS, List.of(aggregateClasses),
-                SqlDatabase.SCHEMA_GENERATION, Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, false) {
-                    private static final long serialVersionUID = 1L;
+                SqlDatabase.SCHEMA_GENERATION, remembered(), remembered(), DEFAULT_DEADLINE, ConcurrentHashMap.newKeySet());
+    }
 
-                    @Override
-                    protected boolean removeEldestEntry(final Map.Entry<String, List<Boolean>> eldest) {
-                        return size() > REMEMBERED_KEYS;
-                    }
-                }));
+    private static <V> Map<String, V> remembered() {
+        return Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, false) {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            protected boolean removeEldestEntry(final Map.Entry<String, V> eldest) {
+                return size() > REMEMBERED_KEYS;
+            }
+        });
     }
 
     private SemanticGraphRepositories(final DataSource dataSource, final SemanticModel model,
             final SqlDatabase database, final Optional<String> schema, final Optional<ReleaseUses> uses,
             final String deadLetters, final List<Class<?>> aggregateClasses, final int schemaGeneration,
-            final Map<String, List<Boolean>> expectations) {
+            final Map<String, List<Boolean>> expectations, final Map<String, Attempt> attempts,
+            final Duration deadline, final Set<String> guarded) {
+        this.guarded = guarded;
         this.schemaGeneration = schemaGeneration;
         this.expectations = expectations;
+        this.attempts = attempts;
+        this.deadline = deadline;
         this.dataSource = dataSource;
         this.model = model;
         this.database = database;
@@ -130,7 +146,8 @@ public final class SemanticGraphRepositories {
     @Deprecated(since = "0.1.0", forRemoval = true)
     public SemanticGraphRepositories deadLetters(final String table) {
         return new SemanticGraphRepositories(this.dataSource, this.model, this.database, this.schema, this.uses,
-                table, this.aggregateClasses, this.schemaGeneration, this.expectations);
+                table, this.aggregateClasses, this.schemaGeneration, this.expectations, this.attempts, this.deadline,
+                this.guarded);
     }
 
     /**
@@ -145,7 +162,97 @@ public final class SemanticGraphRepositories {
     // [impl -> dsn~released-models-keep-their-schema-generation~1]
     public SemanticGraphRepositories schemaGeneration(final int generation) {
         return new SemanticGraphRepositories(this.dataSource, this.model, this.database, this.schema, this.uses,
-                this.deadLetters, this.aggregateClasses, generation, this.expectations);
+                this.deadLetters, this.aggregateClasses, generation, this.expectations, this.attempts, this.deadline,
+                this.guarded);
+    }
+
+    /**
+     * Gives every asynchronous transaction these repositories send a deadline: a transaction the gateway has not
+     * started to apply by then is never applied, and its outcome is refused with {@code E-SGR-SPR-17}
+     * (give-an-asynchronous-save-a-deadline). A Spring Boot application passes {@code semantic-graph.async.deadline}.
+     *
+     * @param deadline how long the gateway may take, from when it took the transaction; 30 s by default
+     * @return repositories that share these ones' state and write the deadline
+     */
+    // [impl -> dsn~stale-asynchronous-saves-refused-at-apply~1]
+    public SemanticGraphRepositories deadline(final Duration deadline) {
+        if (deadline == null || deadline.toMillis() < 1) {
+            throw new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-18", "The deadline " + deadline + " of "
+                    + "asynchronous transactions is not at least a millisecond.", "Give the deadline as a positive "
+                            + "duration, such as semantic-graph.async.deadline=30s."));
+        }
+        return new SemanticGraphRepositories(this.dataSource, this.model, this.database, this.schema, this.uses,
+                this.deadLetters, this.aggregateClasses, this.schemaGeneration, this.expectations, this.attempts,
+                deadline, this.guarded);
+    }
+
+    /** @return the deadline of the asynchronous transactions these repositories send */
+    public Duration deadline() {
+        return this.deadline;
+    }
+
+    /** The attempts of one base key: how many were sent, and whether the last one's outcome was read refused. */
+    static final class Attempt {
+        private int sent = 1;
+        private boolean refused;
+    }
+
+    /**
+     * The key to send a transaction under: the base key, or after a refusal of its last attempt was read, the next
+     * retry key, so that the gateway takes the new transaction instead of answering it as a resend of the refused one;
+     * a resend after a lost answer, with no refusal read, keeps the key (D4 of give-an-asynchronous-save-a-deadline).
+     *
+     * @param base the key {@code <concept>:<identity>:<version>}
+     * @return the key of this attempt
+     */
+    // [impl -> dsn~idempotency-keys-from-the-aggregates-identity-and-version~1]
+    String keyToSend(final String base) {
+        synchronized (this.attempts) {
+            final Attempt attempt = this.attempts.get(base);
+            if (attempt == null) {
+                return base;
+            }
+            if (attempt.refused) {
+                attempt.sent++;
+                attempt.refused = false;
+            }
+            return attemptKey(base, attempt.sent);
+        }
+    }
+
+    /**
+     * @param base the key {@code <concept>:<identity>:<version>}
+     * @return the key of its last attempt sent
+     */
+    String lastKey(final String base) {
+        synchronized (this.attempts) {
+            final Attempt attempt = this.attempts.get(base);
+            return attempt == null ? base : attemptKey(base, attempt.sent);
+        }
+    }
+
+    private void readRefused(final String key) {
+        final String[] parts = key.split(":");
+        if (parts.length < 3 || parts.length > 4) {
+            return;
+        }
+        final String base = parts[0] + ":" + parts[1] + ":" + parts[2];
+        final int number;
+        try {
+            number = parts.length == 4 ? Integer.parseInt(parts[3]) : 1;
+        } catch (final NumberFormatException notARetry) {
+            return;
+        }
+        synchronized (this.attempts) {
+            final Attempt attempt = this.attempts.computeIfAbsent(base, any -> new Attempt());
+            if (attempt.sent == number) {
+                attempt.refused = true;
+            }
+        }
+    }
+
+    private static String attemptKey(final String base, final int attempt) {
+        return attempt == 1 ? base : base + ":" + attempt;
     }
 
     /** @return whether the schema these repositories write to has the event tables of their aggregates */
@@ -172,7 +279,11 @@ public final class SemanticGraphRepositories {
      */
     // [impl -> dsn~stale-asynchronous-saves-refused-at-apply~1]
     public SaveOutcome outcome(final String key) {
-        return ask(key, Duration.ZERO);
+        final SaveOutcome outcome = ask(key, Duration.ZERO);
+        if (outcome.state() == SaveOutcome.State.REFUSED) {
+            readRefused(key);
+        }
+        return outcome;
     }
 
     /**
@@ -184,6 +295,26 @@ public final class SemanticGraphRepositories {
      * @return its outcome; pending when the timeout passed first
      */
     public SaveOutcome awaitOutcome(final String key, final Duration timeout) {
+        final SaveOutcome outcome = waitFor(key, timeout);
+        if (outcome.state() == SaveOutcome.State.REFUSED) {
+            readRefused(key);
+        }
+        return outcome;
+    }
+
+    /**
+     * Waits for the outcome of the asynchronous transaction with an idempotency key until its deadline passed and the
+     * gateway had 5 seconds more to reach it: applied, unchanged, or refused, and pending only when the gateway's apply
+     * is behind by more than that.
+     *
+     * @param key the key
+     * @return its outcome
+     */
+    public SaveOutcome awaitOutcome(final String key) {
+        return awaitOutcome(key, this.deadline.plus(LONGEST_WAIT));
+    }
+
+    private SaveOutcome waitFor(final String key, final Duration timeout) {
         final long until = System.nanoTime() + timeout.toNanos();
         SaveOutcome outcome = ask(key, Duration.ZERO);
         while (outcome.state() == SaveOutcome.State.PENDING) {
@@ -278,6 +409,30 @@ public final class SemanticGraphRepositories {
     }
 
     /**
+     * @param exception what the database or the gateway answered to a synchronous write or its commit
+     * @param committing whether the failure came at the commit
+     * @param saved     the aggregate and version the write saved, such as {@code Account MT-01 at version 3}
+     * @return {@code E-SGR-SPR-16} when the answer leaves open whether the write took effect: the connection was lost,
+     *         or the commit was cancelled or timed out, so the gateway may still apply it
+     */
+    // [impl -> dsn~stale-asynchronous-saves-refused-at-apply~1]
+    static Optional<SemanticGraphException> unknownOutcome(final SQLException exception, final boolean committing,
+            final String saved) {
+        final String sqlState = exception.getSQLState() == null ? "" : exception.getSQLState();
+        final boolean lost = sqlState.startsWith("08") || exception instanceof java.sql.SQLRecoverableException;
+        final boolean cut = committing && (CANCELLED.equals(sqlState)
+                || exception instanceof java.sql.SQLTimeoutException);
+        if (!lost && !cut) {
+            return Optional.empty();
+        }
+        return Optional.of(new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-16", "Whether saving the " + saved
+                + " took effect is unknown: " + (lost ? "the connection was lost" : "the commit was cancelled")
+                + " before the database answered (SQLSTATE " + sqlState + "), and the gateway may still apply it.",
+                "Find the aggregate again before saving it: save the change on the version you find; never send the "
+                        + "same save again unread."), exception));
+    }
+
+    /**
      * @param exception what the gateway answered to a statement or a commit
      * @return {@code E-SGR-SPR-12} when the gateway refused the transaction because another one holds its idempotency
      *         key ({@code E-SGC-131}, SQLSTATE {@code 22023}): a different transaction under a used key, never a resend
@@ -300,6 +455,13 @@ public final class SemanticGraphRepositories {
     }
 
     static SemanticGraphException refusal(final String key, final String sqlState, final String message) {
+        if (GatewayAnswers.deadlinePassed(sqlState, message)) {
+            return new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-17", "The gateway did not apply the "
+                    + "transaction " + key + ": its deadline passed before the gateway started to apply it, and none "
+                    + "of its writes took effect.", "Find the aggregates again and save them again, which these "
+                            + "repositories send under a new key; or give asynchronous transactions a longer deadline "
+                            + "(semantic-graph.async.deadline)."));
+        }
         if (VERSION_GUARD_SQLSTATE.equals(sqlState) || message != null && message.contains(VERSION_GUARD)) {
             final String why = message != null && message.contains(VERSION_GUARD) ? message.replaceFirst(
                     "^ERROR:\\s*", "") : "another save changed one of its aggregates first (the version guard, "

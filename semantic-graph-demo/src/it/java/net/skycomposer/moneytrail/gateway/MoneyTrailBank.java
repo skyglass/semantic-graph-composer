@@ -140,12 +140,26 @@ public final class MoneyTrailBank {
      * @param booking the booking
      */
     public void send(final Booking booking) {
+        send(booking, this.repositories);
+    }
+
+    /**
+     * Sends a booking that the gateway must start to apply within a deadline, or never.
+     *
+     * @param booking  the booking
+     * @param deadline how long the gateway may take
+     */
+    public void send(final Booking booking, final Duration deadline) {
+        send(booking, this.repositories.deadline(deadline));
+    }
+
+    private void send(final Booking booking, final SemanticGraphRepositories through) {
         this.transaction.executeWithoutResult(status -> {
             for (final Object change : booking.changes()) {
                 if (change instanceof final Transfer transfer) {
-                    this.repositories.repository(Transfer.class).save(transfer);
+                    through.repository(Transfer.class).save(transfer);
                 } else {
-                    accounts().save((Account) change);
+                    through.<Account, String>repository(Account.class).save((Account) change);
                 }
             }
         });

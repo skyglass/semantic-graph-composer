@@ -103,6 +103,61 @@ class SaveOutcomeThroughTheGatewayTest {
         assertThat(this.asked).isEmpty();
     }
 
+    @Test
+    void answersADeadLetterWhoseDeadlinePassedAsRefusedWithItsOwnCode() {
+        final SaveOutcome late = SemanticGraphRepositories.outcomeOf("P:1:1", "dead letter", null, "57014",
+                "W-SGC-139", Optional.empty());
+
+        assertThat(late.state()).isEqualTo(SaveOutcome.State.REFUSED);
+        assertThat(late.refusal().orElseThrow().code()).isEqualTo("E-SGR-SPR-17");
+        assertThat(late.refusal().orElseThrow().getMessage()).contains("P:1:1", "deadline passed",
+                "none of its writes took effect", "under a new key");
+    }
+
+    @Test
+    void sendsTheNextSaveUnderARetryKeyOnlyAfterARefusalWasRead() {
+        final SemanticGraphRepositories repositories = repositories("jdbc:postgresql://gateway/db",
+                List.of("dead letter", "applied", "dead letter").iterator());
+
+        assertThat(repositories.keyToSend("P:1:1")).as("a first save, or a resend after a lost answer")
+                .isEqualTo("P:1:1");
+        assertThat(repositories.keyToSend("P:1:1")).isEqualTo("P:1:1");
+        assertThat(repositories.outcome("P:1:1").state()).isEqualTo(SaveOutcome.State.REFUSED);
+        assertThat(repositories.lastKey("P:1:1")).as("what was sent last").isEqualTo("P:1:1");
+        assertThat(repositories.keyToSend("P:1:1")).isEqualTo("P:1:1:2");
+        assertThat(repositories.lastKey("P:1:1")).isEqualTo("P:1:1:2");
+        assertThat(repositories.outcome("P:1:1:2")).isEqualTo(SaveOutcome.APPLIED);
+        assertThat(repositories.keyToSend("P:1:1")).as("a resend of the retry").isEqualTo("P:1:1:2");
+        assertThat(repositories.outcome("P:1:1").state()).as("the refusal of an earlier attempt read again")
+                .isEqualTo(SaveOutcome.State.REFUSED);
+        assertThat(repositories.keyToSend("P:1:1")).isEqualTo("P:1:1:2");
+        assertThat(repositories.deadline(Duration.ofSeconds(2)).lastKey("P:1:1")).as("shared by every copy")
+                .isEqualTo("P:1:1:2");
+    }
+
+    @Test
+    void waitsForAnOutcomeUntilTheDeadlineAndTheGatewaysLongestWaitPassed() {
+        final SemanticGraphRepositories repositories = repositories("jdbc:postgresql://gateway/db",
+                List.of("buffered", "dead letter").iterator()).deadline(Duration.ofMillis(1));
+
+        assertThat(repositories.deadline()).isEqualTo(Duration.ofMillis(1));
+        assertThat(repositories.awaitOutcome("P:1:1").state()).isEqualTo(SaveOutcome.State.REFUSED);
+        // The second ask waits what is left of the deadline (1 ms) and the 5 s of grace, at most the gateway's 5 s.
+        assertThat(this.asked).hasSize(2).last().asString().matches(".* WAIT '(4[89]\\d\\d|5000) ms'");
+        assertThat(repositories("jdbc:postgresql://gateway/db", List.<String>of().iterator()).deadline())
+                .isEqualTo(Duration.ofSeconds(30));
+    }
+
+    @Test
+    void refusesADeadlineShorterThanAMillisecond() {
+        final SemanticGraphRepositories repositories = repositories("jdbc:postgresql://gateway/db",
+                List.<String>of().iterator());
+
+        assertThatThrownBy(() -> repositories.deadline(Duration.ZERO)).isInstanceOfSatisfying(
+                SemanticGraphException.class, refusal -> assertThat(refusal.code()).isEqualTo("E-SGR-SPR-18"));
+        assertThatThrownBy(() -> repositories.deadline(null)).isInstanceOf(SemanticGraphException.class);
+    }
+
     /** Repositories on a gateway that answers each SHOW GATEWAY OUTCOME with the next state, or no row at the end. */
     private SemanticGraphRepositories repositories(final String url, final Iterator<String> states) {
         final DataSource dataSource = proxy(DataSource.class, (method, arguments) -> switch (method) {

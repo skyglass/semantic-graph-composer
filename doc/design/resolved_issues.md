@@ -18,6 +18,7 @@
 | RI-13 | G7, reading your asynchronous writes: at the gateway `7d81688` a read in the session of an asynchronous commit, simple or prepared, waits for its apply (a probe, 10 of 10 each); the library's tests read their own session's writes without waiting. | `refuse-a-save-that-changes-no-row` |
 | RI-14 | Dead letters per schema: the gateway answers the outcome of a key with `SHOW GATEWAY OUTCOME` to the login that wrote it, without a grant on its dead letters; the library reads it there and deprecates `deadLetters(table)`. | `refuse-a-save-that-changes-no-row` |
 | RI-15 | Plan review before merging GH-40 (L1 to L4): a tombstone refusal gets its own SQLSTATE and code; Hibernate writes get retry keys and row-count expectations; outcome reading moves into the ORM-neutral core; the research reads outcomes by key. | `keep-a-deleted-aggregate-as-a-tombstone`, `give-hibernate-writes-their-idempotency-keys`, `define-an-orm-neutral-persistence-port-and-a-second-orm-adapter`, `research-applying-a-changed-specification-without-redeployment` |
+| RI-16 | Plan review before merging GH-42 (L1 to L3): Hibernate writes carry the deadline and report a cut synchronous commit as unknown; the deadline and the unknown outcome move into the ORM-neutral core. | `give-hibernate-writes-their-idempotency-keys`, `define-an-orm-neutral-persistence-port-and-a-second-orm-adapter` |
 
 ## Handed over to backlog issues
 

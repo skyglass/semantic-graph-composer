@@ -26,6 +26,7 @@ translated into SQL and into Apache AGE's property graph, with Hibernate and Spr
 * GH-36: Guide Client Developers through the Aggregate Repository
 * GH-38: Pin the Gateway That Refuses a Different Resend
 * GH-40: Refuse a Save That Changes No Row
+* GH-42: Give an Asynchronous Save a Deadline
 
 ## Refactoring
 

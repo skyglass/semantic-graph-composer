@@ -13,7 +13,21 @@ final class GatewayAnswers {
     /** Its SQLSTATE, invalid parameter value. */
     private static final String KEY_IN_USE = "22023";
 
+    /** The gateway's warning code of a dead letter whose deadline passed before its apply started. */
+    private static final String DEADLINE_PASSED = "W-SGC-139";
+    /** Its SQLSTATE, query canceled. */
+    private static final String DEADLINE_SQLSTATE = "57014";
+
     private GatewayAnswers() {
+    }
+
+    /**
+     * @param sqlState  a dead letter's SQLSTATE
+     * @param errorCode its warning code
+     * @return whether the gateway kept it as a dead letter because its deadline passed before its apply started
+     */
+    static boolean deadlinePassed(final String sqlState, final String errorCode) {
+        return DEADLINE_SQLSTATE.equals(sqlState) || DEADLINE_PASSED.equals(errorCode);
     }
 
     /**

@@ -30,8 +30,9 @@ The demo runs on a second ORM through the persistence port. The example is chose
   for each adapter (review of the plan before merging GH-30, maintainer, 2026-12-18).
 * Every adapter of the port maps a commit the gateway refuses for a different transaction under a used key to
   `E-SGR-SPR-12`, as `SemanticGraphTransactionManager` does for Spring; `GatewayAnswers` moves into the ORM-neutral core (review of the plan before merging GH-38, maintainer, 2026-12-18: "confirm all").
-* The reading of outcomes (`SHOW GATEWAY OUTCOME`, the per-statement row-count expectations, the retry keys) moves
-  into the ORM-neutral core with `GatewayAnswers`, so the second ORM adapter reports the same outcomes (plan review before merging GH-40, maintainer, 2026-12-19: "confirm all").
+* The reading of outcomes (`SHOW GATEWAY OUTCOME`, the per-statement row-count expectations, the retry keys), the
+  deadline of asynchronous transactions, and the unknown outcome of a cut synchronous commit (`E-SGR-SPR-16`) move into
+  the ORM-neutral core with `GatewayAnswers`, so the second ORM adapter reports the same outcomes (plan review before merging GH-42, maintainer, 2026-12-19: "confirm all"); earlier: (plan review before merging GH-40, maintainer, 2026-12-19: "confirm all").
 
 ## Tasks
 

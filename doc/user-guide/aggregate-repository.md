@@ -97,7 +97,26 @@ switch (outcome.state()) {
 ```
 
 `outcome(key)` answers at once; `awaitOutcome` waits in the gateway until it applied or refused the transaction, or the
-timeout passed (pending), asking again every 5 seconds, the gateway's longest wait. A transaction refused with
+timeout passed (pending), asking again every 5 seconds, the gateway's longest wait. Take the key from
+`repository.idempotencyKey(saved)`, which knows a retry key.
+
+**A deadline.** Every asynchronous transaction carries a deadline, 30 seconds by default: one the gateway has not
+started to apply by then is never applied and is refused with `E-SGR-SPR-17`. Set it with
+`repositories.deadline(properties.async().deadline())` from `semantic-graph.async.deadline`. `awaitOutcome(key)`
+without a timeout waits for the deadline and 5 seconds more, so it answers pending only when the gateway's apply is
+further behind. A resend that crosses a rollout which changed the deadline differs from what was sent, and is refused
+with `E-SGR-SPR-12`.
+
+**Saving again after a refusal.** A key whose transaction was refused is never applied again. Once the repositories
+read a refusal of a key (`outcome` or `awaitOutcome`), the next save of that aggregate at the same version goes under a
+retry key, such as `Transfer:<id>:1:2`, and is applied; a resend after a lost answer, with no refusal read, keeps its
+key and is taken once. The repositories remember this only while the application runs: after a restart, read the
+outcome before saving again.
+
+**A synchronous save whose commit was cut.** When the connection is lost or the commit is cancelled before the
+database answered, nobody knows whether the save took effect, and the gateway may still apply it: the repository, or
+`SemanticGraphTransactionManager` inside a transaction, fails with `E-SGR-SPR-16`, naming the aggregate and its
+version. Find the aggregate again before saving it. A transaction refused with
 `E-SGR-SPR-7` was stale: another save changed its aggregates first. Find them again and save the change again; never
 send the refused transaction again.
 
@@ -210,6 +229,9 @@ This page was checked against SQL Gateway Composer `7d816880cb068e43f4673c07b84a
 | `E-SGR-SPR-13` | The gateway applied the transaction, but a statement that had to change a row changed none; the rest took effect. | Find the aggregates again and correct what the rest of the transaction changed, such as with a reversing booking. |
 | `E-SGR-SPR-14` | The aggregate has asynchronous writes but no version, as a model released before ADR-35 can have. | Give the aggregate a version (an attribute with the kind aggregate version in model.md) and release the model again; until then save it with a client of a release that has the version. |
 | `E-SGR-SPR-15` | The outcome was asked through the gateway's own driver. | Read outcomes through the gateway's PostgreSQL protocol: connect the data source with PostgreSQL's JDBC driver to the gateway's PostgreSQL port, as asynchronous writes need. |
+| `E-SGR-SPR-16` | A synchronous save lost its connection, or its commit was cancelled, before the database answered; the gateway may still apply it. | Find the aggregate again before saving it: save the change on the version you find; never send the same save again unread. |
+| `E-SGR-SPR-17` | The gateway did not start to apply an asynchronous transaction before its deadline, and applied none of it. | Find the aggregates again and save them again, which these repositories send under a new key; or give asynchronous transactions a longer deadline (semantic-graph.async.deadline). |
+| `E-SGR-SPR-18` | The deadline of asynchronous transactions is not at least a millisecond. | Give the deadline as a positive duration, such as semantic-graph.async.deadline=30s. |
 | `E-SGR-SQL-1` | A native query cannot be read as SQL. | Write one SELECT statement in the SQL of PostgreSQL. |
 | `E-SGR-SQL-2` | A native query is not a SELECT. | Write the aggregates through the library; a native query only reads. |
 | `E-SGR-SQL-3` | A native query names a table the semantic model does not have. | Name a table of the model: <tables>. |
