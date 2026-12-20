@@ -128,6 +128,53 @@ public class MigrationGeneratorSteps {
         assertThat(releases(release).release(model(), uses()).kind()).isEqualTo(ChangeKind.UNCHANGED);
     }
 
+    @Given("release {string} released the semantic model version {string} in which {string} has the attribute {string} with the values {string} and {string}")
+    public void releasedAnEnumeration(final String release, final String version, final String concept,
+            final String attribute, final String first, final String second) {
+        releasedAnEnumeration(release, version, attribute, List.of(first, second));
+    }
+
+    @Given("release {string} released the semantic model version {string} in which {string} has the attribute {string} with the values {string}, {string}, and {string}")
+    public void releasedAnEnumeration(final String release, final String version, final String concept,
+            final String attribute, final String first, final String second, final String third) {
+        releasedAnEnumeration(release, version, attribute, List.of(first, second, third));
+    }
+
+    private void releasedAnEnumeration(final String release, final String version, final String attribute,
+            final List<String> values) {
+        this.attributes = new ArrayList<>(List.of(new Attribute(attribute, Datatype.TEXT, false).withValues(values)));
+        assertThat(releases(release).release(model()).version()).hasValueSatisfying(
+                released -> assertThat(released).hasToString(version));
+    }
+
+    @Given("the compiled semantic model adds the value {string} to {string}")
+    public void addsAValue(final String value, final String member) {
+        final Attribute attribute = enumeration(member);
+        final List<String> values = new ArrayList<>(attribute.values());
+        values.add(value);
+        this.attributes.set(this.attributes.indexOf(attribute), attribute.withValues(values));
+    }
+
+    @Given("the compiled semantic model removes the value {string} from {string}")
+    public void removesAValue(final String value, final String member) {
+        final Attribute attribute = enumeration(member);
+        this.attributes.set(this.attributes.indexOf(attribute), attribute.withValues(attribute.values().stream()
+                .filter(candidate -> !candidate.equals(value)).toList()));
+    }
+
+    @Given("release {string} deprecated the value {string} of {string}")
+    public void deprecatedAValue(final String release, final String value, final String member) {
+        final Attribute attribute = enumeration(member);
+        this.attributes.set(this.attributes.indexOf(attribute), new Attribute(attribute.name(), attribute.type(),
+                attribute.required(), "", "", attribute.values(), List.of(value)));
+        assertThat(releases(release).release(model()).kind()).isEqualTo(ChangeKind.COMPATIBLE);
+    }
+
+    private Attribute enumeration(final String member) {
+        final String name = member.substring(member.indexOf('.') + 1);
+        return this.attributes.stream().filter(attribute -> attribute.name().equals(name)).findFirst().orElseThrow();
+    }
+
     @Given("the compiled semantic model adds the attribute {string} to {string}")
     public void addsAnAttribute(final String attribute, final String concept) {
         this.attributes.add(new Attribute(attribute, Datatype.TEXT, false));
@@ -163,6 +210,9 @@ public class MigrationGeneratorSteps {
         Files.write(file, lines);
     }
 
+    // [at -> scn~translation.migration-generator-adds-a-value-to-an-enumeration~1]
+    // [at -> scn~translation.migration-generator-refuses-removing-a-value-that-was-not-deprecated~1]
+    // [at -> scn~translation.migration-generator-removes-a-deprecated-value~1]
     // [at -> scn~translation.migration-generator-write-only-the-difference-as-the-next-migration~1]
     // [at -> scn~translation.migration-generator-deprecate-an-element-before-removing-it~1]
     // [at -> scn~translation.migration-generator-remove-a-deprecated-element-in-a-breaking-version~1]
@@ -209,6 +259,34 @@ public class MigrationGeneratorSteps {
         assertThat(statements()).containsExactly(
                 "ALTER TABLE \"customer\" ADD COLUMN IF NOT EXISTS \"" + added + "\" TEXT",
                 "UPDATE \"customer\" SET \"" + added + "\" = \"" + kept + "\" WHERE \"" + added + "\" IS NULL");
+    }
+
+    @Then("the migration {string} replaces the check {string} with one that allows {string}, {string}, and {string}")
+    public void replacesTheCheck(final String migration, final String check, final String first, final String second,
+            final String third) throws IOException {
+        replacesTheCheck(migration, check, List.of(first, second, third));
+    }
+
+    @Then("the migration {string} replaces the check {string} with one that allows {string} and {string}")
+    public void replacesTheCheck(final String migration, final String check, final String first, final String second)
+            throws IOException {
+        replacesTheCheck(migration, check, List.of(first, second));
+    }
+
+    private void replacesTheCheck(final String migration, final String check, final List<String> values)
+            throws IOException {
+        written(migration);
+        assertThat(statements()).containsExactly(
+                "ALTER TABLE \"customer\" DROP CONSTRAINT IF EXISTS \"" + check + "\"",
+                "ALTER TABLE \"customer\" ADD CONSTRAINT \"" + check + "\" CHECK (\"tier\" IN ("
+                        + String.join(", ", values.stream().map(value -> "'" + value + "'").toList()) + "))");
+    }
+
+    @Then("the build fails with {string} naming {string} and asking to deprecate {string} first")
+    public void failsAskingToDeprecateTheValue(final String code, final String member, final String value) {
+        assertThat(this.refused).isNotNull();
+        assertThat(this.refused.problems()).singleElement().asString().startsWith(code + ":").contains(member,
+                "deprecate " + value + " first", "@Attribute(deprecatedValues = ...)");
     }
 
     @Then("the migration {string} drops the column {string}")

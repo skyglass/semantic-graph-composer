@@ -42,3 +42,11 @@ Feature: semantic-model-generator
     Given the domain model of the context "sales" lists the aggregate "Receipt" of the kind "aggregate, append only, asynchronous writes" with identity "receiptId"
     When the developer builds the application
     Then the class "ReceiptBase" is generated with "appendOnly = true" on "@Aggregate", with "@AsynchronousWrites", and without "@AggregateVersion"
+
+  @id:scn~semantic-model.semantic-model-generator-generates-an-enumeration~1
+  # Covers: req~generate-the-semantic-model-from-the-specification~1
+  # Needs: at
+  Scenario: Generate an attribute with its allowed values
+    Given the domain model of the context "sales" lists the aggregate "Customer" with identity "customerId" and attribute "tier" written '`tier`: TEXT, required, one of `basic`, `premium`'
+    When the developer builds the application
+    Then the class "CustomerBase" is generated with '@Attribute(required = true, values = { "basic", "premium" })' on "tier"

@@ -21,6 +21,7 @@ import net.skycomposer.semanticgraph.model.change.ModelChangeStep;
 import net.skycomposer.semanticgraph.model.change.ModelChangeStep.AddAttribute;
 import net.skycomposer.semanticgraph.model.change.ModelChangeStep.AddConcept;
 import net.skycomposer.semanticgraph.model.change.ModelChangeStep.AddRelationship;
+import net.skycomposer.semanticgraph.model.change.ModelChangeStep.ChangeValues;
 import net.skycomposer.semanticgraph.model.change.ModelChangeStep.CopyValues;
 import net.skycomposer.semanticgraph.model.change.ModelChangeStep.Deprecate;
 import net.skycomposer.semanticgraph.model.change.ModelChangeStep.MakeOptional;
@@ -157,9 +158,15 @@ public final class RelationalSchemaTranslator {
             final String table = qualified(Names.table(concept));
             switch (step) {
                 case AddConcept add -> table(change.next(), add.concept(), statements, next);
-                case AddAttribute add -> statements.add("ALTER TABLE " + table + " ADD COLUMN IF NOT EXISTS "
-                        + q(Names.column(add.attribute())) + " " + type(add.attribute())
-                        + (isVersion(concept, add.attribute()) ? VERSION_DEFAULT : ""));
+                case AddAttribute add -> {
+                    statements.add("ALTER TABLE " + table + " ADD COLUMN IF NOT EXISTS "
+                            + q(Names.column(add.attribute())) + " " + type(add.attribute())
+                            + (isVersion(concept, add.attribute()) ? VERSION_DEFAULT : ""));
+                    if (add.attribute().enumerated()) {
+                        statements.addAll(changeValues(concept, add.attribute()));
+                    }
+                }
+                case ChangeValues values -> statements.addAll(changeValues(concept, values.attribute()));
                 case AddRelationship add -> addRelation(change.next(), concept, add.relation(), statements);
                 case MakeOptional optional -> statements.add("ALTER TABLE " + table + " ALTER COLUMN "
                         + q(Names.column(optional.attribute())) + " DROP NOT NULL");
@@ -194,6 +201,38 @@ public final class RelationalSchemaTranslator {
             }
         }
         return List.copyOf(statements);
+    }
+
+    /**
+     * Replaces the check of an attribute's allowed values. The database validates the stored rows against the new
+     * check, so the migration fails (SQLSTATE 23514) while a row still holds a removed value, and changes nothing.
+     */
+    // [impl -> dsn~enumerations-are-attributes-with-allowed-values~1]
+    private List<String> changeValues(final Concept concept, final Attribute attribute) {
+        final String table = Names.table(concept);
+        final String check = q(valuesCheck(table, attribute));
+        final List<String> statements = new ArrayList<>(List.of("ALTER TABLE " + qualified(table)
+                + " DROP CONSTRAINT IF EXISTS " + check));
+        if (attribute.enumerated()) {
+            statements.add("ALTER TABLE " + qualified(table) + " ADD CONSTRAINT " + check + " "
+                    + valuesCondition(attribute));
+        }
+        return statements;
+    }
+
+    /**
+     * @param table     the table of a concept
+     * @param attribute an attribute with allowed values
+     * @return the name of the check of its values: {@code <table>_<column>_values}
+     */
+    public static String valuesCheck(final String table, final Attribute attribute) {
+        return table + "_" + Names.column(attribute) + "_values";
+    }
+
+    // [impl -> dsn~enumerations-are-attributes-with-allowed-values~1]
+    private String valuesCondition(final Attribute attribute) {
+        return "CHECK (" + q(Names.column(attribute)) + " IN (" + String.join(", ", attribute.values().stream()
+                .map(value -> "'" + value.replace("'", "''") + "'").toList()) + "))";
     }
 
     private String copied(final CopyValues copy) {
@@ -251,6 +290,11 @@ public final class RelationalSchemaTranslator {
                 final String column = Names.referenceColumn(relation);
                 columns.add(q(column) + " " + type(target.identity()) + notNull);
                 indexes.add(index(table, column));
+            }
+        }
+        for (final Attribute attribute : concept.attributes()) {
+            if (attribute.enumerated()) {
+                columns.add("CONSTRAINT " + q(valuesCheck(table, attribute)) + " " + valuesCondition(attribute));
             }
         }
         if (generation >= SqlDatabase.TOMBSTONES_GENERATION && Names.keepsTombstones(concept)) {

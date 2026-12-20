@@ -1,6 +1,7 @@
 package net.skycomposer.semanticgraph.model.change;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -14,6 +15,7 @@ import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.change.ModelChangeStep.AddAttribute;
 import net.skycomposer.semanticgraph.model.change.ModelChangeStep.AddConcept;
 import net.skycomposer.semanticgraph.model.change.ModelChangeStep.AddRelationship;
+import net.skycomposer.semanticgraph.model.change.ModelChangeStep.ChangeValues;
 import net.skycomposer.semanticgraph.model.change.ModelChangeStep.CopyValues;
 import net.skycomposer.semanticgraph.model.change.ModelChangeStep.Deprecate;
 import net.skycomposer.semanticgraph.model.change.ModelChangeStep.MakeOptional;
@@ -170,7 +172,38 @@ public record ModelChange(SemanticModel previous, SemanticModel next, ChangeKind
             } else if (before.required() && !after.required()) {
                 this.relaxations.add(new MakeOptional(concept, after));
             }
+            values(concept, before, after);
             deprecated(concept, before.deprecatedSince(), after.name(), after.deprecatedSince(), after.replacedBy());
+        }
+
+        // [impl -> dsn~enumerations-are-attributes-with-allowed-values~1]
+        private void values(final Concept concept, final Attribute before, final Attribute after) {
+            if (new LinkedHashSet<>(before.values()).equals(new LinkedHashSet<>(after.values()))) {
+                return;
+            }
+            if (!before.enumerated()) {
+                this.refused.add(ErrorMessage.of("E-SGR-MIG-9", "The compiled semantic model limits "
+                        + member(concept, after.name()) + " to the values " + String.join(", ", after.values())
+                        + ", which rows stored before may not have.", "Add a new attribute with these values, "
+                                + "deprecate " + after.name() + " with replacedBy, and copy only allowed values."));
+                return;
+            }
+            final List<String> removed = before.values().stream().filter(value -> after.enumerated()
+                    && !after.values().contains(value)).toList();
+            final List<String> notDeprecated = removed.stream()
+                    .filter(value -> !before.deprecatedValues().contains(value)).toList();
+            if (!notDeprecated.isEmpty()) {
+                this.refused.add(ErrorMessage.of("E-SGR-MIG-9", "The compiled semantic model removes the values "
+                        + String.join(", ", notDeprecated) + " of " + member(concept, after.name())
+                        + ", which the released model has not deprecated.", "Keep them in this version and "
+                                + "deprecate " + String.join(", ", notDeprecated) + " first with "
+                                + "@Attribute(deprecatedValues = ...); remove them in a later version."));
+                return;
+            }
+            if (!concept.stored()) {
+                return;
+            }
+            (removed.isEmpty() ? this.relaxations : this.removals).add(new ChangeValues(concept, after));
         }
 
         private void changed(final Concept concept, final Relationship before, final Relationship after) {

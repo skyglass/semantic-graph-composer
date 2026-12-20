@@ -594,6 +594,67 @@ Needs: impl, utest, itest
 Covers:
 - `constr~sql-gateway-composer-as-the-database~1`
 
+
+#### ADR-44: Enumerations are attributes with allowed values
+`dsn~enumerations-are-attributes-with-allowed-values~1`
+
+An attribute may name the only values it takes (maintainer, 2026-12-20). The values are literals of the attribute's
+datatype, written once in the semantic model; the relational schema checks them (`CHECK ... IN`), the ontology gives
+the attribute an `owl:oneOf` range, the generated classes carry them, and the repository refuses another value before
+sending it. Adding a value is compatible; removing one is deprecated first and removed when no row holds it. Options
+weighed: allowed values on the attribute (chosen: one list, every store, no extra table); a concept per value in the
+taxonomy (wrong meaning: a tier is no kind of customer); a lookup table with a foreign key (a second aggregate for a
+fixed list, and a join on every read). Enforced by `declare-enumerations-in-the-semantic-model`.
+
+Evidence: `Enumerations` (checks of the values), `ModelReader` (`E-SGR-PROC-15`), `ModelGenerator` (the
+`model.md` grammar), `RelationalSchemaTranslator` (the named `CHECK`, replaced on a change and validated against
+the stored rows, so a migration fails while a row holds a removed value), `TurtleWriter` (`owl:oneOf`), `ModelChange` (`E-SGR-MIG-9`), and
+`SemanticGraphRepository` (`E-SGR-SPR-22`); `EnumerationsTest` and the repository's scenarios through a real gateway.
+
+Status: draft
+
+Covers:
+- `constr~one-semantic-model-for-every-store~1`
+
+Needs: impl, utest, itest
+
+
+#### ADR-45: Business model patterns are client applications shown in one gallery
+`dsn~business-model-patterns-as-client-applications-in-one-gallery~1`
+
+Each common business model pattern (party and accountability, observation and measurement, account and posting rule,
+plan, contract and portfolio, and the shapes of a relationship) is shown as a client application of the library of its
+own, laid out like Money Trail and running through a real gateway, and one web UI shows every pattern with its model,
+its ontology, its questions in every query language, and its live data (maintainer, 2026-12-20). A pattern the library
+cannot express becomes a feature issue before the pattern, never a workaround in a demo. Options weighed: one
+application per pattern group with one gallery (chosen: one UI to maintain, each group's model stays small); one
+application with every pattern (one model too large to read, and groups that conflict); a UI per demo (the same pages
+built many times). Enforced by `build-the-business-model-pattern-gallery`.
+
+Status: proposed
+
+Covers:
+- `constr~one-semantic-model-for-every-store~1`
+
+
+#### ADR-46: Reusable business patterns are annotations of the library
+`dsn~reusable-business-patterns-are-annotations-of-the-library~1`
+
+A business pattern that recurs across domains (a knowledge level of types, quantities in units, effective periods,
+the shape of a relationship, accounts of append-only entries, states and transitions, identifiers in schemes and
+merges, members defined by a query) becomes an annotation of the library (maintainer, 2026-12-20). Each annotation
+compiles into the one semantic model, has its meaning in the ontology, its `model.md` grammar, and its SQL and
+openCypher translations, and is checked by the repository and, where it can be, by the database. It is never a
+separate runtime or a class to extend. Options weighed: annotations on the domain classes (chosen: one model, every
+store, the developer keeps their own classes); base classes per pattern (inheritance locks the domain's own taxonomy);
+documented recipes only (every application maps the pattern by hand, and the stores drift). Enforced by the feature
+issues `027.0.1` to `027.0.8`, each promoting this ADR for its annotations.
+
+Status: proposed
+
+Covers:
+- `constr~one-semantic-model-for-every-store~1`
+
 #### ADR-38: Domain events are recorded with their change, in one append-only table per aggregate
 `dsn~events-recorded-with-their-change~1`
 

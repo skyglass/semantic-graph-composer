@@ -106,3 +106,34 @@ Feature: migration-generator
     When the build releases the compiled semantic model as release "2"
     Then the build fails with "E-SGR-MIG-8" naming "Receipt.amount" and asking to keep the stored rows as they are
     And no migration is written
+
+  @id:scn~translation.migration-generator-adds-a-value-to-an-enumeration~1
+  # Covers: req~generate-the-migration-from-the-change-of-the-semantic-model~1
+  # Needs: at
+  Scenario: Add a value to an enumeration as a compatible change
+    Given release "1" released the semantic model version "1.0" in which "Customer" has the attribute "tier" with the values "basic" and "premium"
+    And the compiled semantic model adds the value "gold" to "Customer.tier"
+    When the build releases the compiled semantic model as release "2"
+    Then the change is classified compatible as version "1.1"
+    And the migration "V2__semantic_graph_1_1.sql" replaces the check "customer_tier_values" with one that allows "basic", "premium", and "gold"
+
+  @id:scn~translation.migration-generator-refuses-removing-a-value-that-was-not-deprecated~1
+  # Covers: req~generate-the-migration-from-the-change-of-the-semantic-model~1
+  # Needs: at
+  Scenario: Refuse removing a value of an enumeration that was not deprecated
+    Given release "1" released the semantic model version "1.0" in which "Customer" has the attribute "tier" with the values "basic", "premium", and "gold"
+    And the compiled semantic model removes the value "gold" from "Customer.tier"
+    When the build releases the compiled semantic model as release "2"
+    Then the build fails with "E-SGR-MIG-9" naming "Customer.tier" and asking to deprecate "gold" first
+    And no migration is written
+
+  @id:scn~translation.migration-generator-removes-a-deprecated-value~1
+  # Covers: req~generate-the-migration-from-the-change-of-the-semantic-model~1
+  # Needs: at
+  Scenario: Remove a value of an enumeration deprecated in an earlier release
+    Given release "1" released the semantic model version "1.0" in which "Customer" has the attribute "tier" with the values "basic", "premium", and "gold"
+    And release "2" deprecated the value "gold" of "Customer.tier"
+    And the compiled semantic model removes the value "gold" from "Customer.tier"
+    When the build releases the compiled semantic model as release "3"
+    Then the change is classified breaking as version "2.0"
+    And the migration "V2__semantic_graph_2_0.sql" replaces the check "customer_tier_values" with one that allows "basic" and "premium"

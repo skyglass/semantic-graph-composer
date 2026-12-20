@@ -30,6 +30,7 @@ translated into SQL and into Apache AGE's property graph, with Hibernate and Spr
 * GH-44: Keep a Deleted Aggregate as a Tombstone
 * GH-46: Refuse Changes to an Append-Only Aggregate
 * GH-48: Keep the Gateway Log of Every Integration Test Class
+* GH-52: Declare Enumerations in the Semantic Model
 
 ## Refactoring
 

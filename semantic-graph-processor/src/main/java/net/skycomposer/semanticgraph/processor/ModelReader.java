@@ -36,6 +36,7 @@ import net.skycomposer.semanticgraph.annotation.Rule;
 import net.skycomposer.semanticgraph.annotation.ValueObject;
 import net.skycomposer.semanticgraph.model.BusinessRule;
 import net.skycomposer.semanticgraph.model.ConceptKind;
+import net.skycomposer.semanticgraph.model.Enumerations;
 import net.skycomposer.semanticgraph.model.ErrorMessage;
 import net.skycomposer.semanticgraph.model.EventType;
 import net.skycomposer.semanticgraph.model.Relationship;
@@ -192,9 +193,19 @@ final class ModelReader {
                         .orElse(identity);
             } else if (attribute != null) {
                 final String name = attribute.value().isEmpty() ? field.getSimpleName().toString() : attribute.value();
-                datatype(field, attribute.type()).ifPresent(datatype -> attributes
-                        .add(new net.skycomposer.semanticgraph.model.Attribute(name, datatype, attribute.required(),
-                                deprecatedSince(field), attribute.replacedBy())));
+                datatype(field, attribute.type()).ifPresent(datatype -> {
+                    final List<String> values = List.of(attribute.values());
+                    final List<String> deprecatedValues = List.of(attribute.deprecatedValues());
+                    // [impl -> dsn~enumerations-are-attributes-with-allowed-values~1]
+                    Enumerations.problem(datatype, values, deprecatedValues).ifPresent(problem -> this.diagnostics
+                            .error(field, ErrorMessage.of("E-SGR-PROC-15", "The attribute " + type.getSimpleName()
+                                    + "." + name + " " + problem + ".", "List each allowed value of "
+                                    + type.getSimpleName() + "." + name + " once, as a literal of " + datatype
+                                    + ", in @Attribute(values = ...), and deprecate only values it lists.")));
+                    attributes.add(new net.skycomposer.semanticgraph.model.Attribute(name, datatype,
+                            attribute.required(), deprecatedSince(field), attribute.replacedBy(), values,
+                            deprecatedValues));
+                });
             } else if (relation != null) {
                 relation(type, field, relation).ifPresent(relations::add);
             } else if (field.getAnnotation(AggregateVersion.class) != null) {

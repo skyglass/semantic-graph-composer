@@ -199,3 +199,20 @@ Feature: aggregate-repository
     When another instance saves another receipt "r-1" of 20
     Then the save fails with "E-SGR-SPR-12" naming the key "Receipt:r-1:1"
     And the receipt "r-1" is stored with the amount 10
+
+  @id:scn~persistence.aggregate-repository-refuses-a-value-outside-an-enumeration~1
+  # Covers: req~persist-aggregates-through-the-gateway~1
+  # Needs: at
+  Scenario: Refuse saving a value outside an enumeration before it is sent
+    Given the aggregate "Member" whose "tier" is one of "basic" and "premium"
+    When the application saves the member "m-1" with the tier "gold"
+    Then the save fails with "E-SGR-SPR-22" naming "Member.tier", "gold", and the allowed values "basic" and "premium"
+    And no statement reached the gateway
+
+  @id:scn~persistence.aggregate-repository-refuses-a-value-outside-an-enumeration-past-the-library~1
+  # Covers: req~persist-aggregates-through-the-gateway~1
+  # Needs: at
+  Scenario: Refuse a value outside an enumeration written past the library
+    Given the aggregate "Member" whose "tier" is one of "basic" and "premium"
+    When a statement past the library inserts the member "m-2" with the tier "gold" through the gateway
+    Then the database refuses it with the SQLSTATE "23514"

@@ -65,6 +65,16 @@ public sealed interface ModelChangeStep {
     }
 
     /**
+     * The allowed values of an attribute change: values are added, deprecated values are removed, or the attribute
+     * takes any value again (ADR-44).
+     *
+     * @param concept   the concept
+     * @param attribute the attribute, with its new allowed values; none when it takes any value
+     */
+    record ChangeValues(Concept concept, Attribute attribute) implements ModelChangeStep {
+    }
+
+    /**
      * A deprecated attribute is removed.
      *
      * @param concept   the concept, as the previous model has it

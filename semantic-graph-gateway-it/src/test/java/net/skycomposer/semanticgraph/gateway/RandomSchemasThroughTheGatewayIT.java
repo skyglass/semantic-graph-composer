@@ -7,6 +7,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 
 import net.skycomposer.semanticgraph.model.Concept;
 import net.skycomposer.semanticgraph.model.SemanticModel;
@@ -29,8 +30,19 @@ class RandomSchemasThroughTheGatewayIT {
 
     // [itest -> dsn~tests-of-a-library-on-a-deployed-gateway~1]
     @Test
-    void everyGeneratedSchemaRunsTwice(final TestSchema random) {
-        final JdbcTemplate jdbc = new JdbcTemplate(random.dataSource());
+    void everyGeneratedSchemaRunsTwice(final TestSchema random) throws java.sql.SQLException {
+        // One connection for the whole test: the gateway's driver opens a WebSocket per connection, and hundreds of
+        // handshakes in a row timed out once on a slow runner (daily build, 2026-12-19).
+        final SingleConnectionDataSource connection = new SingleConnectionDataSource(random.dataSource()
+                .getConnection(), true);
+        try {
+            run(new JdbcTemplate(connection), random);
+        } finally {
+            connection.destroy();
+        }
+    }
+
+    private static void run(final JdbcTemplate jdbc, final TestSchema random) {
         final List<SemanticModel> models = RandomModels.models().sampleStream().limit(MODELS).toList();
         for (int i = 0; i < models.size(); i++) {
             final SemanticModel model = models.get(i);

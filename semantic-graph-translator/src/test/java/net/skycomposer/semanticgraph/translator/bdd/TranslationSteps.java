@@ -37,6 +37,12 @@ public class TranslationSteps {
         this.model.aggregate(name, identity, attribute, type);
     }
 
+    @Given("the aggregate {string} with identity {string} and attribute {string} of type {string} with the values {string} and {string}")
+    public void anEnumeration(final String name, final String identity, final String attribute, final String type,
+            final String first, final String second) {
+        this.model.enumeration(name, identity, attribute, type, List.of(first, second));
+    }
+
     @Given("the value object {string} with attribute {string} of type {string}")
     public void aValueObject(final String name, final String attribute, final String type) {
         this.model.valueObject(name, attribute, type);
@@ -137,6 +143,14 @@ public class TranslationSteps {
     @Then("the table {string} has the column {string} of type {string}")
     public void theTableHasTheColumn(final String table, final String column, final String type) {
         assertThat(createTable(table)).contains("\"" + column + "\" " + type);
+    }
+
+    // [at -> scn~translation.relational-schema-translator-checks-the-values-of-an-enumeration~1]
+    @Then("the table {string} has the check {string} that allows only {string} and {string} in {string}")
+    public void theTableChecksTheValues(final String table, final String check, final String first,
+            final String second, final String column) {
+        assertThat(createTable(table)).contains("CONSTRAINT \"" + check + "\" CHECK (\"" + column + "\" IN ('" + first
+                + "', '" + second + "'))");
     }
 
     @Then("no table is created for {string}")

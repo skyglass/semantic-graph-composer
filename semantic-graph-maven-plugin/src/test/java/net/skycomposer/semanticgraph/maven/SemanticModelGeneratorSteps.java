@@ -52,6 +52,12 @@ public class SemanticModelGeneratorSteps {
                 + " | none | none | none |";
     }
 
+    @Given("the domain model of the context {string} lists the aggregate {string} with identity {string} and attribute {string} written {string}")
+    public void aggregateWritten(final String context, final String concept, final String identity,
+            final String attribute, final String cell) {
+        this.row = "| " + concept + " | aggregate | `" + identity + "`: TEXT | " + cell + " | none | none | none |";
+    }
+
     @Given("the domain model of the context {string} lists the aggregate {string} of the kind {string} with identity {string}")
     public void aggregateOfAKind(final String context, final String concept, final String kind, final String identity) {
         this.row = "| " + concept + " | " + kind + " | `" + identity + "`: TEXT | none | none | none | none |";
@@ -103,6 +109,14 @@ public class SemanticModelGeneratorSteps {
         assertThat(this.generated.problems()).isEmpty();
         assertThat(this.generated.sources().get("com/example/sales/" + type + ".java")).contains(kind + "(value = ",
                 argument + ")", with).doesNotContain(without);
+    }
+
+    // [at -> scn~semantic-model.semantic-model-generator-generates-an-enumeration~1]
+    @Then("the class {string} is generated with {string} on {string}")
+    public void generatedOn(final String type, final String annotation, final String field) {
+        assertThat(this.generated.problems()).isEmpty();
+        assertThat(this.generated.sources().get("com/example/sales/" + type + ".java")).contains(annotation
+                + "\n    protected String " + field + ";");
     }
 
     @Then("the developer's class {string} is not generated")

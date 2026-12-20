@@ -30,3 +30,11 @@ Feature: relational-schema-translator
     When the semantic model is translated into relational tables
     Then the table "customer" has the column "lives_at" of type "JSONB"
     And no table is created for "address"
+
+  @id:scn~translation.relational-schema-translator-checks-the-values-of-an-enumeration~1
+  # Covers: req~translate-the-semantic-model-into-relational-tables~1
+  # Needs: at
+  Scenario: Check the values of an enumeration in its column
+    Given the aggregate "Customer" with identity "customerId" and attribute "tier" of type "TEXT" with the values "basic" and "premium"
+    When the semantic model is translated into relational tables
+    Then the table "customer" has the check "customer_tier_values" that allows only "basic" and "premium" in "tier"

@@ -409,7 +409,7 @@ public class RepositoryThroughTheGatewaySteps {
             this.otherSession = new RecordingDataSource(this.schema.postgresqlDataSource());
         }
         return new SemanticGraphRepositories(this.otherSession.dataSource(), this.model, new PostgresqlDatabase(),
-                Optional.of(this.schema.schema()), Customer.class, Payment.class, Wallet.class, Receipt.class)
+                Optional.of(this.schema.schema()), Customer.class, Payment.class, Wallet.class, Receipt.class, Member.class)
                 .guardVersions();
     }
 
@@ -471,6 +471,48 @@ public class RepositoryThroughTheGatewaySteps {
             update.setBigDecimal(1, BigDecimal.valueOf(amount));
             update.setString(2, receipt);
             update.executeUpdate();
+        } catch (final SQLException refusal) {
+            this.sqlState = refusal.getSQLState();
+        }
+    }
+
+    @Given("the aggregate {string} whose {string} is one of {string} and {string}")
+    public void anEnumeration(final String name, final String attribute, final String first, final String second) {
+        assertThat(List.of(name, attribute)).containsExactly("Member", "tier");
+        add(RepositoryModels.member(List.of(first, second)));
+    }
+
+    // [at -> scn~persistence.aggregate-repository-refuses-a-value-outside-an-enumeration~1]
+    @When("the application saves the member {string} with the tier {string}")
+    public void savesTheMember(final String member, final String tier) {
+        this.session.clear();
+        this.refused = catchThrowableOfType(SemanticGraphException.class, () -> this.repositories
+                .<Member, String>repository(Member.class).save(new Member(member, tier)));
+    }
+
+    @Then("the save fails with {string} naming {string}, {string}, and the allowed values {string} and {string}")
+    public void theSaveFails(final String code, final String attribute, final String value, final String first,
+            final String second) {
+        assertThat(this.refused).isNotNull();
+        assertThat(this.refused.code()).isEqualTo(code);
+        assertThat(this.refused.getMessage()).contains(attribute, "'" + value + "'", first + ", " + second);
+    }
+
+    @Then("no statement reached the gateway")
+    public void noStatementReachedTheGateway() {
+        assertThat(this.session.statements()).isEmpty();
+    }
+
+    // [at -> scn~persistence.aggregate-repository-refuses-a-value-outside-an-enumeration-past-the-library~1]
+    // [itest -> dsn~enumerations-are-attributes-with-allowed-values~1]
+    @When("a statement past the library inserts the member {string} with the tier {string} through the gateway")
+    public void insertsTheMemberItself(final String member, final String tier) throws SQLException {
+        try (java.sql.Connection connection = this.session.dataSource().getConnection();
+                java.sql.PreparedStatement insert = connection.prepareStatement("INSERT INTO " + table("member")
+                        + " (member_id, tier, version) VALUES (?, ?, 1)")) {
+            insert.setString(1, member);
+            insert.setString(2, tier);
+            insert.executeUpdate();
         } catch (final SQLException refusal) {
             this.sqlState = refusal.getSQLState();
         }
