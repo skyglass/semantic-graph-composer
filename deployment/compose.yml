@@ -1,0 +1,199 @@
+# The local deployment of Money Trail and its gateways (backlog issue
+# deploy-the-demo-and-its-gateways-through-a-safe-pipeline): Traefik in front of two instances of Money Trail's service,
+# which reach the reference database through three SQL Gateway Composer instances in one instance group (Raft needs a
+# majority, so one instance can stop), with their configuration database and the transaction log in SeaweedFS.
+# Run it with deployment/start.sh local all, never by hand: the scripts generate the secrets this file mounts and set
+# SECRETS. Only Money Trail answers beyond this machine; every admin port is bound to localhost.
+name: semantic-graph-local
+
+x-healthcheck-http: &health
+  interval: 5s
+  timeout: 5s
+  retries: 60
+  start_period: 20s
+
+x-gateway: &gateway
+  # Every container has a memory limit: the whole deployment needs about 3.5 GiB.
+  mem_limit: 640m
+  image: semantic-graph-local/sgc-gateway:${SGC_VERSION:-0.1.2}
+  command:
+    - java
+    - --enable-native-access=ALL-UNNAMED
+    - --sun-misc-unsafe-memory-access=allow
+    - -Xmx384m
+    - -jar
+    - /app/sgc-gateway.jar
+    - --spring.config.additional-location=file:/config/gateway.properties
+  depends_on:
+    pg-config:
+      condition: service_healthy
+    pg-reference:
+      condition: service_healthy
+    seaweedfs:
+      condition: service_healthy
+  healthcheck:
+    <<: *health
+    test:
+      - CMD-SHELL
+      - >-
+        timeout 5 bash -c 'exec 3<>/dev/tcp/localhost/8080;
+        printf "GET /actuator/health/readiness HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3;
+        grep -q "200" <&3'
+
+x-money-trail: &money-trail
+  mem_limit: 400m
+  image: semantic-graph-local/money-trail:${MONEY_TRAIL_IMAGE:-latest}
+  command:
+    - java
+    - -Xmx256m
+    - -jar
+    - /app/money-trail.jar
+    - --spring.config.import=configtree:/run/secrets/
+    - --spring.datasource.url=jdbc:postgresql://gw-1:5432,gw-2:5432,gw-3:5432/semantic_graph?sslmode=verify-full&sslrootcert=/run/secrets/ca.pem&channelBinding=disable&targetServerType=any&loadBalanceHosts=true
+    - --spring.datasource.username=money_trail
+  volumes:
+    - ${SECRETS:?}/money-trail:/run/secrets:ro,z
+  depends_on:
+    gw-1:
+      condition: service_healthy
+  healthcheck:
+    <<: *health
+    test:
+      - CMD-SHELL
+      - >-
+        timeout 5 bash -c 'exec 3<>/dev/tcp/localhost/8080;
+        printf "GET /actuator/health/readiness HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3;
+        grep -q "200" <&3'
+
+services:
+  traefik:
+    image: traefik:v3
+    mem_limit: 96m
+    command:
+      - --entrypoints.web.address=:80
+      - --providers.file.filename=/etc/traefik/money-trail.yml
+      - --ping=true
+    ports:
+      - "${MONEY_TRAIL_BIND:-127.0.0.1}:${MONEY_TRAIL_PORT:-8088}:80"
+    volumes:
+      - ./local/traefik.yml:/etc/traefik/money-trail.yml:ro,z
+    healthcheck:
+      <<: *health
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+
+  pg-config:
+    image: postgres:18
+    mem_limit: 256m
+    environment:
+      POSTGRES_DB: sgc_configuration
+      POSTGRES_USER: sgc_config
+      POSTGRES_PASSWORD_FILE: /run/secrets/sgc-config.password
+    volumes:
+      - ${SECRETS:?}/pg-config:/run/secrets:ro,z
+      - pg-config-data:/var/lib/postgresql
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "pg_isready -U sgc_config -d sgc_configuration"]
+
+  pg-reference:
+    image: apache/age:release_PG18_1.8.0
+    mem_limit: 384m
+    entrypoint:
+      - sh
+      - -c
+      - install -o postgres -g postgres -m 0600 /run/secrets/server.key /var/lib/postgresql/server.key && exec docker-entrypoint.sh "$$0" "$$@"
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/run/secrets/server.pem
+      - -c
+      - ssl_key_file=/var/lib/postgresql/server.key
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
+      - -c
+      - shared_preload_libraries=age
+    environment:
+      POSTGRES_DB: semantic_graph
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/superuser.password
+    volumes:
+      - ${SECRETS:?}/pg-reference:/run/secrets:ro,z
+      - ./local/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro,z
+      - ./local/pg-reference-setup.sh:/docker-entrypoint-initdb.d/10-setup.sh:ro,z
+      - pg-reference-data:/var/lib/postgresql
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "pg_isready -U postgres -d semantic_graph -h /var/run/postgresql"]
+
+  seaweedfs:
+    mem_limit: 256m
+    image: chrislusf/seaweedfs@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
+    command:
+      - server
+      - -s3
+      - -s3.config=/run/secrets/s3.json
+      # On every address of the container, so its health check reaches it on localhost.
+      - -ip.bind=0.0.0.0
+      - -dir=/data
+      - -master.volumeSizeLimitMB=64
+      - -master.telemetry=false
+    volumes:
+      - ${SECRETS:?}/seaweedfs:/run/secrets:ro,z
+      - seaweedfs-data:/data
+    healthcheck:
+      <<: *health
+      test:
+        - CMD-SHELL
+        - >-
+          wget -q -O /dev/null -S http://localhost:8333/ 2>&1 | grep -q "HTTP/1.1 403"
+
+  gw-1:
+    <<: *gateway
+    environment:
+      SGC_GATEWAY_INSTANCE_GROUP_INSTANCE_ID: gw-1
+    ports:
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - ${SECRETS:?}/gateway:/run/secrets:ro,z
+      - ./local/gateway.properties:/config/gateway.properties:ro,z
+      - gw-1-data:/var/lib/sgc-gateway
+  gw-2:
+    <<: *gateway
+    environment:
+      SGC_GATEWAY_INSTANCE_GROUP_INSTANCE_ID: gw-2
+    ports:
+      - "127.0.0.1:8082:8080"
+    volumes:
+      - ${SECRETS:?}/gateway:/run/secrets:ro,z
+      - ./local/gateway.properties:/config/gateway.properties:ro,z
+      - gw-2-data:/var/lib/sgc-gateway
+  gw-3:
+    <<: *gateway
+    environment:
+      SGC_GATEWAY_INSTANCE_GROUP_INSTANCE_ID: gw-3
+    ports:
+      - "127.0.0.1:8083:8080"
+    volumes:
+      - ${SECRETS:?}/gateway:/run/secrets:ro,z
+      - ./local/gateway.properties:/config/gateway.properties:ro,z
+      - gw-3-data:/var/lib/sgc-gateway
+  money-trail-1:
+    <<: *money-trail
+    environment:
+      # money-trail.release, the release this instance runs
+      MONEYTRAIL_RELEASE: ${MONEY_TRAIL_RELEASE_1:-1}
+  money-trail-2:
+    <<: *money-trail
+    environment:
+      # money-trail.release, the release this instance runs
+      MONEYTRAIL_RELEASE: ${MONEY_TRAIL_RELEASE_2:-1}
+
+volumes:
+  pg-config-data:
+  pg-reference-data:
+  seaweedfs-data:
+  gw-1-data:
+  gw-2-data:
+  gw-3-data:

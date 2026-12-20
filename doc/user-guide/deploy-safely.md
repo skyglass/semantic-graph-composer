@@ -126,6 +126,28 @@ secret into the chat; if it happens, rotate it (section 7).
 
 ## 4. Deploying a version
 
+### 4.1 On this machine (target `local`)
+
+The `local` target runs the whole deployment on Docker Compose (`deployment/compose.yml`): Traefik on
+`localhost:8088` in front of two instances of Money Trail's service, three gateway instances in one instance group,
+their configuration database, the reference database with Apache AGE, and the transaction log in SeaweedFS. It needs
+about 3.5 GiB of memory, so run it through `guarded-run`. Its secrets are generated on the first start into
+`~/.local/state/semantic-graph/local/secrets`, readable by you only, and no script prints one; nothing here needs a
+cloud account, so the agent runs it too.
+
+```shell
+deployment/start.sh local all                    # images, secrets, every service at the recorded releases (1 at first)
+deployment/publish-and-redeploy.sh local 2       # one instance at a time, migrating through the gateway
+deployment/rollout-test.sh local                 # from empty: write load, a killed gateway, the rollout, no loss, no leak
+deployment/destroy.sh local                      # keeps the data and the secrets; --data removes them too
+```
+
+Money Trail at release 1 opens accounts; it books transfers and answers the reports from release 2 on, whose
+transfers have a version and whose columns the reports read.
+
+### 4.2 On AWS (target `aws`, the maintainer only)
+
+
 ```bash
 AWS_PROFILE=semantic-graph-deployer ./deployment/publish-and-redeploy.sh 1.4.0   # in your own terminal
 ```

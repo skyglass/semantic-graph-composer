@@ -42,8 +42,13 @@ import net.skycomposer.semanticgraph.sql.spi.SqlDialect;
  * Every statement can run again without effect ({@code IF NOT EXISTS}).
  */
 public final class RelationalSchemaTranslator {
-    /** The version of an aggregate is 0 before its first save, also in the rows stored before it had one (ADR-35). */
+    /** The version of an aggregate is 0 before its first save (ADR-35). */
     private static final String VERSION_DEFAULT = " NOT NULL DEFAULT 0";
+    /**
+     * A version added to a stored aggregate counts every row stored before as saved once, also those a client of an
+     * earlier release inserts later, so the next save updates it instead of inserting it again (ADR-35).
+     */
+    private static final String ADDED_VERSION_DEFAULT = " NOT NULL DEFAULT 1";
     /** The schema generation that adds the event tables (ADR-38, ADR-39). */
     private static final int EVENT_TABLES = 2;
     /** The SQLSTATE of the refusal of an update or delete of an append-only aggregate's row (ADR-43). */
@@ -161,7 +166,7 @@ public final class RelationalSchemaTranslator {
                 case AddAttribute add -> {
                     statements.add("ALTER TABLE " + table + " ADD COLUMN IF NOT EXISTS "
                             + q(Names.column(add.attribute())) + " " + type(add.attribute())
-                            + (isVersion(concept, add.attribute()) ? VERSION_DEFAULT : ""));
+                            + (isVersion(concept, add.attribute()) ? ADDED_VERSION_DEFAULT : ""));
                     if (add.attribute().enumerated()) {
                         statements.addAll(changeValues(concept, add.attribute()));
                     }

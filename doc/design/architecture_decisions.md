@@ -500,7 +500,9 @@ Covers:
 `dsn~idempotency-keys-from-the-aggregates-identity-and-version~1`
 
 A save of an aggregate writes the version it loaded plus one, in the field annotated `@AggregateVersion` (a `BIGINT`
-column, `NOT NULL DEFAULT 0`), and a transaction of asynchronous writes is sent with the key
+column, `NOT NULL DEFAULT 0`; a version added to a released aggregate is `NOT NULL DEFAULT 1`, so a row stored before,
+or inserted later by a client of an earlier release, counts as saved once and its next save updates it instead of
+inserting it again, maintainer, 2026-12-20), and a transaction of asynchronous writes is sent with the key
 `<Aggregate>:<identity>:<version>` of the first aggregate it saves, the identity percent-encoded, because the gateway
 reads a key only without spaces and quotes. A resend after a lost answer has the same key and the gateway applies it
 once; the next change has the next version and so a new key. The annotation processor refuses an aggregate with

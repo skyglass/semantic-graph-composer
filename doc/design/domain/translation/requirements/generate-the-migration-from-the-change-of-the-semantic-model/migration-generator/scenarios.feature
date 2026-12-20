@@ -107,6 +107,16 @@ Feature: migration-generator
     Then the build fails with "E-SGR-MIG-8" naming "Receipt.amount" and asking to keep the stored rows as they are
     And no migration is written
 
+  @id:scn~translation.migration-generator-count-the-stored-rows-as-saved-once-when-the-version-is-added~1
+  # Covers: req~generate-the-migration-from-the-change-of-the-semantic-model~1
+  # Needs: at
+  Scenario: Count the stored rows as saved once when an aggregate gets its version
+    Given release "1" released the semantic model version "1.0" in which "Customer" has the attribute "name"
+    And the compiled semantic model gives "Customer" the aggregate version "version"
+    When the build releases the compiled semantic model as release "2"
+    Then the change is classified compatible as version "1.1"
+    And it adds the column "version" to the table "customer" with every stored row at version 1
+
   @id:scn~translation.migration-generator-adds-a-value-to-an-enumeration~1
   # Covers: req~generate-the-migration-from-the-change-of-the-semantic-model~1
   # Needs: at
