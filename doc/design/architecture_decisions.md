@@ -289,7 +289,9 @@ its data source, which names the gateway (maintainer, 2026-12-16). The scripts a
 2026-12-17, option A of the gap review of `apply-the-relational-schema-through-the-gateway`).
 `semantic-graph-spring` runs them after the application's own Flyway migrations: Flyway refuses a schema that is not
 empty and has no history table of its own, so the generated scripts baseline such a schema at version 0, and the
-application's first migration still finds an empty schema.
+application's first migration still finds an empty schema. When the application names a separate migration login
+(`spring.flyway.user`), the library runs them as that login, as Spring Boot's Flyway does, and then leaves the
+application's login only inserts and reads of the append-only aggregates (ADR-43).
 
 **Released models (maintainer, 2026-12-17, G2 and G3 of the gap review of
 `generate-the-migration-from-the-change-of-the-semantic-model`).** The plugin goal `migration` keeps every released
