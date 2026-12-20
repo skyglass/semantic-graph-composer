@@ -64,6 +64,7 @@ public class RepositoryThroughTheGatewaySteps {
     private SemanticModel model;
     private final Map<String, Wallet> loaded = new LinkedHashMap<>();
     private final Map<String, String> keys = new LinkedHashMap<>();
+    private String sqlState;
 
     @BeforeAll
     public static void leaseTheGateway() {
@@ -399,7 +400,113 @@ public class RepositoryThroughTheGatewaySteps {
             this.otherSession = new RecordingDataSource(this.schema.postgresqlDataSource());
         }
         return new SemanticGraphRepositories(this.otherSession.dataSource(), this.model, new PostgresqlDatabase(),
-                Optional.of(this.schema.schema()), Customer.class, Payment.class, Wallet.class).guardVersions();
+                Optional.of(this.schema.schema()), Customer.class, Payment.class, Wallet.class, Receipt.class)
+                .guardVersions();
+    }
+
+    @Given("the append-only aggregate {string} with identity {string} and attribute {string} of type {string}")
+    public void receipt(final String name, final String identity, final String attribute, final String type) {
+        assertThat(List.of(name, identity, attribute, type)).containsExactly("Receipt", "receiptId", "amount",
+                "DECIMAL");
+        add(RepositoryModels.receipt(false));
+    }
+
+    @Given("the append-only aggregate {string} with asynchronous writes, identity {string}, and attribute {string} of type {string}")
+    public void asynchronousReceipt(final String name, final String identity, final String attribute,
+            final String type) {
+        assertThat(List.of(name, identity, attribute, type)).containsExactly("Receipt", "receiptId", "amount",
+                "DECIMAL");
+        add(RepositoryModels.receipt(true));
+    }
+
+    @Given("the application saved the receipt {string} of {int}")
+    public void savedTheReceipt(final String receipt, final int amount) {
+        receipts().save(new Receipt(receipt, amount));
+    }
+
+    @Given("the application saved the receipt {string} of {int}, and the gateway applied it under the key {string}")
+    public void savedAndApplied(final String receipt, final int amount, final String key) {
+        final Receipt saved = receipts().save(new Receipt(receipt, amount));
+        assertThat(receipts().idempotencyKey(saved)).isEqualTo(key);
+        assertThat(this.repositories.awaitOutcome(key, APPLIED)).isEqualTo(SaveOutcome.APPLIED);
+    }
+
+    // [at -> scn~persistence.aggregate-repository-refuses-deleting-an-append-only-aggregate~1]
+    // [itest -> dsn~append-only-aggregates-refused-changes-by-the-database~1]
+    @When("the application deletes the receipt {string}")
+    public void deletesTheReceipt(final String receipt) {
+        final Receipt found = receipts().findById(receipt).orElseThrow();
+        this.refused = catchThrowableOfType(SemanticGraphException.class, () -> receipts().delete(found));
+    }
+
+    // [at -> scn~persistence.aggregate-repository-refuses-a-second-append-only-aggregate-with-the-same-identity~1]
+    @When("the application saves another receipt {string} of {int}")
+    public void savesAnotherReceipt(final String receipt, final int amount) {
+        this.refused = catchThrowableOfType(SemanticGraphException.class, () -> receipts().save(new Receipt(receipt,
+                amount)));
+    }
+
+    // [at -> scn~persistence.aggregate-repository-refuses-a-second-asynchronous-append-only-aggregate-under-its-used-key~1]
+    @When("another instance saves another receipt {string} of {int}")
+    public void anotherInstanceSavesAReceipt(final String receipt, final int amount) {
+        this.refused = catchThrowableOfType(SemanticGraphException.class, () -> otherInstance()
+                .<Receipt, String>repository(Receipt.class).save(new Receipt(receipt, amount)));
+    }
+
+    // [at -> scn~persistence.aggregate-repository-refuses-changing-an-append-only-aggregate-past-the-library~1]
+    @When("the application's login sets the amount of {string} to {int} with its own SQL")
+    public void setsTheAmountItself(final String receipt, final int amount) throws SQLException {
+        try (java.sql.Connection connection = this.session.dataSource().getConnection();
+                java.sql.PreparedStatement update = connection.prepareStatement("UPDATE " + table("receipt")
+                        + " SET amount = ? WHERE receipt_id = ?")) {
+            update.setBigDecimal(1, BigDecimal.valueOf(amount));
+            update.setString(2, receipt);
+            update.executeUpdate();
+        } catch (final SQLException refusal) {
+            this.sqlState = refusal.getSQLState();
+        }
+    }
+
+    @Then("the database refuses it with the SQLSTATE {string}")
+    public void refusedWithTheSqlState(final String sqlState) {
+        assertThat(this.sqlState).isEqualTo(sqlState);
+    }
+
+    // [at -> scn~persistence.aggregate-repository-refuses-an-asynchronous-change-of-an-append-only-aggregate-when-the-gateway-applies-it~1]
+    // [itest -> dsn~append-only-aggregates-refused-changes-by-the-database~1]
+    @When("the application's login sets the amount of {string} to {int} asynchronously under the key {string}")
+    public void setsTheAmountAsynchronously(final String receipt, final int amount, final String key)
+            throws SQLException {
+        try (java.sql.Connection connection = this.session.dataSource().getConnection()) {
+            connection.setAutoCommit(false);
+            try (java.sql.PreparedStatement update = connection.prepareStatement(WriteMarker.asynchronous(Optional
+                    .of(key), Optional.of(Duration.ofSeconds(30))) + "UPDATE " + table("receipt")
+                    + " SET amount = CAST(? AS numeric) WHERE receipt_id = ?")) {
+                // The gateway takes the parameters of an asynchronous write as text only (E-PG-10).
+                update.setString(1, String.valueOf(amount));
+                update.setString(2, receipt);
+                update.executeUpdate();
+            }
+            connection.commit();
+        }
+    }
+
+    @Then("the outcome of the key {string} is refused with {string}")
+    public void refusedKey(final String key, final String code) {
+        final SaveOutcome refusal = this.repositories.awaitOutcome(key, APPLIED);
+        assertThat(refusal.state()).isEqualTo(SaveOutcome.State.REFUSED);
+        assertThat(refusal.refusal().orElseThrow().code()).isEqualTo(code);
+        assertThat(refusal.refusal().orElseThrow().getMessage()).contains(key, "append-only");
+    }
+
+    @Then("the receipt {string} is stored with the amount {int}")
+    public void receiptStored(final String receipt, final int amount) {
+        assertThat(jdbc().queryForObject("SELECT amount FROM " + table("receipt") + " WHERE receipt_id = ?",
+                BigDecimal.class, receipt)).isEqualByComparingTo(BigDecimal.valueOf(amount));
+    }
+
+    private SemanticGraphRepository<Receipt, String> receipts() {
+        return this.repositories.repository(Receipt.class);
     }
 
     // [at -> scn~persistence.idempotent-asynchronous-writer-writes-a-new-version-with-a-new-key~1]
@@ -544,7 +651,8 @@ public class RepositoryThroughTheGatewaySteps {
                 new PostgresqlDatabase(), Optional.of(this.schema.schema()), this.schema.graph()))
                 .createRelationalSchema();
         this.repositories = new SemanticGraphRepositories(this.session.dataSource(), model, new PostgresqlDatabase(),
-                Optional.of(this.schema.schema()), Customer.class, Payment.class, Wallet.class).guardVersions();
+                Optional.of(this.schema.schema()), Customer.class, Payment.class, Wallet.class, Receipt.class)
+                .guardVersions();
     }
 
     private SemanticGraphRepository<Payment, String> payments() {

@@ -96,3 +96,13 @@ Feature: migration-generator
     And the compiled semantic model removes "name"
     When the build releases the compiled semantic model as release "4"
     Then the migration "V2__semantic_graph_2_0.sql" drops the column "name"
+
+  @id:scn~translation.migration-generator-refuse-replacing-an-attribute-of-an-append-only-aggregate-with-copied-values~1
+  # Covers: req~generate-the-migration-from-the-change-of-the-semantic-model~1
+  # Needs: at
+  Scenario: Refuse replacing an attribute of an append-only aggregate with copied values
+    Given release "1" released the semantic model version "1.0" in which the append-only "Receipt" has the attribute "amount"
+    And the compiled semantic model adds "total" to "Receipt" and deprecates "amount" for removal since "2", replaced by "total"
+    When the build releases the compiled semantic model as release "2"
+    Then the build fails with "E-SGR-MIG-8" naming "Receipt.amount" and asking to keep the stored rows as they are
+    And no migration is written

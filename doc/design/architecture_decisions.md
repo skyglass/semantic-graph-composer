@@ -574,14 +574,20 @@ Covers:
 `dsn~append-only-aggregates-refused-changes-by-the-database~1`
 
 An aggregate declared append-only is only inserted, and the database itself refuses every update or delete of its rows,
-not only the library: every table of it gets a trigger `BEFORE UPDATE OR DELETE` that raises SQLSTATE `SGR08`, created
-like the version guard, because the client's Flyway runs with the application's own login, which owns the tables, so
-grants alone would bind nothing (ADR-23). When the application configures a separate migration login, the migration also
-grants the application's role `INSERT` and `SELECT` only. The repository answers `SGR08` and a duplicate identity as
+not only the library: every table of it (and of its relationships to many) gets a trigger `BEFORE UPDATE OR DELETE`
+that raises SQLSTATE `SGR08` (`E-SGR-SQL-9`), created by the generated migration with its table, because the client's Flyway runs with the application's own login, which owns the tables, so
+grants alone would bind nothing (ADR-23). When the application configures a separate migration login
+(`spring.flyway.user`), the library runs the migrations as it and then revokes `UPDATE`, `DELETE`, and `TRUNCATE` on
+those tables from the application's login and grants it `INSERT` and `SELECT` only, after every migration, since a DBA
+usually grants a client every change by default privileges (option B, maintainer, 2026-12-20). The repository answers `SGR08` and a duplicate identity as
 `E-SGR-SPR-20`; migrations never change a stored row of such an aggregate. Enforced by
 `refuse-changes-to-an-append-only-aggregate` (gap review before merging GH-44, maintainer, 2026-12-19, D1 option A).
+Evidence: `SchemaChangeTest` (the triggers), `ModelChangeTest` (`E-SGR-MIG-8`), `SaveOutcomeThroughTheGatewayTest`
+(`SGR08` as `E-SGR-SPR-20`), and the append-only scenarios of `aggregate-repository` through the gateway (GH-46).
 
-Status: proposed
+Status: draft
+
+Needs: impl, utest, itest
 
 Covers:
 - `constr~sql-gateway-composer-as-the-database~1`

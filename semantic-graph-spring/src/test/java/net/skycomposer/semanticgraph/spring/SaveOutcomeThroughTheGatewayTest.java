@@ -126,6 +126,18 @@ class SaveOutcomeThroughTheGatewayTest {
     }
 
     @Test
+    // [utest -> dsn~append-only-aggregates-refused-changes-by-the-database~1]
+    void answersAChangeOfAnAppendOnlyAggregateAsRefusedWithItsOwnCode() {
+        final SaveOutcome changed = SemanticGraphRepositories.outcomeOf("Receipt:r-1:own", "dead letter", null,
+                "SGR08", "W-SGC-97", Optional.empty());
+
+        assertThat(changed.state()).isEqualTo(SaveOutcome.State.REFUSED);
+        assertThat(changed.refusal().orElseThrow().code()).isEqualTo("E-SGR-SPR-20");
+        assertThat(changed.refusal().orElseThrow().getMessage()).contains("Receipt:r-1:own",
+                "changed or deleted an append-only aggregate", "record a new aggregate that names the one it corrects");
+    }
+
+    @Test
     void sendsTheNextSaveUnderARetryKeyOnlyAfterARefusalWasRead() {
         final SemanticGraphRepositories repositories = repositories("jdbc:postgresql://gateway/db",
                 List.of("dead letter", "applied", "dead letter").iterator());

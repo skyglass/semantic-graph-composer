@@ -80,6 +80,27 @@ class ModelChangeTest {
     }
 
     @Test
+    // [utest -> dsn~append-only-aggregates-refused-changes-by-the-database~1]
+    void refusesCopiedValuesInAnAppendOnlyAggregateAndMakingAnAggregateAppendOnly() {
+        final Attribute deprecated = new Attribute("name", Datatype.TEXT, false, "2", "fullName");
+        final Attribute fullName = new Attribute("fullName", Datatype.TEXT, false);
+        final Concept released = customer(List.of(NAME), List.of());
+        final Concept appendOnly = appendOnly(released);
+
+        assertThat(ModelChange.between(model(appendOnly), model(appendOnly(customer(List.of(deprecated, fullName),
+                List.of())))).refused()).singleElement().asString().startsWith("E-SGR-MIG-8:").contains(
+                        "Customer.name", "Keep the stored rows as they are");
+        assertThat(ModelChange.between(model(released), model(appendOnly)).refused()).singleElement().asString()
+                .startsWith("E-SGR-MIG-3:").contains("AGGREGATE (append only)");
+    }
+
+    private static Concept appendOnly(final Concept concept) {
+        return new Concept(concept.name(), concept.javaType(), concept.kind(), concept.label(), concept.definition(),
+                concept.broader(), concept.identity(), concept.attributes(), concept.relations(), concept.rules(),
+                concept.asynchronousWrites(), concept.version(), true);
+    }
+
+    @Test
     void aDeprecationOfARelationshipOrWithARelationshipSuccessorCopiesNothing() {
         final Relationship deprecatedOwns = new Relationship("owns", "Account", Cardinality.MANY, "", false, false,
                 "2", "holds");

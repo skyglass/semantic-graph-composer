@@ -46,6 +46,8 @@ public class MigrationGeneratorSteps {
     private static final String MIGRATIONS = "db/migration/semanticgraph/";
 
     private Path project;
+    private String concept = "Customer";
+    private boolean appendOnly;
     private List<Attribute> attributes = new ArrayList<>();
     private ModelReleases.Outcome outcome;
     private ModelReleaseException refused;
@@ -69,6 +71,14 @@ public class MigrationGeneratorSteps {
         this.attributes = new ArrayList<>(List.of(new Attribute(attribute, Datatype.TEXT, false)));
         assertThat(releases(release).release(model()).version()).hasValueSatisfying(
                 released -> assertThat(released).hasToString(version));
+    }
+
+    @Given("release {string} released the semantic model version {string} in which the append-only {string} has the attribute {string}")
+    public void releasedAppendOnly(final String release, final String version, final String concept,
+            final String attribute) {
+        this.concept = concept;
+        this.appendOnly = true;
+        released(release, version, concept, attribute);
     }
 
     @Given("release {string} released the semantic model version {string} in which {string} is deprecated for removal")
@@ -134,6 +144,12 @@ public class MigrationGeneratorSteps {
                 new Attribute(successor, Datatype.TEXT, false)));
     }
 
+    @Given("the compiled semantic model adds {string} to {string} and deprecates {string} for removal since {string}, replaced by {string}")
+    public void addsAndDeprecates(final String successor, final String concept, final String member,
+            final String since, final String replacedBy) {
+        deprecates(successor, member, since, replacedBy);
+    }
+
     @Given("the compiled semantic model removes {string}")
     public void removes(final String member) {
         this.attributes.removeIf(attribute -> attribute.name().equals(member));
@@ -152,6 +168,7 @@ public class MigrationGeneratorSteps {
     // [at -> scn~translation.migration-generator-remove-a-deprecated-element-in-a-breaking-version~1]
     // [at -> scn~translation.migration-generator-refuse-removing-an-element-that-was-not-deprecated~1]
     // [at -> scn~translation.migration-generator-refuse-a-required-attribute-the-stored-rows-lack~1]
+    // [at -> scn~translation.migration-generator-refuse-replacing-an-attribute-of-an-append-only-aggregate-with-copied-values~1]
     // [at -> scn~translation.migration-generator-refuse-a-released-migration-that-changed~1]
     // [at -> scn~translation.migration-generator-fail-the-build-while-the-deployed-version-still-uses-a-deprecated-element~1]
     // [at -> scn~translation.migration-generator-remove-an-element-once-no-release-uses-it~1]
@@ -257,6 +274,13 @@ public class MigrationGeneratorSteps {
                 "Add it as optional");
     }
 
+    @Then("the build fails with {string} naming {string} and asking to keep the stored rows as they are")
+    public void failsAskingToKeepTheRows(final String code, final String member) {
+        assertThat(this.refused).isNotNull();
+        assertThat(this.refused.problems()).singleElement().asString().startsWith(code + ":").contains(member,
+                "Keep the stored rows as they are");
+    }
+
     @Then("the build fails with {string} naming {string} at {string}")
     public void fails(final String code, final String file, final String where) {
         assertThat(this.refused).isNotNull();
@@ -324,8 +348,8 @@ public class MigrationGeneratorSteps {
     }
 
     private SemanticModel model() {
-        return new SemanticModel("urn:example#", "ex", List.of(new Concept("Customer", "com.example.Customer",
-                ConceptKind.AGGREGATE, "", "", List.of(), IDENTITY, this.attributes, List.of(), List.of(), false)),
-                List.of());
+        return new SemanticModel("urn:example#", "ex", List.of(new Concept(this.concept, "com.example." + this.concept,
+                ConceptKind.AGGREGATE, "", "", List.of(), IDENTITY, this.attributes, List.of(), List.of(), false, "",
+                this.appendOnly)), List.of());
     }
 }

@@ -75,6 +75,34 @@ class SchemaChangeTest {
                 .contains("deleted_at"));
     }
 
+    // [utest -> dsn~append-only-aggregates-refused-changes-by-the-database~1]
+    @Test
+    void givesTheTablesOfAnAppendOnlyAggregateATriggerThatRefusesUpdatesAndDeletes() {
+        final Concept receipt = new Concept("Receipt", "x.Receipt", ConceptKind.AGGREGATE, "", "", List.of(),
+                new Attribute("receiptId", Datatype.TEXT, true), List.of(new Attribute("amount", Datatype.DECIMAL,
+                        true)), List.of(relation("pays", "Account", Cardinality.MANY)), List.of(), true, "", true);
+
+        final List<String> statements = DATABASE.relationalSchema(model(receipt, ACCOUNT), Optional.of("shop"), 3);
+
+        assertThat(statements).filteredOn(statement -> statement.contains("semantic_graph_append_only"))
+                .containsExactly("CREATE OR REPLACE FUNCTION \"shop\".semantic_graph_append_only() RETURNS trigger "
+                        + "LANGUAGE plpgsql AS $function$\nBEGIN\n    RAISE EXCEPTION 'E-SGR-SQL-9: The rows of % are "
+                        + "append-only, and % changes none of them. Record a new aggregate that names the one it "
+                        + "corrects.', TG_TABLE_NAME, TG_OP USING ERRCODE = 'SGR08';\nEND\n$function$",
+                        "CREATE OR REPLACE TRIGGER \"receipt_append_only\" BEFORE UPDATE OR DELETE ON \"shop\".\"receipt\" "
+                                + "FOR EACH ROW EXECUTE FUNCTION \"shop\".semantic_graph_append_only()",
+                        "CREATE OR REPLACE TRIGGER \"receipt_pays_append_only\" BEFORE UPDATE OR DELETE ON "
+                                + "\"shop\".\"receipt_pays\" FOR EACH ROW EXECUTE FUNCTION "
+                                + "\"shop\".semantic_graph_append_only()");
+        assertThat(statements).filteredOn(statement -> statement.contains("deleted_at")).isEmpty();
+        assertThat(DATABASE.appendOnlyGrants(model(receipt, ACCOUNT), Optional.of("shop"), "app")).containsExactly(
+                "REVOKE UPDATE, DELETE, TRUNCATE ON \"shop\".\"receipt\" FROM \"app\"",
+                "GRANT SELECT, INSERT ON \"shop\".\"receipt\" TO \"app\"",
+                "REVOKE UPDATE, DELETE, TRUNCATE ON \"shop\".\"receipt_pays\" FROM \"app\"",
+                "GRANT SELECT, INSERT ON \"shop\".\"receipt_pays\" TO \"app\"");
+        assertThat(DATABASE.appendOnlyGrants(model(ACCOUNT), Optional.of("shop"), "app")).isEmpty();
+    }
+
     @Test
     void keepsADeprecatedColumnAndCopiesItIntoItsSuccessorCastWhenTheDatatypeDiffers() {
         final ModelChange change = ModelChange.between(model(customer(List.of(new Attribute("age", Datatype.TEXT,

@@ -36,6 +36,13 @@ public class SemanticModelSteps {
         this.sources.member(className, "@Attribute " + ShopSources.javaType(type) + " " + attribute + ";");
     }
 
+    @Given("the class {string} is annotated as append-only aggregate with identity {string} and a version")
+    public void anAppendOnlyAggregateWithAVersion(final String className, final String identity) {
+        this.sources.annotate(className, "@Aggregate(appendOnly = true)");
+        this.sources.member(className, "@Identity String " + identity + ";");
+        this.sources.member(className, "@AggregateVersion long version;");
+    }
+
     @Given("{string} has the relationship {string} to many {string} with the inverse {string}")
     public void aRelationshipToMany(final String className, final String relation, final String target,
             final String inverse) {
@@ -61,6 +68,7 @@ public class SemanticModelSteps {
     // [at -> scn~semantic-model.semantic-model-compiler-compiles-annotated-aggregates-into-a-semantic-model~1]
     // [at -> scn~semantic-model.semantic-model-compiler-refuses-an-aggregate-without-identity~1]
     // [at -> scn~semantic-model.semantic-model-compiler-refuses-a-relationship-to-a-class-that-is-no-concept~1]
+    // [at -> scn~semantic-model.semantic-model-compiler-refuses-an-append-only-aggregate-with-a-version~1]
     // [at -> scn~semantic-model.ontology-exporter-publishes-concepts-attributes-and-relationships~1]
     // [at -> scn~semantic-model.ontology-exporter-publishes-the-taxonomy-of-concepts~1]
     // [at -> scn~semantic-model.ontology-exporter-publishes-a-transitive-relationship~1]

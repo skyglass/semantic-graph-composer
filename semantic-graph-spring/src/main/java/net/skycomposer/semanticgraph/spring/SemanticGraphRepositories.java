@@ -46,6 +46,10 @@ public final class SemanticGraphRepositories {
     static final String VERSION_GUARD_SQLSTATE = "SGR06";
     /** The SQLSTATE of the version guard's refusal of a write of a deleted aggregate. */
     static final String DELETED_SQLSTATE = "SGR07";
+    /** The SQLSTATE of the trigger's refusal of an update or delete of an append-only aggregate (ADR-43). */
+    static final String APPEND_ONLY_SQLSTATE = "SGR08";
+    /** The SQLSTATE of a second row with a used primary key. */
+    static final String DUPLICATE_KEY_SQLSTATE = "23505";
     /** The longest wait of one `SHOW GATEWAY OUTCOME ... WAIT`: the gateway's read-your-writes timeout. */
     static final Duration LONGEST_WAIT = Duration.ofSeconds(5);
     /** How many keys' expected row counts are remembered, the oldest forgotten first. */
@@ -503,7 +507,22 @@ public final class SemanticGraphRepositories {
         return Optional.empty();
     }
 
+    // [impl -> dsn~append-only-aggregates-refused-changes-by-the-database~1]
+    static SemanticGraphException appendOnly(final String what) {
+        return appendOnly(what, null);
+    }
+
+    static SemanticGraphException appendOnly(final String what, final Throwable cause) {
+        return new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-20", what, "Never change or delete an append-only "
+                + "aggregate, and never give two of them the same identity: record a new aggregate that names the one "
+                + "it corrects."), cause);
+    }
+
     static SemanticGraphException refusal(final String key, final String sqlState, final String message) {
+        if (APPEND_ONLY_SQLSTATE.equals(sqlState)) {
+            return appendOnly("The gateway refused the transaction " + key + " when it applied it, and applied none of "
+                    + "its writes: it changed or deleted an append-only aggregate (SQLSTATE " + sqlState + ").");
+        }
         if (DELETED_SQLSTATE.equals(sqlState)) {
             return new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-19", "The gateway refused the transaction "
                     + key + " when it applied it, and applied none of its writes: one of its aggregates was deleted "
@@ -543,7 +562,8 @@ public final class SemanticGraphRepositories {
     // [impl -> dsn~stale-asynchronous-saves-refused-at-apply~1]
     public SemanticGraphRepositories guardVersions() {
         for (final Concept concept : this.model.concepts()) {
-            if (concept.kind() == ConceptKind.AGGREGATE && concept.asynchronousWrites()) {
+            // An append-only aggregate needs no guard: its trigger refuses every change (ADR-43).
+            if (concept.kind() == ConceptKind.AGGREGATE && concept.asynchronousWrites() && !concept.appendOnly()) {
                 this.database.aggregateStatements(this.model, concept.name(), this.schema, leftOut(concept),
                         this.schemaGeneration).guard()
                         .ifPresent(guard -> guard(concept.name(), guard));

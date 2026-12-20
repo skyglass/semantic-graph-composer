@@ -12,6 +12,11 @@ import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.configuration.FluentConfiguration;
 import org.flywaydb.core.api.output.MigrateResult;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import net.skycomposer.semanticgraph.model.SemanticModel;
+import net.skycomposer.semanticgraph.sql.spi.SqlDatabase;
 
 /**
  * Applies the migrations the build generated from the semantic model ({@code db/migration/semanticgraph}) with Flyway,
@@ -26,6 +31,39 @@ public final class SemanticGraphMigrations {
     public static final String HISTORY_TABLE = "semantic_graph_schema_history";
 
     private SemanticGraphMigrations() {
+    }
+
+    /**
+     * Leaves a separate application login only inserts and reads of every table of an append-only aggregate, once the
+     * migration login, which owns the tables, applied the migrations (ADR-43); the triggers refuse the changes of every
+     * login, the grants add the database's own refusal of the application's login. Running it again changes nothing.
+     *
+     * @param migrationLogin   the data source of the migration login ({@code spring.flyway.user})
+     * @param applicationLogin the application's login ({@code spring.datasource.username})
+     * @param model            the semantic model
+     * @param database         the module of the database
+     * @param schema           the schema of the tables; the connection's search path when empty
+     * @return the statements run; none when the logins are the same
+     * @throws SemanticGraphException {@code E-SGR-SPR-21} when the database refuses a grant
+     */
+    // [impl -> dsn~append-only-aggregates-refused-changes-by-the-database~1]
+    public static List<String> grantAppendOnly(final DataSource migrationLogin, final String applicationLogin,
+            final SemanticModel model, final SqlDatabase database, final Optional<String> schema) {
+        final JdbcTemplate jdbc = new JdbcTemplate(migrationLogin);
+        try {
+            if (applicationLogin.equals(jdbc.queryForObject("SELECT current_user", String.class))) {
+                return List.of();
+            }
+            final List<String> statements = database.appendOnlyGrants(model, schema, applicationLogin);
+            statements.forEach(jdbc::execute);
+            return statements;
+        } catch (final DataAccessException exception) {
+            throw new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-21", "Leaving the login " + applicationLogin
+                    + " only inserts and reads of the append-only aggregates failed: " + exception.getMessage() + ".",
+                    "Let the migration login (spring.flyway.user) own the tables of the semantic model, as it does when "
+                            + "its migrations create them, and give the application's login USAGE on their schema."),
+                    exception);
+        }
     }
 
     /**

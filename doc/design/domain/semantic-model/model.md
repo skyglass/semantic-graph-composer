@@ -16,7 +16,7 @@ The `model.md` of a client application is the input of `semantic-graph-maven-plu
   | Column | Grammar | Example |
   |---|---|---|
   | Concept | a name in upper camel case | `Customer` |
-  | Kind | `aggregate`, `aggregate, asynchronous writes`, `entity`, `value object`, or `concept` (taxonomy only) | `aggregate, asynchronous writes` |
+  | Kind | `aggregate`, `aggregate, asynchronous writes`, `aggregate, append only`, `aggregate, append only, asynchronous writes`, `entity`, `value object`, or `concept` (taxonomy only) | `aggregate, asynchronous writes` |
   | Identity | `` `name`: DATATYPE ``, for an aggregate or an entity only | `` `transferId`: UUID `` |
   | Attributes | `` `name`: DATATYPE ``, with `, required`, `, aggregate version` for the version of an aggregate (`@AggregateVersion`, ADR-35), then `, deprecated since <release>` and `, replaced by <member>` when it is deprecated for removal (ADR-23), separated by `;` | `` `amount`: DECIMAL, required; `ownerName`: TEXT, deprecated since 2, replaced by beneficialOwner `` |
   | Relationships | `` `name` one ``, `optional`, or `many`, then the target, with `, inverse name`, `, symmetric`, or `, transitive`, then `, deprecated since <release>` and `, replaced by <member>`, separated by `;` | `` `coOwnerOf` many Customer, symmetric `` |

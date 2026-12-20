@@ -77,6 +77,10 @@ public record ModelChange(SemanticModel previous, SemanticModel next, ChangeKind
     }
 
     /** The steps and refusals collected while comparing, by group. */
+    private static String kindOf(final Concept concept) {
+        return concept.appendOnly() ? concept.kind() + " (append only)" : concept.kind().toString();
+    }
+
     private static final class Comparison {
         private final List<ModelChangeStep> additions = new ArrayList<>();
         private final List<ModelChangeStep> relaxations = new ArrayList<>();
@@ -86,9 +90,9 @@ public record ModelChange(SemanticModel previous, SemanticModel next, ChangeKind
         private final List<String> refused = new ArrayList<>();
 
         private void concept(final Concept before, final Concept after) {
-            if (before.stored() != after.stored()) {
+            if (before.stored() != after.stored() || before.appendOnly() != after.appendOnly()) {
                 this.refused.add(ErrorMessage.of("E-SGR-MIG-3", "The compiled semantic model makes " + after.name()
-                        + " a " + after.kind() + ", which the released model has as a " + before.kind() + ".",
+                        + " a " + kindOf(after) + ", which the released model has as a " + kindOf(before) + ".",
                         "Keep its kind; add a new concept and deprecate the members of the old one instead."));
                 return;
             }
@@ -199,7 +203,14 @@ public record ModelChange(SemanticModel previous, SemanticModel next, ChangeKind
                 this.deprecations.add(new Deprecate(concept, name, since));
                 final Optional<Attribute> from = concept.attribute(name);
                 final Optional<Attribute> successor = concept.attribute(replacedBy);
-                if (from.isPresent() && successor.isPresent() && concept.stored()) {
+                if (from.isPresent() && successor.isPresent() && concept.appendOnly()) {
+                    // [impl -> dsn~append-only-aggregates-refused-changes-by-the-database~1]
+                    this.refused.add(ErrorMessage.of("E-SGR-MIG-8", "The compiled semantic model replaces "
+                            + member(concept, name) + " by " + replacedBy + " with copied values, but " + concept.name()
+                            + " is append-only, so its stored rows never change.", "Keep the stored rows as they are: "
+                                    + "deprecate " + name + " without replacedBy, and let " + replacedBy + " stay empty "
+                                    + "in the rows written before it."));
+                } else if (from.isPresent() && successor.isPresent() && concept.stored()) {
                     this.copies.add(new CopyValues(concept, from.get(), successor.get()));
                 }
             }

@@ -6,6 +6,8 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
 
 /**
  * A concept of the subject area.
@@ -22,11 +24,13 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * @param rules              its business rules
  * @param asynchronousWrites whether its writes go to the gateway asynchronously
  * @param version            the name of its version attribute ({@code @AggregateVersion}); empty when it has none
+ * @param appendOnly         whether it is only inserted and never changed or deleted (ADR-43)
  */
 public record Concept(String name, String javaType, ConceptKind kind, String label, String definition,
         List<String> broader, Attribute identity, List<Attribute> attributes, List<Relationship> relations,
         List<BusinessRule> rules, boolean asynchronousWrites,
-        @JsonInclude(JsonInclude.Include.NON_EMPTY) String version) {
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) String version,
+        @JsonInclude(JsonInclude.Include.NON_DEFAULT) @JsonSetter(nulls = Nulls.AS_EMPTY) boolean appendOnly) {
     /** Checks the concept. */
     public Concept {
         Objects.requireNonNull(name, "name");
@@ -61,6 +65,30 @@ public record Concept(String name, String javaType, ConceptKind kind, String lab
             final boolean asynchronousWrites) {
         this(name, javaType, kind, label, definition, broader, identity, attributes, relations, rules,
                 asynchronousWrites, "");
+    }
+
+    /**
+     * A concept that may change.
+     *
+     * @param name               the concept's name
+     * @param javaType           the qualified name of the Java type that declares it
+     * @param kind               its kind in domain-driven design
+     * @param label              its human-readable label
+     * @param definition         its definition
+     * @param broader            the names of the broader concepts
+     * @param identity           its identity
+     * @param attributes         its attributes, without its identity
+     * @param relations          its relationships to other concepts
+     * @param rules              its business rules
+     * @param asynchronousWrites whether its writes go to the gateway asynchronously
+     * @param version            the name of its version attribute; empty when it has none
+     */
+    public Concept(final String name, final String javaType, final ConceptKind kind, final String label,
+            final String definition, final List<String> broader, final Attribute identity,
+            final List<Attribute> attributes, final List<Relationship> relations, final List<BusinessRule> rules,
+            final boolean asynchronousWrites, final String version) {
+        this(name, javaType, kind, label, definition, broader, identity, attributes, relations, rules,
+                asynchronousWrites, version, false);
     }
 
     /** @return its version attribute, when it has one */

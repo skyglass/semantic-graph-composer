@@ -19,6 +19,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 import net.skycomposer.semanticgraph.hibernate.SemanticGraphHibernateProperties;
 import net.skycomposer.semanticgraph.model.SemanticModel;
@@ -101,15 +102,29 @@ public class SemanticGraphAutoConfiguration {
         @ConditionalOnSingleCandidate(DataSource.class)
         InitializingBean semanticGraphMigrator(final DataSource dataSource, final SemanticGraphProperties properties,
                 final ResourceLoader resourceLoader,
-                final ObjectProvider<FlywayMigrationInitializer> applicationMigrations) {
+                final ObjectProvider<FlywayMigrationInitializer> applicationMigrations, final Environment environment,
+                final ObjectProvider<SemanticModel> model, final ObjectProvider<SqlDatabase> database) {
             return () -> {
                 applicationMigrations.ifAvailable(initializer -> { });
                 if (resourceLoader.getClassLoader().getResource("db/migration/semanticgraph") == null) {
                     return;
                 }
-                SemanticGraphMigrations.apply(dataSource,
-                        properties.schema().isBlank() ? Optional.empty() : Optional.of(properties.schema()),
-                        resourceLoader.getClassLoader());
+                final Optional<String> schema = properties.schema().isBlank() ? Optional.empty()
+                        : Optional.of(properties.schema());
+                // With a migration login of its own, the migrations run as it, as Spring Boot's Flyway does, and the
+                // application's login keeps only inserts and reads of the append-only aggregates (ADR-43).
+                final String migrationUser = environment.getProperty("spring.flyway.user", "");
+                final String applicationUser = environment.getProperty("spring.datasource.username", "");
+                if (migrationUser.isBlank() || migrationUser.equals(applicationUser)) {
+                    SemanticGraphMigrations.apply(dataSource, schema, resourceLoader.getClassLoader());
+                    return;
+                }
+                final DataSource migrationLogin = new DriverManagerDataSource(environment.getProperty(
+                        "spring.flyway.url", environment.getProperty("spring.datasource.url", "")), migrationUser,
+                        environment.getProperty("spring.flyway.password", ""));
+                SemanticGraphMigrations.apply(migrationLogin, schema, resourceLoader.getClassLoader());
+                SemanticGraphMigrations.grantAppendOnly(migrationLogin, applicationUser, model.getObject(),
+                        database.getObject(), schema);
             };
         }
     }

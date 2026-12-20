@@ -18,4 +18,10 @@ import java.lang.annotation.Target;
 public @interface Aggregate {
     /** @return the concept's name in the semantic model; the simple class name when empty */
     String value() default "";
+
+    /**
+     * @return whether the aggregate is only inserted, once, and never changed or deleted: a record whose correction is
+     *         a new aggregate that names it (ADR-43); it has no {@link AggregateVersion}
+     */
+    boolean appendOnly() default false;
 }
