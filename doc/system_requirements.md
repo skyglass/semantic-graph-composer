@@ -21,6 +21,14 @@ The library is the client side of SQL Gateway Composer:
 * SQL Gateway Composer makes the database replicable and replayable. It buffers asynchronous transactions on scalable
   instances, orders them with Raft, and keeps them in S3-compatible storage. That transaction log feeds an analytical
   PostgreSQL database with event-sourcing checkpoints and current state.
+* **Query standards that evolve with the field.** Semantic knowledge graphs (RDF, OWL, SPARQL) and property graphs
+  (openCypher, ISO GQL) are converging: RDF-star and SPARQL-star bring facts on relationships to RDF, GQL standardises
+  property-graph queries, and SQL/PGQ puts graph patterns into SQL. The library combines the best of both: one semantic
+  model with the logical rigour of an ontology, answered with fast graph traversal and with inference, and queried in
+  the standard a client application configures, or in a combination of them, each translated through the one semantic
+  query. Every query standard is a pluggable part, added, upgraded, or retired as the standards change, without
+  changing the model or the stored data (maintainer, 2026-12-20;
+  `research-sparql-and-cypher-as-query-languages-of-the-semantic-graph`).
 
 ## Notation
 
