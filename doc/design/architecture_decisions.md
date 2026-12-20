@@ -594,6 +594,23 @@ Needs: impl, utest, itest
 Covers:
 - `constr~sql-gateway-composer-as-the-database~1`
 
+
+#### ADR-44: Enumerations are attributes with allowed values
+`dsn~enumerations-are-attributes-with-allowed-values~1`
+
+An attribute may name the only values it takes (maintainer, 2026-12-20). The values are literals of the attribute's
+datatype, written once in the semantic model; the relational schema checks them (`CHECK ... IN`), the ontology gives
+the attribute an `owl:oneOf` range, the generated classes carry them, and the repository refuses another value before
+sending it. Adding a value is compatible; removing one is deprecated first and removed when no row holds it. Options
+weighed: allowed values on the attribute (chosen: one list, every store, no extra table); a concept per value in the
+taxonomy (wrong meaning: a tier is no kind of customer); a lookup table with a foreign key (a second aggregate for a
+fixed list, and a join on every read). Enforced by `declare-enumerations-in-the-semantic-model`.
+
+Status: proposed
+
+Covers:
+- `constr~one-semantic-model-for-every-store~1`
+
 #### ADR-38: Domain events are recorded with their change, in one append-only table per aggregate
 `dsn~events-recorded-with-their-change~1`
 
