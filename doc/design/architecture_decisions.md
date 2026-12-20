@@ -611,6 +611,24 @@ Status: proposed
 Covers:
 - `constr~one-semantic-model-for-every-store~1`
 
+
+#### ADR-45: Business model patterns are client applications shown in one gallery
+`dsn~business-model-patterns-as-client-applications-in-one-gallery~1`
+
+Each common business model pattern (party and accountability, observation and measurement, account and posting rule,
+plan, contract and portfolio, and the shapes of a relationship) is shown as a client application of the library of its
+own, laid out like Money Trail and running through a real gateway, and one web UI shows every pattern with its model,
+its ontology, its questions in every query language, and its live data (maintainer, 2026-12-20). A pattern the library
+cannot express becomes a feature issue before the pattern, never a workaround in a demo. Options weighed: one
+application per pattern group with one gallery (chosen: one UI to maintain, each group's model stays small); one
+application with every pattern (one model too large to read, and groups that conflict); a UI per demo (the same pages
+built many times). Enforced by `build-the-business-model-pattern-gallery`.
+
+Status: proposed
+
+Covers:
+- `constr~one-semantic-model-for-every-store~1`
+
 #### ADR-38: Domain events are recorded with their change, in one append-only table per aggregate
 `dsn~events-recorded-with-their-change~1`
 
