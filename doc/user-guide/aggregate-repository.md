@@ -115,6 +115,13 @@ every table of an append-only aggregate from the application's login and grants 
 then refuses its changes of them by the grants as well. Running it again at the next start changes nothing; a refused
 grant fails the start with `E-SGR-SPR-21`.
 
+**An attribute with allowed values.** An attribute that takes only some values, such as a tier, lists them in
+`model.md`: `` `tier`: TEXT, required, one of `basic`, `premium` ``, which generates
+`@Attribute(required = true, values = { "basic", "premium" })` (ADR-44). `save` refuses another value before any
+statement is sent, with `E-SGR-SPR-22`; the table checks the values too (the constraint `<table>_<column>_values`), so
+SQL that bypasses the library is refused with SQLSTATE `23514`. Adding a value is a compatible change; removing one
+needs it marked `` `gold` (deprecated) `` in an earlier release, and the rows stored before keep it.
+
 ## 4. What became of a save
 
 The answer of an asynchronous commit says only that the gateway took the transaction. Ask for its outcome by key,
@@ -278,6 +285,7 @@ This page was checked against SQL Gateway Composer `7d816880cb068e43f4673c07b84a
 | `E-SGR-SPR-19` | The gateway refused the transaction when it applied it, and applied none of it: one of its aggregates was deleted meanwhile, or its identity is a deleted aggregate's. | Do not save the deleted aggregate again: find what is stored, and give a new aggregate a new identity. |
 | `E-SGR-SPR-20` | The aggregate is append-only: a save of one already stored, a delete, or a transaction the gateway refused when it applied it because it changed or deleted one. | Never change or delete an append-only aggregate, and never give two of them the same identity: record a new aggregate that names the one it corrects. |
 | `E-SGR-SPR-21` | Leaving a separate application login only inserts and reads of the append-only aggregates failed. | Let the migration login (spring.flyway.user) own the tables of the semantic model, as it does when its migrations create them, and give the application's login USAGE on their schema. |
+| `E-SGR-SPR-22` | The aggregate has a value that its attribute does not allow; nothing was sent. | Set <attribute> to one of <values>, or add the value to the attribute's allowed values in a new version of the semantic model. |
 | `E-SGR-SQL-1` | A native query cannot be read as SQL. | Write one SELECT statement in the SQL of PostgreSQL. |
 | `E-SGR-SQL-2` | A native query is not a SELECT. | Write the aggregates through the library; a native query only reads. |
 | `E-SGR-SQL-3` | A native query names a table the semantic model does not have. | Name a table of the model: <tables>. |
