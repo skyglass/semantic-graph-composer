@@ -6,6 +6,10 @@
 
 ## Notes for SQL Gateway Composer
 
+* Foreign keys through `sgc-jdbc` (GF-2, 2026-12-20): `getImportedKeys`, `getExportedKeys`, and `getCrossReference`
+  answer no rows, so a client reading a schema through `DatabaseMetaData` sees no relationships; answer them as
+  PostgreSQL's driver does (`CatalogThroughTheGatewayIT#metadataOfForeignKeys`, tagged `pending` until then).
+
 * Asynchronous writes through `sgc-jdbc` (OI-12): route the statements of a WebSocket session as the PostgreSQL
   protocol's are (`StatementForwarderUseCase`), so the `sgc:` markers, the write log, and `W-SGC-96` work with the
   gateway's own driver.
