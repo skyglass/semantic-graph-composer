@@ -36,3 +36,19 @@ Feature: semantic-model-compiler
     Given the class "Receipt" is annotated as append-only aggregate with identity "receiptId" and a version
     When the developer builds the application
     Then the build fails with "E-SGR-PROC-14" naming "Receipt" and asking for "@AggregateVersion"
+
+  @id:scn~semantic-model.semantic-model-compiler-refuses-an-enumeration-with-a-value-twice~1
+  # Covers: req~describe-the-domain-with-semantic-annotations~1
+  # Needs: at
+  Scenario: Refuse an enumeration that lists a value twice
+    Given the class "Customer" is annotated as aggregate with identity "customerId" and attribute "tier" of type "TEXT" with the values "basic", "premium", and "basic"
+    When the developer builds the application
+    Then the build fails with "E-SGR-PROC-15" naming "Customer.tier" and "basic"
+
+  @id:scn~semantic-model.semantic-model-compiler-refuses-an-enumeration-value-that-does-not-fit-its-datatype~1
+  # Covers: req~describe-the-domain-with-semantic-annotations~1
+  # Needs: at
+  Scenario: Refuse an enumeration value that does not fit its datatype
+    Given the class "Customer" is annotated as aggregate with identity "customerId" and attribute "level" of type "INTEGER" with the values "1", "2", and "gold"
+    When the developer builds the application
+    Then the build fails with "E-SGR-PROC-15" naming "Customer.level" and "gold"

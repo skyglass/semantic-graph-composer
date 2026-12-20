@@ -606,10 +606,17 @@ weighed: allowed values on the attribute (chosen: one list, every store, no extr
 taxonomy (wrong meaning: a tier is no kind of customer); a lookup table with a foreign key (a second aggregate for a
 fixed list, and a join on every read). Enforced by `declare-enumerations-in-the-semantic-model`.
 
-Status: proposed
+Evidence: `Enumerations` (checks of the values), `ModelReader` (`E-SGR-PROC-15`), `ModelGenerator` (the
+`model.md` grammar), `RelationalSchemaTranslator` (the named `CHECK`, replaced `NOT VALID` on a change so rows
+stored before keep a deprecated value), `TurtleWriter` (`owl:oneOf`), `ModelChange` (`E-SGR-MIG-9`), and
+`SemanticGraphRepository` (`E-SGR-SPR-22`); `EnumerationsTest` and the repository's scenarios through a real gateway.
+
+Status: draft
 
 Covers:
 - `constr~one-semantic-model-for-every-store~1`
+
+Needs: impl, utest, itest
 
 
 #### ADR-45: Business model patterns are client applications shown in one gallery
@@ -623,6 +630,25 @@ cannot express becomes a feature issue before the pattern, never a workaround in
 application per pattern group with one gallery (chosen: one UI to maintain, each group's model stays small); one
 application with every pattern (one model too large to read, and groups that conflict); a UI per demo (the same pages
 built many times). Enforced by `build-the-business-model-pattern-gallery`.
+
+Status: proposed
+
+Covers:
+- `constr~one-semantic-model-for-every-store~1`
+
+
+#### ADR-46: Reusable business patterns are annotations of the library
+`dsn~reusable-business-patterns-are-annotations-of-the-library~1`
+
+A business pattern that recurs across domains (a knowledge level of types, quantities in units, effective periods,
+the shape of a relationship, accounts of append-only entries, states and transitions, identifiers in schemes and
+merges, members defined by a query) becomes an annotation of the library (maintainer, 2026-12-20). Each annotation
+compiles into the one semantic model, has its meaning in the ontology, its `model.md` grammar, and its SQL and
+openCypher translations, and is checked by the repository and, where it can be, by the database. It is never a
+separate runtime or a class to extend. Options weighed: annotations on the domain classes (chosen: one model, every
+store, the developer keeps their own classes); base classes per pattern (inheritance locks the domain's own taxonomy);
+documented recipes only (every application maps the pattern by hand, and the stores drift). Enforced by the feature
+issues `027.0.1` to `027.0.8`, each promoting this ADR for its annotations.
 
 Status: proposed
 

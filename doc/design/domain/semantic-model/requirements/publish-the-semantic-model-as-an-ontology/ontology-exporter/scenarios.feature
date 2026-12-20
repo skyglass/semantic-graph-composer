@@ -30,3 +30,11 @@ Feature: ontology-exporter
     And "Category" has the transitive relationship "partOf" to one "Category"
     When the developer builds the application
     Then the ontology declares "Category.partOf" as a transitive object property
+
+  @id:scn~semantic-model.ontology-exporter-publishes-the-values-of-an-enumeration~1
+  # Covers: req~publish-the-semantic-model-as-an-ontology~1
+  # Needs: at
+  Scenario: Publish the values of an enumeration as the range of its attribute
+    Given the class "Customer" is annotated as aggregate with identity "customerId" and attribute "tier" of type "TEXT" with the values "basic" and "premium"
+    When the developer builds the application
+    Then it declares the datatype property "Customer.tier" with a range of one of "basic" and "premium"
