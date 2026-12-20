@@ -84,7 +84,8 @@ public final class SemanticGraphRepository<T, I> {
         this.repositories = repositories;
         this.type = type;
         this.concept = concept(repositories, type);
-        if (this.concept.asynchronousWrites() && this.concept.versionAttribute().isEmpty()) {
+        if (this.concept.asynchronousWrites() && this.concept.versionAttribute().isEmpty()
+                && !this.concept.appendOnly()) {
             // A model released before ADR-35 can have one; its save would send only an UPDATE and lose its first save.
             throw new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-14", "The " + this.concept.name() + " has "
                     + "asynchronous writes but no version, so its first save would insert nothing and its idempotency "
@@ -131,7 +132,8 @@ public final class SemanticGraphRepository<T, I> {
                         : columnValue(aggregate, column));
             }
             final boolean inserted;
-            if (this.statements.version().isPresent() && loaded == 0) {
+            // An append-only aggregate is only ever inserted: a second save meets its stored row (ADR-43).
+            if (this.concept.appendOnly() || this.statements.version().isPresent() && loaded == 0) {
                 execute(connection, this.statements.insert(), values);
                 inserted = true;
             } else {
@@ -173,6 +175,11 @@ public final class SemanticGraphRepository<T, I> {
      */
     public void delete(final T aggregate) {
         final Object identity = identity(aggregate);
+        if (this.concept.appendOnly()) {
+            // [impl -> dsn~append-only-aggregates-refused-changes-by-the-database~1]
+            throw SemanticGraphRepositories.appendOnly("The " + this.concept.name() + " " + identity + " is "
+                    + "append-only, so it is never deleted; nothing was sent.");
+        }
         final long loaded = loadedVersion(aggregate);
         final long next = loaded + 1;
         write(next, identity, connection -> {
@@ -324,7 +331,7 @@ public final class SemanticGraphRepository<T, I> {
      */
     public String idempotencyKey(final T saved) {
         return this.repositories.lastKey(WriteMarker.idempotencyKey(this.concept.name(), identity(saved),
-                loadedVersion(saved)));
+                this.concept.appendOnly() ? 1 : loadedVersion(saved)));
     }
 
     /**
@@ -440,6 +447,14 @@ public final class SemanticGraphRepository<T, I> {
                     .differentTransactionUnderAUsedKey(exception);
             if (keyInUse.isPresent()) {
                 throw keyInUse.get();
+            }
+            final String sqlState = sqlState(exception);
+            if (this.concept.appendOnly() && (SemanticGraphRepositories.DUPLICATE_KEY_SQLSTATE.equals(sqlState)
+                    || SemanticGraphRepositories.APPEND_ONLY_SQLSTATE.equals(sqlState))) {
+                // [impl -> dsn~append-only-aggregates-refused-changes-by-the-database~1]
+                throw SemanticGraphRepositories.appendOnly("The " + this.concept.name() + " " + identity
+                        + " is append-only and already stored, so the database refused the save (SQLSTATE " + sqlState
+                        + ") and none of the transaction took effect.", exception);
             }
             if (!this.concept.asynchronousWrites()) {
                 final Optional<SemanticGraphException> unknown = SemanticGraphRepositories.unknownOutcome(exception,
@@ -725,6 +740,16 @@ public final class SemanticGraphRepository<T, I> {
             }
         }
         throw unmappable("no identity in " + aggregate.getClass().getName());
+    }
+
+    /** @return the first SQLSTATE of the exception's chain, which the gateway may wrap; empty when it has none */
+    private static String sqlState(final SQLException exception) {
+        for (SQLException each = exception; each != null; each = each.getNextException()) {
+            if (each.getSQLState() != null) {
+                return each.getSQLState();
+            }
+        }
+        return "";
     }
 
     private long loadedVersion(final T aggregate) {

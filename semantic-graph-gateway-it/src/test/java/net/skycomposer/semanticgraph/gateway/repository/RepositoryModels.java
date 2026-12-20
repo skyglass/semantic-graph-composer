@@ -20,6 +20,12 @@ final class RepositoryModels {
                         new Attribute("version", Datatype.BIGINT, true)), List.of(), List.of(), true, "version");
     }
 
+    static Concept receipt(final boolean asynchronousWrites) {
+        return new Concept("Receipt", Receipt.class.getName(), ConceptKind.AGGREGATE, "", "", List.of(),
+                new Attribute("receiptId", Datatype.TEXT, true), List.of(new Attribute("amount", Datatype.DECIMAL,
+                        true)), List.of(), List.of(), asynchronousWrites, "", true);
+    }
+
     static Concept wallet() {
         return new Concept("Wallet", Wallet.class.getName(), ConceptKind.AGGREGATE, "", "", List.of(),
                 new Attribute("walletId", Datatype.TEXT, true), List.of(new Attribute("balance", Datatype.DECIMAL,

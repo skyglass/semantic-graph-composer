@@ -199,7 +199,8 @@ A client application generates its annotated model from its `model.md` and check
     with `@Attribute(replacedBy = "...")` or `@Relation(replacedBy = "...")` (in `model.md`: `deprecated since 2,
     replaced by fullName`): its column stays, the migration copies an attribute's values into its successor, the
     ontology marks it `owl:deprecated`, and javac warns every use; remove it in a later release. The build refuses
-    everything else with `E-SGR-MIG-1` to `-5`, naming the member and what to do instead.
+    everything else with `E-SGR-MIG-1` to `-5`, naming the member and what to do instead; it refuses replacing an attribute
+    of an append-only aggregate with copied values with `E-SGR-MIG-8`, since its stored rows never change.
   * **Stop using it before removing it:** the goal records every use of a deprecated member in the module's compiled
     classes (its field, getter, or setter) and native queries (its column) in `uses-<release>.json`; a release that
     removes a member the last earlier release still used fails with `E-SGR-MIG-7`, naming each use as

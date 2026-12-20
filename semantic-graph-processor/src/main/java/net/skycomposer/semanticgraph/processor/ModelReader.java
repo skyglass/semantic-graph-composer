@@ -94,11 +94,20 @@ final class ModelReader {
         }
         final Members members = members(type);
         final boolean asynchronous = type.getAnnotation(AsynchronousWrites.class) != null;
+        final Aggregate aggregate = type.getAnnotation(Aggregate.class);
+        final boolean appendOnly = aggregate != null && aggregate.appendOnly();
+        if (appendOnly && !members.version().isEmpty()) {
+            // [impl -> dsn~append-only-aggregates-refused-changes-by-the-database~1]
+            this.diagnostics.error(type, ErrorMessage.of("E-SGR-PROC-14", "The aggregate " + type.getQualifiedName()
+                    + " is append-only but has a version, which an aggregate that is never changed does not need.",
+                    "Remove @AggregateVersion from " + type.getSimpleName() + ", or remove appendOnly = true from its "
+                            + "@Aggregate if it changes."));
+        }
         if (asynchronous && kind != ConceptKind.AGGREGATE) {
             this.diagnostics.error(type, ErrorMessage.of("E-SGR-PROC-4", "The class " + type.getQualifiedName()
                     + " has asynchronous writes but is no aggregate.",
                     "Write asynchronously only aggregates: move @AsynchronousWrites to the aggregate's root."));
-        } else if (asynchronous && members.version().isEmpty()) {
+        } else if (asynchronous && !appendOnly && members.version().isEmpty()) {
             // [impl -> dsn~idempotency-keys-from-the-aggregates-identity-and-version~1]
             this.diagnostics.error(type, ErrorMessage.of("E-SGR-PROC-11", "The aggregate " + type.getQualifiedName()
                     + " has asynchronous writes but no version, which its idempotency key needs.",
@@ -117,7 +126,7 @@ final class ModelReader {
         return new net.skycomposer.semanticgraph.model.Concept(conceptName(type).orElseThrow(),
                 type.getQualifiedName().toString(), kind, description == null ? "" : description.label(),
                 description == null ? "" : description.definition(), broader, members.identity(),
-                members.attributes(), members.relations(), rules, asynchronous, members.version());
+                members.attributes(), members.relations(), rules, asynchronous, members.version(), appendOnly);
     }
 
     EventType event(final TypeElement type) {

@@ -26,6 +26,7 @@
 | Schema generation | the version of what the library's SQL module writes for a semantic model (`SqlDatabase.SCHEMA_GENERATION`); every released model records the one its migration was written with, so that migration stays as released and the next one adds what a newer generation brings (ADR-39) |
 | Closing event | the domain event recorded when an aggregate is deleted, at the version its deletion advances to |
 | Tombstone | the row of a deleted aggregate with asynchronous writes and a version, kept at its next version with `deleted_at`: found by no read as what a query asks for, refused every later write, its identity never used again (ADR-36) |
+| Append-only aggregate | an aggregate that is only inserted, once, and never changed or deleted, such as a receipt: a correction is a new aggregate that names the one it corrects; the database refuses every update and delete of its rows (ADR-43) |
 | Semantic query | a question in the words of the semantic model: start at a concept, filter, follow relationships, select (`SemanticQuery`) |
 | Semantic graph query language | the read-only part of openCypher over the ontology's own names, in which a declared query is written; parsed into a semantic query and answered from SQL, the graph, or the analytical database alike (ADR-42, planned) |
 | Declared query | a read written in the semantic graph query language on a method of the library's repository (`@SemanticGraphQuery`, planned) |

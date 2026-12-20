@@ -65,7 +65,7 @@ public final class Names {
      *         version, whose stale saves its version guard refuses
      */
     public static boolean keepsTombstones(final Concept concept) {
-        return concept.kind() == ConceptKind.AGGREGATE && concept.asynchronousWrites()
+        return concept.kind() == ConceptKind.AGGREGATE && concept.asynchronousWrites() && !concept.appendOnly()
                 && concept.versionAttribute().isPresent();
     }
 

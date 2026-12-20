@@ -36,6 +36,12 @@ public final class PostgresqlDatabase implements SqlDatabase {
     }
 
     @Override
+    public List<String> appendOnlyGrants(final SemanticModel model, final Optional<String> schema,
+            final String login) {
+        return new RelationalSchemaTranslator(this.dialect, schema).appendOnlyGrants(model, login);
+    }
+
+    @Override
     public List<String> schemaChange(final ModelChange change, final Optional<String> schema, final int released,
             final int next) {
         return new RelationalSchemaTranslator(this.dialect, schema).change(change, released, next);

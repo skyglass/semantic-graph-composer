@@ -131,8 +131,8 @@ public final class ModelGenerator {
             body.append("/** ").append(concept.definition().replace("*/", "* /")).append(" */\n");
         }
         switch (concept.kind()) {
-        case AGGREGATE -> body.append(annotation(imports, "Aggregate")).append('(').append(literal(concept.name()))
-                .append(")\n");
+        case AGGREGATE -> body.append(annotation(imports, "Aggregate")).append('(').append(concept.appendOnly()
+                ? "value = " + literal(concept.name()) + ", appendOnly = true" : literal(concept.name())).append(")\n");
         case ENTITY -> body.append(annotation(imports, "DomainEntity")).append('(').append(literal(concept.name()))
                 .append(")\n");
         case VALUE_OBJECT -> body.append(annotation(imports, "ValueObject")).append('(')

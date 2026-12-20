@@ -96,6 +96,25 @@ Two rules hold for every transaction:
   Trail's Account and Transfer have `version`: BIGINT, aggregate version, in `model.md`. An aggregate without one fails
   the build with `E-SGR-PROC-11` (ADR-35).
 
+**An append-only aggregate is only inserted.** A record whose correction is a new record, such as a receipt, has the kind
+`aggregate, append only` (or `aggregate, append only, asynchronous writes`) in `model.md`, which generates
+`@Aggregate(value = "Receipt", appendOnly = true)`. It has no version, also with asynchronous writes: `save` always
+inserts it, under the key `Receipt:<id>:1`, and a version fails the build with `E-SGR-PROC-14`. Saving it again,
+changed or under the identity of another one, and `delete` are refused with `E-SGR-SPR-20` (with asynchronous
+writes, a second one under the used key with `E-SGR-SPR-12`); record a new aggregate that names the one it corrects.
+The database refuses it too, for every login and also for SQL that bypasses the library: the migration gives every table
+of the aggregate a trigger that refuses each update and delete with SQLSTATE `SGR08` (`E-SGR-SQL-9`), which the
+outcome of an asynchronous transaction answers as `E-SGR-SPR-20` (ADR-43). A migration never changes its stored rows:
+the build refuses replacing one of its attributes with copied values (`E-SGR-MIG-8`), so deprecate the attribute
+without `replacedBy` and let the new one stay empty in the rows written before it.
+
+**A separate migration login.** When the application sets `spring.flyway.user` (and `spring.flyway.password`, and
+`spring.flyway.url` when it differs) to a login other than `spring.datasource.username`, the semantic model's migrations
+run as that login, as Spring Boot's Flyway does, and then the library revokes `UPDATE`, `DELETE`, and `TRUNCATE` on
+every table of an append-only aggregate from the application's login and grants it `SELECT` and `INSERT`; the gateway
+then refuses its changes of them by the grants as well. Running it again at the next start changes nothing; a refused
+grant fails the start with `E-SGR-SPR-21`.
+
 ## 4. What became of a save
 
 The answer of an asynchronous commit says only that the gateway took the transaction. Ask for its outcome by key,
@@ -257,6 +276,8 @@ This page was checked against SQL Gateway Composer `7d816880cb068e43f4673c07b84a
 | `E-SGR-SPR-17` | The gateway did not start to apply an asynchronous transaction before its deadline, and applied none of it. | Find the aggregates again and save them again, which these repositories send under a new key; or give asynchronous transactions a longer deadline (semantic-graph.async.deadline). |
 | `E-SGR-SPR-18` | The deadline of asynchronous transactions is not at least a millisecond. | Give the deadline as a positive duration, such as semantic-graph.async.deadline=30s. |
 | `E-SGR-SPR-19` | The gateway refused the transaction when it applied it, and applied none of it: one of its aggregates was deleted meanwhile, or its identity is a deleted aggregate's. | Do not save the deleted aggregate again: find what is stored, and give a new aggregate a new identity. |
+| `E-SGR-SPR-20` | The aggregate is append-only: a save of one already stored, a delete, or a transaction the gateway refused when it applied it because it changed or deleted one. | Never change or delete an append-only aggregate, and never give two of them the same identity: record a new aggregate that names the one it corrects. |
+| `E-SGR-SPR-21` | Leaving a separate application login only inserts and reads of the append-only aggregates failed. | Let the migration login (spring.flyway.user) own the tables of the semantic model, as it does when its migrations create them, and give the application's login USAGE on their schema. |
 | `E-SGR-SQL-1` | A native query cannot be read as SQL. | Write one SELECT statement in the SQL of PostgreSQL. |
 | `E-SGR-SQL-2` | A native query is not a SELECT. | Write the aggregates through the library; a native query only reads. |
 | `E-SGR-SQL-3` | A native query names a table the semantic model does not have. | Name a table of the model: <tables>. |
@@ -265,3 +286,4 @@ This page was checked against SQL Gateway Composer `7d816880cb068e43f4673c07b84a
 | `E-SGR-SQL-6` | The version guard of the table refused a stale save when the gateway applied it; the client reads it in the message of `E-SGR-SPR-7`. | Find it again, apply the change to what is stored, and save it again. |
 | `E-SGR-SQL-7` | The version guard of the table refused a write of a deleted aggregate's tombstone, or an insert of its identity; the client reads it as `E-SGR-SPR-19`. | Find what is stored; give a new aggregate a new identity. |
 | `E-SGR-SQL-8` | A native query reads a table that keeps deleted aggregates as tombstones without leaving them out. | Add the condition deleted_at IS NULL for the table <table>, or name its column deleted_at where the query means deleted aggregates. |
+| `E-SGR-SQL-9` | The trigger of an append-only aggregate's table refused an update or delete; the client reads it as `E-SGR-SPR-20`. | Record a new aggregate that names the one it corrects. |

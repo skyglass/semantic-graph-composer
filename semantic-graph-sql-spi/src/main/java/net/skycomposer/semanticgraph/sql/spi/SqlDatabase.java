@@ -162,6 +162,15 @@ public interface SqlDatabase {
     List<String> schemaChange(ModelChange change, Optional<String> schema, int released, int next);
 
     /**
+     * @param model  a valid semantic model
+     * @param schema the schema of the tables; the connection's search path when empty
+     * @param login  the application's login, when it is not the migration login that owns the tables
+     * @return the statements that leave the login only inserts and reads of every table of an append-only aggregate
+     *         (ADR-43); empty when the model has none
+     */
+    List<String> appendOnlyGrants(SemanticModel model, Optional<String> schema, String login);
+
+    /**
      * @param change  a safe change of a released model
      * @param version the version of the compiled model
      * @return the Flyway migration of the change in the schema Flyway migrates: the whole relational schema when the

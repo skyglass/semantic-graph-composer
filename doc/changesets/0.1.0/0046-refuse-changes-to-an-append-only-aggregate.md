@@ -1,4 +1,4 @@
-# Refuse Changes to an Append-Only Aggregate
+# GH-46 Refuse Changes to an Append-Only Aggregate
 
 **Milestone:** OS-1
 
@@ -18,15 +18,19 @@ block, or an audit record stays as it was written (review of the plan before mer
   by the gateway (`pin-the-gateway-that-refuses-a-different-resend`).
 * It needs no version guard: `guardVersions()` skips it, so the application's login never owns its table (today
   `E-SGR-SPR-9` requires the login to own the table it guards).
-* The generated migration grants the application's role `INSERT` and `SELECT` only on its tables; the migration login
-  owns them.
+* With a separate migration login, the application's role keeps only `INSERT` and `SELECT` on its tables; the
+  migration login owns them (D1, option B below).
 * **Security:** an update or delete by the application's login is refused by the database itself, through the gateway,
   not only by the library.
 * **Refused by a trigger, granted when a migration login exists (D1, option A).** Flyway runs with the application's
   own login (ADR-23), which owns the tables, so grants alone bind nothing. Every table of an append-only aggregate gets a
-  trigger `BEFORE UPDATE OR DELETE` that raises SQLSTATE `SGR08`, created like the version guard; when the
-  application configures a separate migration login (`spring.flyway.user`), the migration also grants the application's
-  role `INSERT` and `SELECT` only. ADR-43.
+  trigger `BEFORE UPDATE OR DELETE` that raises SQLSTATE `SGR08`, created by the generated migration with the table;
+  when the application configures a separate migration login (`spring.flyway.user`), the library runs the migrations as
+  it and then revokes `UPDATE`, `DELETE`, `TRUNCATE` and grants `INSERT`, `SELECT` to the application's login. ADR-43.
+* **The grants after every migration (option B, maintainer, 2026-12-20: "confirm b").** A DBA usually grants a client
+  every change of its schema's tables by default privileges, so only the revoke binds, and the gateway checks the
+  client's grants also for asynchronous writes (`E-SGC-122`). The step runs after the migrations, not in the generated
+  script, so released scripts stay as they are and no placeholder is needed; a refused grant is `E-SGR-SPR-21`.
 * **Its own code (D2).** `SGR08` is answered as `E-SGR-SPR-20` in the outcome of an asynchronous transaction and as the
   error of a synchronous statement: the aggregate is append-only; record a new aggregate that names the one it corrects.
 * **No version, also with asynchronous writes (D3).** `E-SGR-SPR-14` exempts append-only aggregates; their key is always
@@ -67,7 +71,7 @@ Trail's `MoneyTransferred` facts are already append-only in their event table.
 
 ## Tasks
 
-- [ ] Scenarios, the model kind and annotation, the repository's refusal, the generated grants.
+- [x] Scenarios, the model kind and annotation, the repository's refusal, the generated grants.
 - [ ] Run `scripts/local-ci.sh --affected`; record the acceptance evidence.
 
 ## Trace Targets
@@ -94,3 +98,18 @@ login). Gap review before merging GH-44 (maintainer, 2026-12-19: "confirm all"):
 | failure-paths-tested | FLAG | PASS | Update, delete, duplicate identity, migration backfill, both write modes. | |
 | one-semantic-model-for-every-store | FLAG | PASS | The model kind generates the trigger, the grants, and the repository's rules. | |
 | through-the-gateway | FLAG | PASS | Scenarios run through the real gateway. | |
+
+## Acceptance Evidence
+
+| Criterion | Evidence | Status |
+|---|---|---|
+| Saving an append-only aggregate again or deleting it is refused with its error and mitigation, listed in the guide. | Scenarios `refuses-deleting-an-append-only-aggregate`, `refuses-a-second-append-only-aggregate-with-the-same-identity`; guide row `E-SGR-SPR-20`. | Verified |
+| An update or delete past the library is refused by the database through the gateway. | Scenario `refuses-changing-an-append-only-aggregate-past-the-library` (`SGR08`). | Verified |
+| `guardVersions()` skips append-only aggregates, whose tables the migration login owns. | Every append-only scenario calls `guardVersions()` on a table without a version; `grants-a-separate-application-login-...`. | Verified |
+| The processor refuses an append-only aggregate with a version. | Scenario `refuses-an-append-only-aggregate-with-a-version` (`E-SGR-PROC-14`). | Verified |
+| The trigger refuses with `SGR08` also with one login; a separate application login holds only `INSERT` and `SELECT` (D1). | `givesTheTablesOfAnAppendOnlyAggregateATriggerThatRefusesUpdatesAndDeletes`; scenario `grants-a-separate-application-login-only-inserts-and-reads-of-an-append-only-aggregate`. | Verified |
+| A refused asynchronous transaction is `E-SGR-SPR-20`, none of it applied; a synchronous one fails with it (D2). | Scenario `refuses-an-asynchronous-change-of-an-append-only-aggregate-when-the-gateway-applies-it`; `answersAChangeOfAnAppendOnlyAggregateAsRefusedWithItsOwnCode`. | Verified |
+| An asynchronous append-only aggregate without a version gets its repository (D3). | Scenario `refuses-a-second-asynchronous-append-only-aggregate-under-its-used-key` saves it under `Receipt:r-1:1`. | Verified |
+| A second synchronous one fails with `E-SGR-SPR-20`; an asynchronous one with `E-SGR-SPR-12` (D4). | The two duplicate-identity scenarios above. | Verified |
+| The build refuses replacing an attribute of an append-only aggregate with copied values (D5). | Scenario `refuse-replacing-an-attribute-of-an-append-only-aggregate-with-copied-values` (`E-SGR-MIG-8`); `ModelChangeTest`. | Verified |
+| ADR-43 is `draft` with its evidence. | `doc/design/architecture_decisions.md`, the trace. | Verified |

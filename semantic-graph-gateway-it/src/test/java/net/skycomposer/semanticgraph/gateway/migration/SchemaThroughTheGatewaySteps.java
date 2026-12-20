@@ -45,6 +45,7 @@ public class SchemaThroughTheGatewaySteps {
 
     private final List<Concept> concepts = new ArrayList<>();
     private TestSchema schema;
+    private TestSchema application;
     private Path classes;
     private URLClassLoader classPath;
     private MigrateResult migrated;
@@ -83,6 +84,14 @@ public class SchemaThroughTheGatewaySteps {
         this.concepts.add(new Concept(name, "com.example." + name, ConceptKind.AGGREGATE, "", "", List.of(),
                 new Attribute(identity, Datatype.TEXT, true), List.of(new Attribute(attribute, Datatype.valueOf(type),
                         false)), List.of(), List.of(), false));
+    }
+
+    @Given("the append-only aggregate {string} with identity {string} and attribute {string} of type {string}")
+    public void anAppendOnlyAggregate(final String name, final String identity, final String attribute,
+            final String type) {
+        this.concepts.add(new Concept(name, "com.example." + name, ConceptKind.AGGREGATE, "", "", List.of(),
+                new Attribute(identity, Datatype.TEXT, true), List.of(new Attribute(attribute, Datatype.valueOf(type),
+                        false)), List.of(), List.of(), false, "", true));
     }
 
     @Given("the build wrote the migration of the semantic model")
@@ -132,6 +141,39 @@ public class SchemaThroughTheGatewaySteps {
         } finally {
             thread.setContextClassLoader(previous);
         }
+    }
+
+    // [at -> scn~persistence.relational-schema-migrator-grants-a-separate-application-login-only-inserts-and-reads-of-an-append-only-aggregate~1]
+    // [itest -> dsn~append-only-aggregates-refused-changes-by-the-database~1]
+    @When("the migration login applies it through the gateway for the application login {string}")
+    public void migrateForTheApplicationLogin(final String login) {
+        this.application = gateway.isolated(login);
+        // The DBA's usual grants of a client of the schema: every change of every table its owner creates.
+        rows().execute("GRANT USAGE ON SCHEMA " + this.schema.schema() + " TO " + this.application.schema());
+        rows().execute("ALTER DEFAULT PRIVILEGES IN SCHEMA " + this.schema.schema()
+                + " GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO " + this.application.schema());
+        start();
+        assertThat(SemanticGraphMigrations.grantAppendOnly(this.schema.dataSource(), this.application.schema(),
+                model(), new PostgresqlDatabase(), Optional.of(this.schema.schema()))).isNotEmpty();
+    }
+
+    @Then("{string} may insert and read {string}, but not update or delete it")
+    public void insertsAndReadsOnly(final String login, final String table) {
+        assertThat(privileges(table)).containsExactly(true, true, false, false);
+    }
+
+    @Then("{string} may insert, read, update, and delete {string}")
+    public void changesEverything(final String login, final String table) {
+        assertThat(privileges(table)).containsExactly(true, true, true, true);
+    }
+
+    private List<Boolean> privileges(final String table) {
+        final List<Boolean> granted = new ArrayList<>();
+        for (final String privilege : List.of("INSERT", "SELECT", "UPDATE", "DELETE")) {
+            granted.add(rows().queryForObject("SELECT has_table_privilege(?, ?, ?)", Boolean.class,
+                    this.application.schema(), this.schema.schema() + "." + table, privilege));
+        }
+        return granted;
     }
 
     @Then("the table {string} has the columns {string} and {string}")

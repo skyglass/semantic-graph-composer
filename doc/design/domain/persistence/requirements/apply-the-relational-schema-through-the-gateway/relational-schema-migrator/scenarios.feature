@@ -53,3 +53,15 @@ Feature: relational-schema-migrator
     And the native query "customers-named" is "SELECT customer_id FROM customer WHERE full_name = 'Ada'"
     When the build checks the native queries
     Then the build fails with "E-SGR-SQL-5" naming "customers-named" and "'Ada'"
+
+  @gateway
+  @id:scn~persistence.relational-schema-migrator-grants-a-separate-application-login-only-inserts-and-reads-of-an-append-only-aggregate~1
+  # Covers: req~apply-the-relational-schema-through-the-gateway~1
+  # Needs: at
+  Scenario: Grant a separate application login only inserts and reads of an append-only aggregate
+    Given the append-only aggregate "Receipt" with identity "receiptId" and attribute "amount" of type "DECIMAL"
+    And the aggregate "Customer" with identity "customerId" and attribute "fullName" of type "TEXT"
+    And the build wrote the migration of the semantic model
+    When the migration login applies it through the gateway for the application login "app"
+    Then "app" may insert and read "receipt", but not update or delete it
+    And "app" may insert, read, update, and delete "customer"

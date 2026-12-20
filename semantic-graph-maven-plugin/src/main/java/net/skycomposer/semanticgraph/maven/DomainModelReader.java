@@ -108,16 +108,20 @@ final class DomainModelReader {
         }
         final String kindCell = cells.get(1).toLowerCase(java.util.Locale.ROOT);
         final boolean asynchronous = kindCell.endsWith(", asynchronous writes");
-        final Kind kind = switch (asynchronous ? kindCell.substring(0, kindCell.indexOf(',')) : kindCell) {
+        final String withoutWrites = asynchronous ? kindCell.substring(0, kindCell.lastIndexOf(',')) : kindCell;
+        final boolean appendOnly = withoutWrites.endsWith(", append only");
+        final String kindName = appendOnly ? withoutWrites.substring(0, withoutWrites.lastIndexOf(',')) : withoutWrites;
+        final Kind kind = switch (kindName) {
         case "aggregate" -> Kind.AGGREGATE;
         case "entity" -> Kind.ENTITY;
         case "value object" -> Kind.VALUE_OBJECT;
         case "concept" -> Kind.CONCEPT;
         default -> null;
         };
-        if (kind == null || asynchronous && kind != Kind.AGGREGATE) {
+        if (kind == null || (asynchronous || appendOnly) && kind != Kind.AGGREGATE) {
             problem("E-SGR-GEN-7", line, row, "has the kind '" + cells.get(1) + "', which is unknown.", "Use aggregate,"
-                    + " 'aggregate, asynchronous writes', entity, value object, or concept.");
+                    + " 'aggregate, asynchronous writes', 'aggregate, append only', 'aggregate, append only, asynchronous"
+                    + " writes', entity, value object, or concept.");
             return Optional.empty();
         }
         final Optional<Field> identity = none(cells.get(2)) ? Optional.empty() : field(cells.get(2), line, row);
@@ -144,7 +148,7 @@ final class DomainModelReader {
         for (final String cell : list(cells.get(4), ";")) {
             relationship(cell, line, row).ifPresent(relationships::add);
         }
-        return Optional.of(new ConceptRow(name, kind, asynchronous, identity, attributes, relationships,
+        return Optional.of(new ConceptRow(name, kind, asynchronous, appendOnly, identity, attributes, relationships,
                 list(cells.get(5), ",").stream().map(broader -> broader.replace("`", "")).toList(),
                 none(cells.get(6)) ? "" : cells.get(6), line));
     }

@@ -28,3 +28,11 @@ Feature: semantic-model-compiler
     And "Customer" has the relationship "prefers" to the class "Brand", which is not annotated
     When the developer builds the application
     Then the build fails with "E-SGR-PROC-3" naming "Customer.prefers" and asking for "@Aggregate"
+
+  @id:scn~semantic-model.semantic-model-compiler-refuses-an-append-only-aggregate-with-a-version~1
+  # Covers: req~describe-the-domain-with-semantic-annotations~1
+  # Needs: at
+  Scenario: Refuse an append-only aggregate with a version
+    Given the class "Receipt" is annotated as append-only aggregate with identity "receiptId" and a version
+    When the developer builds the application
+    Then the build fails with "E-SGR-PROC-14" naming "Receipt" and asking for "@AggregateVersion"

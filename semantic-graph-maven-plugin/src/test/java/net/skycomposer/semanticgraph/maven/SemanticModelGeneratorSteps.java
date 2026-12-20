@@ -52,6 +52,11 @@ public class SemanticModelGeneratorSteps {
                 + " | none | none | none |";
     }
 
+    @Given("the domain model of the context {string} lists the aggregate {string} of the kind {string} with identity {string}")
+    public void aggregateOfAKind(final String context, final String concept, final String kind, final String identity) {
+        this.row = "| " + concept + " | " + kind + " | `" + identity + "`: TEXT | none | none | none | none |";
+    }
+
     @Given("the domain model of the context {string} lists the aggregate {string} without identity")
     public void aggregateWithoutIdentity(final String context, final String concept) {
         this.row = "| " + concept + " | aggregate | none | none | none | none | none |";
@@ -67,6 +72,7 @@ public class SemanticModelGeneratorSteps {
     // [at -> scn~semantic-model.semantic-model-generator-generates-annotated-base-classes-from-the-concept-tables~1]
     // [at -> scn~semantic-model.semantic-model-generator-refuses-a-concept-table-row-without-identity~1]
     // [at -> scn~semantic-model.semantic-model-generator-refuses-a-relationship-to-an-unknown-concept~1]
+    // [at -> scn~semantic-model.semantic-model-generator-generates-an-append-only-aggregate~1]
     @When("the developer builds the application")
     // [at -> scn~semantic-model.semantic-model-generator-generates-the-same-files-again~1]
     public void build() throws IOException {
@@ -89,6 +95,14 @@ public class SemanticModelGeneratorSteps {
         assertThat(this.generated.sources().get("com/example/sales/" + type + ".java")).contains(kind + "(",
                 "public abstract class " + type, identity + "\n    protected String " + identityField + ";",
                 attribute + "\n    protected String " + attributeField + ";");
+    }
+
+    @Then("the class {string} is generated with {string} on {string}, with {string}, and without {string}")
+    public void generatedAppendOnly(final String type, final String argument, final String kind, final String with,
+            final String without) {
+        assertThat(this.generated.problems()).isEmpty();
+        assertThat(this.generated.sources().get("com/example/sales/" + type + ".java")).contains(kind + "(value = ",
+                argument + ")", with).doesNotContain(without);
     }
 
     @Then("the developer's class {string} is not generated")

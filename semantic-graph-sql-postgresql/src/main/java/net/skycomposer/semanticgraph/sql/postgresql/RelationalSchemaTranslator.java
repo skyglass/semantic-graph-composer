@@ -45,6 +45,10 @@ public final class RelationalSchemaTranslator {
     private static final String VERSION_DEFAULT = " NOT NULL DEFAULT 0";
     /** The schema generation that adds the event tables (ADR-38, ADR-39). */
     private static final int EVENT_TABLES = 2;
+    /** The SQLSTATE of the refusal of an update or delete of an append-only aggregate's row (ADR-43). */
+    public static final String APPEND_ONLY_SQLSTATE = "SGR08";
+    /** The function of the triggers that refuse it. */
+    private static final String APPEND_ONLY_FUNCTION = "semantic_graph_append_only";
 
     private final SqlDialect dialect;
     private final Optional<String> schema;
@@ -256,6 +260,70 @@ public final class RelationalSchemaTranslator {
                 + "\n)");
         statements.addAll(indexes);
         statements.addAll(links);
+        if (concept.appendOnly()) {
+            statements.add(appendOnlyFunction());
+            for (final String own : appendOnlyTables(model, concept)) {
+                statements.add(appendOnlyTrigger(own));
+            }
+        }
+    }
+
+    /**
+     * @param model a valid semantic model
+     * @param login the application's login, which does not own the tables
+     * @return the statements that leave it only inserts and reads of every table of an append-only aggregate: the
+     *         revoke binds, since a DBA usually grants a client every change of the tables of its schema (ADR-43)
+     */
+    // [impl -> dsn~append-only-aggregates-refused-changes-by-the-database~1]
+    public List<String> appendOnlyGrants(final SemanticModel model, final String login) {
+        final List<String> statements = new ArrayList<>();
+        for (final Concept concept : model.concepts()) {
+            if (concept.stored() && concept.appendOnly()) {
+                for (final String table : appendOnlyTables(model, concept)) {
+                    statements.add("REVOKE UPDATE, DELETE, TRUNCATE ON " + qualified(table) + " FROM " + q(login));
+                    statements.add("GRANT SELECT, INSERT ON " + qualified(table) + " TO " + q(login));
+                }
+            }
+        }
+        return List.copyOf(statements);
+    }
+
+    /** @return the table of an append-only aggregate and the link tables of its relationships to many */
+    private static List<String> appendOnlyTables(final SemanticModel model, final Concept concept) {
+        final List<String> tables = new ArrayList<>(List.of(Names.table(concept)));
+        for (final Relationship relation : concept.relations()) {
+            if (relation.cardinality() == Cardinality.MANY
+                    && model.requireConcept(relation.target()).kind() != ConceptKind.VALUE_OBJECT) {
+                tables.add(Names.linkTable(concept, relation));
+            }
+        }
+        return tables;
+    }
+
+    /**
+     * The function of the trigger that refuses every update and delete of an append-only aggregate's rows, for every
+     * login, also one that writes past the library (ADR-43).
+     */
+    // [impl -> dsn~append-only-aggregates-refused-changes-by-the-database~1]
+    private String appendOnlyFunction() {
+        return "CREATE OR REPLACE FUNCTION " + qualifiedFunction(APPEND_ONLY_FUNCTION) + "() RETURNS trigger "
+                + "LANGUAGE plpgsql AS $function$\n"
+                + "BEGIN\n"
+                + "    RAISE EXCEPTION 'E-SGR-SQL-9: The rows of % are append-only, and % changes none of them. Record a "
+                + "new aggregate that names the one it corrects.', TG_TABLE_NAME, TG_OP USING ERRCODE = '"
+                + APPEND_ONLY_SQLSTATE + "';\n"
+                + "END\n"
+                + "$function$";
+    }
+
+    private String appendOnlyTrigger(final String table) {
+        return "CREATE OR REPLACE TRIGGER " + q(table + "_append_only") + " BEFORE UPDATE OR DELETE ON "
+                + qualified(table) + " FOR EACH ROW EXECUTE FUNCTION " + qualifiedFunction(APPEND_ONLY_FUNCTION)
+                + "()";
+    }
+
+    private String qualifiedFunction(final String function) {
+        return this.schema.map(name -> q(name) + ".").orElse("") + function;
     }
 
     /**

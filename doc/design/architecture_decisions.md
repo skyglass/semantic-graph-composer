@@ -289,7 +289,9 @@ its data source, which names the gateway (maintainer, 2026-12-16). The scripts a
 2026-12-17, option A of the gap review of `apply-the-relational-schema-through-the-gateway`).
 `semantic-graph-spring` runs them after the application's own Flyway migrations: Flyway refuses a schema that is not
 empty and has no history table of its own, so the generated scripts baseline such a schema at version 0, and the
-application's first migration still finds an empty schema.
+application's first migration still finds an empty schema. When the application names a separate migration login
+(`spring.flyway.user`), the library runs them as that login, as Spring Boot's Flyway does, and then leaves the
+application's login only inserts and reads of the append-only aggregates (ADR-43).
 
 **Released models (maintainer, 2026-12-17, G2 and G3 of the gap review of
 `generate-the-migration-from-the-change-of-the-semantic-model`).** The plugin goal `migration` keeps every released
@@ -574,14 +576,20 @@ Covers:
 `dsn~append-only-aggregates-refused-changes-by-the-database~1`
 
 An aggregate declared append-only is only inserted, and the database itself refuses every update or delete of its rows,
-not only the library: every table of it gets a trigger `BEFORE UPDATE OR DELETE` that raises SQLSTATE `SGR08`, created
-like the version guard, because the client's Flyway runs with the application's own login, which owns the tables, so
-grants alone would bind nothing (ADR-23). When the application configures a separate migration login, the migration also
-grants the application's role `INSERT` and `SELECT` only. The repository answers `SGR08` and a duplicate identity as
+not only the library: every table of it (and of its relationships to many) gets a trigger `BEFORE UPDATE OR DELETE`
+that raises SQLSTATE `SGR08` (`E-SGR-SQL-9`), created by the generated migration with its table, because the client's Flyway runs with the application's own login, which owns the tables, so
+grants alone would bind nothing (ADR-23). When the application configures a separate migration login
+(`spring.flyway.user`), the library runs the migrations as it and then revokes `UPDATE`, `DELETE`, and `TRUNCATE` on
+those tables from the application's login and grants it `INSERT` and `SELECT` only, after every migration, since a DBA
+usually grants a client every change by default privileges (option B, maintainer, 2026-12-20). The repository answers `SGR08` and a duplicate identity as
 `E-SGR-SPR-20`; migrations never change a stored row of such an aggregate. Enforced by
 `refuse-changes-to-an-append-only-aggregate` (gap review before merging GH-44, maintainer, 2026-12-19, D1 option A).
+Evidence: `SchemaChangeTest` (the triggers), `ModelChangeTest` (`E-SGR-MIG-8`), `SaveOutcomeThroughTheGatewayTest`
+(`SGR08` as `E-SGR-SPR-20`), and the append-only scenarios of `aggregate-repository` through the gateway (GH-46).
 
-Status: proposed
+Status: draft
+
+Needs: impl, utest, itest
 
 Covers:
 - `constr~sql-gateway-composer-as-the-database~1`

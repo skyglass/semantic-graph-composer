@@ -45,6 +45,7 @@ public record DomainModel(Path file, Optional<String> namespace, String prefix, 
      * @param name                the concept
      * @param kind                its kind
      * @param asynchronousWrites  whether its writes are asynchronous
+     * @param appendOnly          whether it is only inserted, never changed or deleted
      * @param identity            its identity
      * @param attributes          its attributes
      * @param relationships       its relationships
@@ -52,8 +53,8 @@ public record DomainModel(Path file, Optional<String> namespace, String prefix, 
      * @param definition          its definition, possibly empty
      * @param line                the row's line in the file
      */
-    public record ConceptRow(String name, Kind kind, boolean asynchronousWrites, Optional<Field> identity,
-            List<Field> attributes, List<RelationshipCell> relationships, List<String> broader, String definition,
+    public record ConceptRow(String name, Kind kind, boolean asynchronousWrites, boolean appendOnly,
+            Optional<Field> identity, List<Field> attributes, List<RelationshipCell> relationships, List<String> broader, String definition,
             int line) {
     }
 
