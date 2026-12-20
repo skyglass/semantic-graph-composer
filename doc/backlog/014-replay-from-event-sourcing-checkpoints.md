@@ -31,6 +31,9 @@ The demo is rebuilt from its last event sourcing checkpoint. The example is chos
 * The scenarios of `checkpoint-replayer` pass against the gateway and a subscriber database.
 * A replay loads an event recorded in an older version, upcast to the current one.
 * A compensating event corrects a wrong one, and the replayed state shows the correction.
+* After the end-to-end rollout test of `deploy-the-demo-and-its-gateways-through-a-safe-pipeline` (two gateway
+  instances under write load, one killed), the state replayed from the transaction log equals the database (moved
+  here from that issue, maintainer, 2026-12-20).
 
 ## Tasks
 

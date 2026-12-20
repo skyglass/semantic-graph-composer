@@ -17,7 +17,7 @@ A secret is a password, token, private key, or anything that grants access. Ther
 |---|---|---|
 | git and GitHub | a committed file, a workflow log, an Actions secret that is read by a compromised workflow | secrets are never in a file of the working tree; gitleaks before each commit and in CI; GitHub push protection; OIDC instead of stored credentials |
 | the command line | shell history, `ps`, CI logs that echo commands | values are read hidden from the terminal or generated and piped; scripts never run with `set -x` |
-| the AI agent | a file it reads, a command whose output it sees, something pasted into the chat | secrets never exist on the developer's machine; the agent's AWS profile cannot decrypt them; Claude Code deny rules as a second line |
+| the AI agent | a file it reads, a command whose output it sees, something pasted into the chat | secrets never exist on the developer's machine; the agent has no AWS identity and runs no AWS command; Claude Code deny rules as a second line |
 
 So: **secrets live only in AWS SSM Parameter Store** (`SecureString`, encrypted with KMS) **and in the memory of the
 processes that use them.** People enter them; code, CI, and agents handle their **names** only.
@@ -45,11 +45,13 @@ Use IAM Identity Center (single sign-on) and `aws sso login`; create **no access
 | Profile | Who | Can | Cannot |
 |---|---|---|---|
 | `semantic-graph-admin` | the maintainer | Terraform, write parameters | — |
-| `semantic-graph-agent` | the AI agent and `start.sh images|app` | push to ECR, `ssm:SendCommand` with the deployment document on the tagged host, `ssm:GetCommandInvocation`, `ec2:Describe*` | explicit **Deny** of `ssm:GetParameter*` on `arn:aws:ssm:*:*:parameter/semantic-graph/*` and of `kms:Decrypt` |
+| `semantic-graph-deployer` | the maintainer's `start.sh images|app` and `publish-and-redeploy.sh` | push to ECR, `ssm:SendCommand` with the deployment document on the tagged host, `ssm:GetCommandInvocation`, `ec2:Describe*` | explicit **Deny** of `ssm:GetParameter*` on `arn:aws:ssm:*:*:parameter/semantic-graph/*` and of `kms:Decrypt` |
 | host instance role | the EC2 host | `ssm:GetParameters` on `/semantic-graph/<environment>/*`, `kms:Decrypt` with that key, the transaction-log bucket, ECR pull, `AmazonSSMManagedInstanceCore` | anything else |
 
-Start the agent with `AWS_PROFILE=semantic-graph-agent`. Then even a mistaken command of the agent cannot show a
-secret: AWS refuses it.
+**The AI agent gets no AWS profile at all** (maintainer, 2026-12-20): it never runs an AWS command, and nothing it
+starts can load AWS credentials. It writes and tests the scripts and Terraform offline and against the `local`
+deployment with generated secrets; you run every command against AWS yourself. Deploy with `semantic-graph-deployer`,
+which cannot show a secret either: AWS refuses it.
 
 ### 3.2 Terraform state
 
@@ -119,13 +121,13 @@ that file):
 ```
 
 Deny rules match command prefixes and a determined command can go around them, so they are the **second** line. The
-first is that the developer's machine holds no secret and the agent's AWS profile cannot decrypt one. Never paste a
+first is that the developer's machine holds no secret and the agent has no AWS identity. Never paste a
 secret into the chat; if it happens, rotate it (section 7).
 
 ## 4. Deploying a version
 
 ```bash
-AWS_PROFILE=semantic-graph-agent ./deployment/publish-and-redeploy.sh 1.4.0
+AWS_PROFILE=semantic-graph-deployer ./deployment/publish-and-redeploy.sh 1.4.0   # in your own terminal
 ```
 
 1. **images:** `./mvnw verify`, then the images are built and pushed to ECR with the tag `1.4.0` (immutable).
@@ -157,8 +159,7 @@ rest. The parameters stay until you delete them yourself.
 * `ci.yml` on every pull request: `./mvnw verify` and gitleaks.
 * `release.yml` on a tag `v<version>`: `aws-actions/configure-aws-credentials` with an OIDC role whose trust policy
   accepts only `repo:<owner>/<repository>:environment:production`; the job pushes the images and sends the Run Command.
-* The `production` environment requires the maintainer's approval. The agent may start the workflow, never approve
-  it.
+* The `production` environment requires the maintainer's approval. The agent neither starts nor approves it.
 * The workflow has `permissions: { id-token: write, contents: read }`, pins every action by commit SHA, and stores
   **no secret**: the role ARN is a repository variable.
 
