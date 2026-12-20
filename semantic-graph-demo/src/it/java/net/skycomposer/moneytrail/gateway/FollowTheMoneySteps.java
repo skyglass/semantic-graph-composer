@@ -15,6 +15,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 import io.cucumber.java.AfterAll;
+import io.cucumber.java.After;
 import io.cucumber.java.Before;
 import io.cucumber.java.BeforeAll;
 import io.cucumber.java.Scenario;
@@ -58,6 +59,14 @@ public class FollowTheMoneySteps {
     public static void leaseTheGateway() {
         gateway = GatewayEnvironment.acquire(GatewayEnvironment.gatewayJar(System.getProperty(
                 SemanticGraphExtension.GATEWAY_JAR)));
+    }
+
+    /** Names the log of the gateway a failed scenario used, so its cause is one file away. */
+    @After(order = Integer.MAX_VALUE)
+    public void nameTheGatewayLog(final Scenario scenario) {
+        if (scenario.isFailed()) {
+            scenario.log("The log of the gateway this scenario used: " + gateway.log());
+        }
     }
 
     @AfterAll

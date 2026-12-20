@@ -1,4 +1,4 @@
-# Keep the Gateway Log of Every Integration Test Class
+# GH-48 Keep the Gateway Log of Every Integration Test Class
 
 **Milestone:** OS-1
 
@@ -9,7 +9,7 @@ started, and a gateway that fails to start shows why in the test's failure (revi
 startup once for `SchemaThroughTheGatewayCucumberIT`, and the cause was lost because every class writes the same
 `target/semantic-graph-gateway/gateway.log`.
 
-## Design (proposed, to be confirmed with the maintainer)
+## Design
 
 * `GatewayEnvironment` writes the log of each gateway start to `gateway-<n>-<first class>.log`: one gateway serves
   every test class of a run, so the log belongs to the start, not to a class. `acquire(jar, owner)` names the owner, and
@@ -37,8 +37,10 @@ startup once for `SchemaThroughTheGatewayCucumberIT`, and the cause was lost bec
 
 ## Tasks
 
-- [ ] Change `GatewayEnvironment`; write its test.
-- [ ] Run `scripts/local-ci.sh --affected`; record the acceptance evidence.
+- [x] Change `GatewayEnvironment`; write its test.
+- [x] Slow end-to-end tests of the retry on a taken port and of the log a failing test names, each against a gateway of
+  its own, in a failsafe execution of their own (maintainer, 2026-12-20).
+- [x] Run `scripts/local-ci.sh --affected`; record the acceptance evidence.
 
 ## Trace Targets
 
@@ -62,3 +64,11 @@ runners, ADR on tests of a library on a deployed gateway, the gap review before 
 | failure-paths-tested | FLAG | PASS | A process that exits at once; a taken port. | |
 | one-semantic-model-for-every-store | FLAG | PASS | Not touched. | |
 | through-the-gateway | FLAG | PASS | Tests keep running through the real gateway. | |
+
+## Acceptance Evidence
+
+| Criterion | Evidence | Status |
+|---|---|---|
+| Every gateway start has its own log file, and a failing test names the log of the gateway it used. | A run of `semantic-graph-gateway-it` left `gateway-1-AnalyticalSqlThroughTheGatewayIT.log` to `gateway-9-ModelVersionSwitchSteps.log`; `GatewayLogsOfFailingTestsIT`: a failing `@SemanticGraphTest` names `gateway-<n>-FailingClientFixture.log` (suppressed exception), a failed scenario names `gateway-<n>-FailingScenarioSteps.log` in its report, each file exists and is not empty. | Verified |
+| A gateway that ends before it is ready on a taken port is started once more on new ports, and its log says so. | `GatewayOnATakenPortIT`: the real gateway logged "Port … was already in use", the log says "starts the gateway again on new ports", and a query through it answers; `GatewayEnvironmentTest.tellsAGatewayThatEndedOnATakenPort`. | Verified |
+| A gateway that exits before it is ready fails with its last log lines and the log's path. | `GatewayEnvironmentTest.failsAGatewayThatEndsBeforeItIsReadyWithItsLastLogLinesAndItsLog` (last 40 of 50 lines, the path). | Verified |

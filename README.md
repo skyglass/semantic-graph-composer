@@ -17,6 +17,14 @@ In practice:
   build with errors that say what to change, and puts the model (JSON) and its OWL ontology (Turtle) into your jar.
 * **One question, two stores.** The model becomes a relational schema and a property graph (Apache AGE) on the
   PostgreSQL behind SQL Gateway Composer. A `SemanticQuery` becomes SQL joins or an openCypher pattern.
+* **Query standards that evolve with the field.** Semantic knowledge graphs (RDF, OWL, SPARQL) and property graphs
+  (openCypher, ISO GQL) are converging: RDF-star and SPARQL-star bring facts on relationships to RDF, GQL standardises
+  property-graph queries, and SQL/PGQ puts graph patterns into SQL. The library combines the best of both: one semantic
+  model with the logical rigour of an ontology, answered with fast graph traversal and with inference, and queried in
+  the standard a client application configures, or in a combination of them, each translated through the one semantic
+  query. Every query standard is a pluggable part, added, upgraded, or retired as the standards change, without
+  changing the model or the stored data (maintainer, 2026-12-20;
+  `research-sparql-and-cypher-as-query-languages-of-the-semantic-graph`).
 * **No ORM needed.** The library's own repository saves and finds the annotated aggregates through the gateway.
   Aggregates marked `@AsynchronousWrites` are written with the gateway's `/* sgc: async */` marker and an idempotency
   key, buffered, and applied in batches.

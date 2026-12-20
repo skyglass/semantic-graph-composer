@@ -8,6 +8,8 @@ import java.util.Map;
 import org.hibernate.cfg.AvailableSettings;
 
 import io.cucumber.java.AfterAll;
+import io.cucumber.java.Scenario;
+import io.cucumber.java.After;
 import io.cucumber.java.BeforeAll;
 import net.skycomposer.semanticgraph.hibernate.bdd.GatewayLevel;
 import net.skycomposer.semanticgraph.test.GatewayStandIn;
@@ -32,6 +34,14 @@ public class RealGatewayHooks {
                 // W-SGC-96 answers every asynchronous write; RealGatewayContractIT asserts it instead of printing it.
                 Map.of(AvailableSettings.DEFAULT_SCHEMA, persistence.schema(), AvailableSettings.LOG_JDBC_WARNINGS,
                         false));
+    }
+
+    /** Names the log of the gateway a failed scenario used, so its cause is one file away. */
+    @After(order = Integer.MAX_VALUE)
+    public void nameTheGatewayLog(final Scenario scenario) {
+        if (scenario.isFailed()) {
+            scenario.log("The log of the gateway this scenario used: " + GatewayEnvironment.gatewayLog());
+        }
     }
 
     @AfterAll

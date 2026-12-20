@@ -14,6 +14,10 @@ graph theory, based on ontology models, with the domain-driven composer's ideas:
   and statement (`constr~one-semantic-model-for-every-store~1`, ADR-3, ADR-4).
 * **SQL and graph.** The model translates into a relational schema and a property graph (Apache AGE on PostgreSQL),
   and one semantic query translates into SQL and openCypher (ADR-5 to ADR-8).
+* **Query standards that evolve.** One semantic model, queried in the standard a client configures (SPARQL,
+  openCypher, ISO GQL, SQL/PGQ) or a combination of them, each a pluggable translation through the one semantic query,
+  added or retired as the converging standards of semantic and property graphs change (maintainer, 2026-12-20;
+  `research-sparql-and-cypher-as-query-languages-of-the-semantic-graph`).
 * **Through the gateway.** Every statement goes through SQL Gateway Composer, which makes the database replicable and
   replayable: buffered asynchronous transactions, Raft, S3-compatible storage as the transaction log of an analytical
   database with event-sourcing checkpoints and current state (`constr~sql-gateway-composer-as-the-database~1`,

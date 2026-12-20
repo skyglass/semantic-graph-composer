@@ -9,6 +9,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 import javax.sql.DataSource;
 
@@ -51,8 +53,9 @@ import net.skycomposer.sgc.testsupport.TestCertificateAuthority;
  * creates the gateway's apply and catalog logins and its configuration database, and each test's role and schema. Every
  * password a test or the gateway logs in with is generated for this run and passed to the gateway as a file only its
  * owner reads; only the container's own superuser keeps Testcontainers' default, which a reused container needs, as in
- * the reference project. Test classes lease the environment ({@link #acquire(Path)}, {@link #release()}), usually
- * through {@link SemanticGraphTest}; the last lease stops the gateway.
+ * the reference project. Test classes lease the environment ({@link #acquire(Path, String)}, {@link #release()}), usually
+ * through {@link SemanticGraphTest}; the last lease stops the gateway. Every start of a gateway writes a log of its own,
+ * {@code target/semantic-graph-gateway/gateway-<n>-<owner>.log} ({@link #log()}), which a failing test names.
  */
 public final class GatewayEnvironment {
     /** The reference database the tests log in to. */
@@ -83,9 +86,10 @@ public final class GatewayEnvironment {
     private final String dbaUrl;
     private final String applyLogin;
     private final Path authority;
+    private final Path log;
 
     private GatewayEnvironment(final PostgreSQLContainer database, final Process gateway, final int webSocketPort,
-            final int protocolPort, final String dbaUrl, final Path authority) {
+            final int protocolPort, final String dbaUrl, final Path authority, final Path log) {
         this.database = database;
         this.gateway = gateway;
         this.webSocketPort = webSocketPort;
@@ -93,23 +97,55 @@ public final class GatewayEnvironment {
         this.dbaUrl = dbaUrl;
         this.applyLogin = APPLY_LOGIN;
         this.authority = authority;
+        this.log = log;
     }
 
     private static GatewayEnvironment current;
     private static int leases;
+    /** How many gateways this test JVM started, which numbers their logs. */
+    private static int starts;
+    /** The log of the gateway started last. */
+    private static Path lastLog = BUILD.resolve("gateway.log");
+    /** The number of log lines a gateway that ended before it was ready shows in its failure. */
+    static final int LAST_LINES = 40;
+    private static final Pattern PORT_TAKEN = Pattern.compile(
+            "(?i)address already in use|port \\d+ (was )?already in use|BindException");
 
     /**
-     * Leases the environment of this test JVM, and starts it on the first lease.
+     * Leases the environment of this test JVM, and starts it on the first lease, owned by the class that calls.
      *
      * @param gatewayJar the gateway's jar, checked by {@link #gatewayJar(String)}
      * @return the environment
      */
     public static synchronized GatewayEnvironment acquire(final Path gatewayJar) {
+        return acquire(gatewayJar, StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).walk(
+                frames -> frames.map(StackWalker.StackFrame::getDeclaringClass)
+                        .filter(type -> type != GatewayEnvironment.class).findFirst())
+                .map(Class::getSimpleName).orElse("test"));
+    }
+
+    /**
+     * Leases the environment of this test JVM, and starts it on the first lease; its log is
+     * {@code gateway-<n>-<owner>.log}, the n-th start of this JVM, named after the lease that started it.
+     *
+     * @param gatewayJar the gateway's jar, checked by {@link #gatewayJar(String)}
+     * @param owner      the name of the test class that leases it, such as {@code RepositoryThroughTheGatewaySteps}
+     * @return the environment
+     */
+    // [impl -> dsn~tests-of-a-library-on-a-deployed-gateway~1]
+    public static synchronized GatewayEnvironment acquire(final Path gatewayJar, final String owner) {
         if (current == null) {
-            current = start(gatewayJar);
+            current = start(gatewayJar, BUILD.resolve("gateway-" + ++starts + "-" + owner.replaceAll("[^A-Za-z0-9_-]",
+                    "_") + ".log"));
+            lastLog = current.log;
         }
         leases++;
         return current;
+    }
+
+    /** @return the file of the log of this environment's gateway, which a failing test names */
+    public Path log() {
+        return this.log;
     }
 
     /** Ends a lease; the last one stops the gateway, but never the database container, which a later run may reuse. */
@@ -230,12 +266,12 @@ public final class GatewayEnvironment {
                 + this.authority + "&channelBinding=disable";
     }
 
-    /** @return the file of the gateway's own log, in the build directory of the test run */
+    /** @return the file of the log of the gateway this test JVM started last, in the build directory of the test run */
     public static Path gatewayLog() {
-        return BUILD.resolve("gateway.log");
+        return lastLog;
     }
 
-    private static GatewayEnvironment start(final Path gatewayJar) {
+    private static GatewayEnvironment start(final Path gatewayJar, final Path log) {
         try {
             Files.createDirectories(BUILD);
             final TestCertificateAuthority authority = TestCertificateAuthority.shared();
@@ -264,13 +300,24 @@ public final class GatewayEnvironment {
             purge(dbaUrl, database.getUsername(), database.getPassword());
             setUp(dbaUrl, database.getUsername(), database.getPassword(), applyPassword, catalogPassword,
                     configurationPassword);
-            final int webSocketPort = freePort();
-            final int protocolPort = freePort();
-            final Process gateway = startGateway(gatewayJar, port, webSocketPort, protocolPort, authority,
-                    applyPassword, catalogPassword, configurationPassword);
-            final GatewayEnvironment environment = new GatewayEnvironment(database, gateway, webSocketPort,
-                    protocolPort, dbaUrl, TestCertificateAuthority.gateways().caCertificate());
-            return environment;
+            Files.deleteIfExists(log);
+            for (int attempt = 1;; attempt++) {
+                final int webSocketPort = ports.next();
+                final int protocolPort = ports.next();
+                try {
+                    final Process gateway = startGateway(gatewayJar, port, webSocketPort, protocolPort, authority,
+                            applyPassword, catalogPassword, configurationPassword, log);
+                    return new GatewayEnvironment(database, gateway, webSocketPort, protocolPort, dbaUrl,
+                            TestCertificateAuthority.gateways().caCertificate(), log);
+                } catch (final GatewayEnded ended) {
+                    // A free port may be taken between freePort() and the gateway's bind: start once more.
+                    if (attempt > 1 || !ended.portTaken()) {
+                        throw ended;
+                    }
+                    Files.writeString(log, "\n--- The semantic graph test kit starts the gateway again on new ports: "
+                            + "a port was taken before the gateway bound it.\n", StandardOpenOption.APPEND);
+                }
+            }
         } catch (final IOException exception) {
             throw new UncheckedIOException(exception);
         }
@@ -334,8 +381,8 @@ public final class GatewayEnvironment {
 
     private static Process startGateway(final Path gatewayJar, final int databasePort, final int webSocketPort, final int protocolPort,
             final TestCertificateAuthority authority, final String applyPassword, final String catalogPassword,
-            final String configurationPassword) throws IOException {
-        final int serverPort = freePort();
+            final String configurationPassword, final Path log) throws IOException {
+        final int serverPort = ports.next();
         final Map<String, String> properties = new LinkedHashMap<>();
         properties.put("spring.datasource.url", verifiedUrl(databasePort, CONFIGURATION_DATABASE, authority));
         properties.put("spring.datasource.username", CONFIGURATION_LOGIN);
@@ -370,23 +417,58 @@ public final class GatewayEnvironment {
                 "--sun-misc-unsafe-memory-access=allow", "-Xmx768m", "-jar", gatewayJar.toString()));
         properties.forEach((name, value) -> command.add("--" + name + "=" + value));
         final Process process = new ProcessBuilder(command).redirectErrorStream(true)
-                .redirectOutput(gatewayLog().toFile()).start();
-        awaitReady(process, serverPort);
+                .redirectOutput(ProcessBuilder.Redirect.appendTo(log.toFile())).start();
+        awaitReady(process, serverPort, log);
         return process;
     }
 
-    private static void awaitReady(final Process process, final int serverPort) {
+    /**
+     * Waits until the gateway is ready.
+     *
+     * @throws GatewayEnded when the gateway ends first, with its last log lines and the path of its whole log
+     */
+    static void awaitReady(final Process process, final int serverPort, final Path log) {
         final HttpClient http = HttpClient.newHttpClient();
         final URI readiness = URI.create("http://localhost:" + serverPort + "/actuator/health/readiness");
-        Awaitility.await("the gateway's readiness, see " + gatewayLog()).atMost(START_TIMEOUT)
-                .pollInterval(Duration.ofMillis(500)).ignoreExceptionsInstanceOf(IOException.class).until(() -> {
-                    if (!process.isAlive()) {
-                        throw new IllegalStateException("The gateway ended with " + process.exitValue() + "; see "
-                                + gatewayLog());
-                    }
-                    return http.send(HttpRequest.newBuilder(readiness).timeout(Duration.ofSeconds(2)).build(),
-                            HttpResponse.BodyHandlers.discarding()).statusCode() == 200;
-                });
+        try {
+            Awaitility.await("the gateway's readiness, see " + log).atMost(START_TIMEOUT)
+                    .pollInterval(Duration.ofMillis(100)).ignoreExceptionsInstanceOf(IOException.class).until(() -> {
+                        if (!process.isAlive()) {
+                            throw ended(process.exitValue(), log);
+                        }
+                        return http.send(HttpRequest.newBuilder(readiness).timeout(Duration.ofSeconds(2)).build(),
+                                HttpResponse.BodyHandlers.discarding()).statusCode() == 200;
+                    });
+        } catch (final org.awaitility.core.ConditionTimeoutException timeout) {
+            if (timeout.getCause() instanceof GatewayEnded ended) {
+                throw ended;
+            }
+            throw timeout;
+        }
+    }
+
+    static GatewayEnded ended(final int exitValue, final Path log) throws IOException {
+        final List<String> lines = Files.exists(log) ? Files.readAllLines(log) : List.of();
+        final List<String> last = lines.subList(Math.max(0, lines.size() - LAST_LINES), lines.size());
+        return new GatewayEnded("The gateway ended with " + exitValue + " before it was ready. Its last " + last.size()
+                + " log lines:\n" + String.join("\n", last) + "\nThe whole log: " + log,
+                last.stream().anyMatch(line -> PORT_TAKEN.matcher(line).find()));
+    }
+
+    /** The gateway ended before it was ready; its message has its last log lines and the path of its whole log. */
+    static final class GatewayEnded extends IllegalStateException {
+        private static final long serialVersionUID = 1L;
+        private final boolean portTaken;
+
+        GatewayEnded(final String message, final boolean portTaken) {
+            super(message);
+            this.portTaken = portTaken;
+        }
+
+        /** @return whether it ended because a port it was to bind was taken */
+        boolean portTaken() {
+            return this.portTaken;
+        }
     }
 
     private void stop() {
@@ -426,7 +508,34 @@ public final class GatewayEnvironment {
         return directory;
     }
 
-    private static int freePort() throws IOException {
+    /** Picks a port for the gateway to bind; a test replaces it to hand out a taken port first. */
+    @FunctionalInterface
+    interface Ports {
+        int next() throws IOException;
+    }
+
+    /** The ports of the next start: free ones, unless a test replaced them ({@link #withPorts}). */
+    private static Ports ports = GatewayEnvironment::freePort;
+
+    /**
+     * Starts the next gateway with other ports, as a test of a taken port does; only while no lease is held.
+     *
+     * @param chosen the ports to hand out
+     * @return what restores the free ports
+     */
+    static synchronized AutoCloseable withPorts(final Ports chosen) {
+        if (current != null) {
+            throw new IllegalStateException("A gateway runs already; its ports cannot change.");
+        }
+        ports = chosen;
+        return () -> {
+            synchronized (GatewayEnvironment.class) {
+                ports = GatewayEnvironment::freePort;
+            }
+        };
+    }
+
+    static int freePort() throws IOException {
         try (ServerSocket socket = new ServerSocket(0)) {
             return socket.getLocalPort();
         }
