@@ -204,9 +204,8 @@ public final class RelationalSchemaTranslator {
     }
 
     /**
-     * Replaces the check of an attribute's allowed values. The new check holds for the rows written from now on; rows
-     * stored before keep a value that a removed, deprecated value had (PostgreSQL's NOT VALID), as they did when it was
-     * deprecated.
+     * Replaces the check of an attribute's allowed values. The database validates the stored rows against the new
+     * check, so the migration fails (SQLSTATE 23514) while a row still holds a removed value, and changes nothing.
      */
     // [impl -> dsn~enumerations-are-attributes-with-allowed-values~1]
     private List<String> changeValues(final Concept concept, final Attribute attribute) {
@@ -216,7 +215,7 @@ public final class RelationalSchemaTranslator {
                 + " DROP CONSTRAINT IF EXISTS " + check));
         if (attribute.enumerated()) {
             statements.add("ALTER TABLE " + qualified(table) + " ADD CONSTRAINT " + check + " "
-                    + valuesCondition(attribute) + " NOT VALID");
+                    + valuesCondition(attribute));
         }
         return statements;
     }

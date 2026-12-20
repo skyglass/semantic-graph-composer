@@ -607,8 +607,8 @@ taxonomy (wrong meaning: a tier is no kind of customer); a lookup table with a f
 fixed list, and a join on every read). Enforced by `declare-enumerations-in-the-semantic-model`.
 
 Evidence: `Enumerations` (checks of the values), `ModelReader` (`E-SGR-PROC-15`), `ModelGenerator` (the
-`model.md` grammar), `RelationalSchemaTranslator` (the named `CHECK`, replaced `NOT VALID` on a change so rows
-stored before keep a deprecated value), `TurtleWriter` (`owl:oneOf`), `ModelChange` (`E-SGR-MIG-9`), and
+`model.md` grammar), `RelationalSchemaTranslator` (the named `CHECK`, replaced on a change and validated against
+the stored rows, so a migration fails while a row holds a removed value), `TurtleWriter` (`owl:oneOf`), `ModelChange` (`E-SGR-MIG-9`), and
 `SemanticGraphRepository` (`E-SGR-SPR-22`); `EnumerationsTest` and the repository's scenarios through a real gateway.
 
 Status: draft

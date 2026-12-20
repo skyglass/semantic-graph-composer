@@ -120,7 +120,8 @@ grant fails the start with `E-SGR-SPR-21`.
 `@Attribute(required = true, values = { "basic", "premium" })` (ADR-44). `save` refuses another value before any
 statement is sent, with `E-SGR-SPR-22`; the table checks the values too (the constraint `<table>_<column>_values`), so
 SQL that bypasses the library is refused with SQLSTATE `23514`. Adding a value is a compatible change; removing one
-needs it marked `` `gold` (deprecated) `` in an earlier release, and the rows stored before keep it.
+needs it marked `` `gold` (deprecated) `` in an earlier release, and the migration fails with SQLSTATE `23514`, changing
+nothing, while a stored row still holds it: change those rows first.
 
 ## 4. What became of a save
 

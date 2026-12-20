@@ -279,7 +279,7 @@ public class MigrationGeneratorSteps {
         assertThat(statements()).containsExactly(
                 "ALTER TABLE \"customer\" DROP CONSTRAINT IF EXISTS \"" + check + "\"",
                 "ALTER TABLE \"customer\" ADD CONSTRAINT \"" + check + "\" CHECK (\"tier\" IN ("
-                        + String.join(", ", values.stream().map(value -> "'" + value + "'").toList()) + ")) NOT VALID");
+                        + String.join(", ", values.stream().map(value -> "'" + value + "'").toList()) + "))");
     }
 
     @Then("the build fails with {string} naming {string} and asking to deprecate {string} first")
