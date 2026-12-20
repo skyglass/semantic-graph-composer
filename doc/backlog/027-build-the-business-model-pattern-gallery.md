@@ -1,6 +1,6 @@
 # Build the Business Model Pattern Gallery
 
-**Milestone:** OS-6
+**Milestone:** OS-2
 
 ## Goal
 
