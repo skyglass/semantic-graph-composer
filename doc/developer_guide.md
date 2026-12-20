@@ -100,7 +100,7 @@ schema and a role of its own (`isolated("shop")`); `@SemanticGraphTest` does bot
 generated for the run and handed over as an owner-only file; only the container's superuser keeps Testcontainers'
 default, as in the reference project. With `testcontainers.reuse.enable=true` in `~/.testcontainers.properties` the
 database container is reused between runs and purged at the start of each; remove it with the `manage-test-docker`
-skill. The gateway's log is `target/semantic-graph-gateway/gateway.log` of the module whose tests run it. Asynchronous writes go through
+skill. Each start of the gateway logs to `target/semantic-graph-gateway/gateway-<n>-<first class>.log` of the module whose tests run it, the n-th start of that test JVM named after the class that started it; a failing test or scenario names the log of the gateway it used, a gateway that ends before it is ready fails with its last 40 log lines, and one that found a port taken is started once more on new ports. Asynchronous writes go through
 the gateway's PostgreSQL port with PostgreSQL's driver (RI-10); schemas and queries through `sgc-jdbc`.
 
 ### Golden files

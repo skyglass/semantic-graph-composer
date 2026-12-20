@@ -29,6 +29,7 @@ translated into SQL and into Apache AGE's property graph, with Hibernate and Spr
 * GH-42: Give an Asynchronous Save a Deadline
 * GH-44: Keep a Deleted Aggregate as a Tombstone
 * GH-46: Refuse Changes to an Append-Only Aggregate
+* GH-48: Keep the Gateway Log of Every Integration Test Class
 
 ## Refactoring
 

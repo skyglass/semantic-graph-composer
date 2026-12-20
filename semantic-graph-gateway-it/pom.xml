@@ -182,6 +182,28 @@
                                     <goal>integration-test</goal>
                                     <goal>verify</goal>
                                 </goals>
+                                <configuration>
+                                    <excludes>
+                                        <exclude>**/GatewayOnATakenPortIT.java</exclude>
+                                        <exclude>**/GatewayLogsOfFailingTestsIT.java</exclude>
+                                    </excludes>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <!-- Slow: each test starts a gateway of its own, so they run in a JVM where no other
+                                     test leases one (keep-the-gateway-log-of-every-integration-test-class). -->
+                                <id>gateway-of-its-own</id>
+                                <goals>
+                                    <goal>integration-test</goal>
+                                    <goal>verify</goal>
+                                </goals>
+                                <configuration>
+                                    <includes>
+                                        <include>**/GatewayOnATakenPortIT.java</include>
+                                        <include>**/GatewayLogsOfFailingTestsIT.java</include>
+                                    </includes>
+                                    <summaryFile>${project.build.directory}/failsafe-reports/failsafe-summary-gateway-of-its-own.xml</summaryFile>
+                                </configuration>
                             </execution>
                         </executions>
                         <configuration>
