@@ -41,7 +41,12 @@ app() {
     log "Starting the databases and the transaction log..."
     compose up -d --wait pg-config pg-reference seaweedfs
     # The gateways' bucket, created with SeaweedFS's own shell: no S3 client, and no cloud credential, is needed.
-    compose exec -T seaweedfs sh -c 'echo "s3.bucket.create -name sgc-gateway" | weed shell' > /dev/null
+    # It exists already when the data volumes were kept.
+    if ! created="$(compose exec -T seaweedfs sh -c 'echo "s3.bucket.create -name sgc-gateway" | weed shell' 2>&1)" \
+        && [[ "$created" != *"already exists"* ]]; then
+        echo "$created" >&2
+        exit 1
+    fi
     log "Starting the gateways..."
     compose up -d gw-1 gw-2 gw-3
     for gateway in gw-1 gw-2 gw-3; do await_healthy "$gateway"; done
