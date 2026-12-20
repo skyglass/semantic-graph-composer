@@ -17,6 +17,11 @@ Let an analyst query the current state and the state as of any past time of ever
   result fetched later from any instance), once the gateway is pinned at a commit that has it (the reference project's
   "Run Long Reads Asynchronously and Fetch Their Results Later").
 
+* **How to send a long read (handoff review before merging GH-46, maintainer, 2026-12-20).** Submit it through
+  `sgc-jdbc` or a token login, never through the gateway's PostgreSQL protocol with a password, which the gateway
+  refuses (`E-SGC-149`); submit it under a stable key, so a resend answers the first query ID and runs once (the same
+  key with another read is refused, `E-SGC-143`); pin the gateway at the merge commit that delivered long reads when the
+  issue starts.
 ## Dependencies
 
 * `replay-from-event-sourcing-checkpoints`
