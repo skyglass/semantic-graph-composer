@@ -45,6 +45,7 @@ import net.skycomposer.semanticgraph.annotation.RegisteredEvents;
 import net.skycomposer.semanticgraph.annotation.Relation;
 import net.skycomposer.semanticgraph.model.Concept;
 import net.skycomposer.semanticgraph.model.ConceptKind;
+import net.skycomposer.semanticgraph.model.Enumerations;
 import net.skycomposer.semanticgraph.model.ErrorMessage;
 import net.skycomposer.semanticgraph.model.EventType;
 import net.skycomposer.semanticgraph.model.SemanticGraphException;
@@ -122,6 +123,7 @@ public final class SemanticGraphRepository<T, I> {
      */
     // [impl -> dsn~idempotency-keys-from-the-aggregates-identity-and-version~1]
     public T save(final T aggregate) {
+        refuseValuesOutsideTheirEnumerations(aggregate);
         final Object identity = identity(aggregate);
         final long loaded = loadedVersion(aggregate);
         final long next = loaded + 1;
@@ -627,6 +629,26 @@ public final class SemanticGraphRepository<T, I> {
             case final Map<?, ?> map -> statement.setObject(index, JSON.writeValueAsString(map), Types.OTHER);
             case final Enum<?> constant -> statement.setString(index, constant.name());
             default -> statement.setObject(index, value.toString(), Types.OTHER);
+        }
+    }
+
+    /** Refuses a value that its attribute does not allow, before any statement is sent (ADR-44). */
+    // [impl -> dsn~enumerations-are-attributes-with-allowed-values~1]
+    private void refuseValuesOutsideTheirEnumerations(final T aggregate) {
+        for (final net.skycomposer.semanticgraph.model.Attribute attribute : this.concept.attributes()) {
+            final Field field = this.fields.get(attribute.name());
+            if (!attribute.enumerated() || field == null) {
+                continue;
+            }
+            final Object value = get(aggregate, field);
+            if (!Enumerations.allows(attribute, value)) {
+                throw new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-22", "The " + this.concept.name() + " "
+                        + identity(aggregate) + " has the value '" + value + "' in " + this.concept.name() + "."
+                        + attribute.name() + ", which allows only " + String.join(", ", attribute.values()) + ".",
+                        "Set " + attribute.name() + " to one of " + String.join(", ", attribute.values())
+                                + ", or add the value to the attribute's allowed values in a new version of the "
+                                + "semantic model."));
+            }
         }
     }
 

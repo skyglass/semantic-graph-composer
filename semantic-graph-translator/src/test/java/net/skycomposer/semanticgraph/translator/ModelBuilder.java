@@ -36,6 +36,14 @@ public final class ModelBuilder {
         return this;
     }
 
+    public ModelBuilder enumeration(final String name, final String identity, final String attribute,
+            final String type, final List<String> values) {
+        this.concepts.put(name, new Draft(ConceptKind.AGGREGATE, new Attribute(identity, Datatype.TEXT, true),
+                new ArrayList<>(List.of(new Attribute(attribute, Datatype.valueOf(type), false).withValues(values))),
+                new ArrayList<>(), false));
+        return this;
+    }
+
     public ModelBuilder valueObject(final String name, final String attribute, final String type) {
         this.concepts.put(name, new Draft(ConceptKind.VALUE_OBJECT, null,
                 new ArrayList<>(List.of(new Attribute(attribute, Datatype.valueOf(type), false))), new ArrayList<>(),

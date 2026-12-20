@@ -30,7 +30,9 @@ final class DomainModelReader {
     private static final Pattern NAME = Pattern.compile("[A-Z][A-Za-z0-9]*");
     private static final String DEPRECATION = "(?:, deprecated since ([0-9][0-9A-Za-z.]*)(?:, replaced by ([a-z][A-Za-z0-9]*))?)?";
     private static final Pattern FIELD = Pattern.compile("`([a-z][A-Za-z0-9]*)`: ([A-Za-z]+)(, required)?(, aggregate version)?"
-            + "(, recording time)?" + DEPRECATION);
+            + "(, recording time)?(?:, one of (`[^`]+`(?: \\(deprecated\\))?(?:, `[^`]+`(?: \\(deprecated\\))?)*))?"
+            + DEPRECATION);
+    private static final Pattern VALUE = Pattern.compile("`([^`]+)`( \\(deprecated\\))?");
     private static final Pattern RELATIONSHIP = Pattern.compile(
             "`([a-z][A-Za-z0-9]*)` (one|optional|many) ([A-Za-z0-9]+)((?:, (?:inverse [a-z][A-Za-z0-9]*|symmetric|transitive))*)"
                     + DEPRECATION);
@@ -173,7 +175,7 @@ final class DomainModelReader {
         if (!field.matches()) {
             problem("E-SGR-GEN-1", line, row, "has the cell '" + cell.strip() + "', which is not `name`: DATATYPE.",
                     "Write it as `name`: DATATYPE, with ', required' when it is required, ', aggregate version' for"
-                            + " the version of an aggregate, ', recording time' for the time of an event, and ', deprecated since 2, replaced by other' when it is"
+                            + " the version of an aggregate, ', recording time' for the time of an event, ', one of `basic`, `premium`' for its allowed values, and ', deprecated since 2, replaced by other' when it is"
                             + " deprecated.");
             return Optional.empty();
         }
@@ -182,8 +184,19 @@ final class DomainModelReader {
                     "Use one of " + DATATYPES.stream().sorted().toList() + ".");
             return Optional.empty();
         }
-        return Optional.of(new Field(field.group(1), field.group(2), field.group(3) != null, field.group(6),
-                field.group(7), field.group(4) != null, field.group(5) != null));
+        final List<String> values = new ArrayList<>();
+        final List<String> deprecatedValues = new ArrayList<>();
+        if (field.group(6) != null) {
+            final Matcher value = VALUE.matcher(field.group(6));
+            while (value.find()) {
+                values.add(value.group(1));
+                if (value.group(2) != null) {
+                    deprecatedValues.add(value.group(1));
+                }
+            }
+        }
+        return Optional.of(new Field(field.group(1), field.group(2), field.group(3) != null, field.group(7),
+                field.group(8), field.group(4) != null, field.group(5) != null, values, deprecatedValues));
     }
 
     private Optional<RelationshipCell> relationship(final String cell, final int line, final String row) {

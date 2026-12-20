@@ -89,7 +89,8 @@ public final class TurtleWriter {
         final List<String> lines = new ArrayList<>();
         lines.add("rdfs:label " + literal(attribute.name()));
         lines.add("rdfs:domain " + p + concept.name());
-        lines.add("rdfs:range " + range(attribute.type()));
+        lines.add("rdfs:range " + (attribute.enumerated() ? oneOf(attribute) : range(attribute.type())));
+        attribute.deprecatedValues().forEach(value -> lines.add("sg:deprecatedValue " + literal(value)));
         if (identity) {
             lines.add("sg:identity true");
         } else if (attribute.required()) {
@@ -175,6 +176,13 @@ public final class TurtleWriter {
         case JSON -> "rdf:JSON";
         case INFERRED -> throw new IllegalArgumentException("An attribute of a semantic model has a datatype.");
         };
+    }
+
+    // [impl -> dsn~enumerations-are-attributes-with-allowed-values~1]
+    private static String oneOf(final Attribute attribute) {
+        final String type = range(attribute.type());
+        return "[ a rdfs:Datatype ; owl:oneOf ( " + String.join(" ", attribute.values().stream()
+                .map(value -> literal(value) + "^^" + type).toList()) + " ) ]";
     }
 
     private static String ontologyIri(final String namespace) {

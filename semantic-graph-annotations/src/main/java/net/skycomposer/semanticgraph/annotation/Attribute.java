@@ -25,4 +25,16 @@ public @interface Attribute {
      *         copies its values into the successor's column; empty when it has no successor
      */
     String replacedBy() default "";
+
+    /**
+     * @return the only values the attribute may take, as literals of its datatype, such as {@code {"basic",
+     *         "premium"}}; empty when any value of the datatype is allowed (an enumeration, ADR-44)
+     */
+    String[] values() default {};
+
+    /**
+     * @return the allowed values that are deprecated for removal in a later release; each one is also in
+     *         {@link #values()}
+     */
+    String[] deprecatedValues() default {};
 }

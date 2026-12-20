@@ -26,6 +26,13 @@ final class RepositoryModels {
                         true)), List.of(), List.of(), asynchronousWrites, "", true);
     }
 
+    static Concept member(final List<String> tiers) {
+        return new Concept("Member", Member.class.getName(), ConceptKind.AGGREGATE, "", "", List.of(),
+                new Attribute("memberId", Datatype.TEXT, true), List.of(new Attribute("tier", Datatype.TEXT, false)
+                        .withValues(tiers), new Attribute("version", Datatype.BIGINT, true)), List.of(), List.of(),
+                false, "version");
+    }
+
     static Concept wallet() {
         return new Concept("Wallet", Wallet.class.getName(), ConceptKind.AGGREGATE, "", "", List.of(),
                 new Attribute("walletId", Datatype.TEXT, true), List.of(new Attribute("balance", Datatype.DECIMAL,

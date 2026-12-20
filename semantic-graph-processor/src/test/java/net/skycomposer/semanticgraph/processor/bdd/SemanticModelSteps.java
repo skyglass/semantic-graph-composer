@@ -1,5 +1,7 @@
 package net.skycomposer.semanticgraph.processor.bdd;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.cucumber.java.en.Given;
@@ -28,6 +30,27 @@ public class SemanticModelSteps {
         this.sources.annotate(className, "@Aggregate");
         this.sources.member(className, "@Identity String " + identity + ";");
         this.sources.member(className, "@Attribute " + ShopSources.javaType(type) + " " + attribute + ";");
+    }
+
+    @Given("the class {string} is annotated as aggregate with identity {string} and attribute {string} of type {string} with the values {string} and {string}")
+    public void anEnumeration(final String className, final String identity, final String attribute,
+            final String type, final String first, final String second) {
+        anEnumeration(className, identity, attribute, type, List.of(first, second));
+    }
+
+    @Given("the class {string} is annotated as aggregate with identity {string} and attribute {string} of type {string} with the values {string}, {string}, and {string}")
+    public void anEnumeration(final String className, final String identity, final String attribute,
+            final String type, final String first, final String second, final String third) {
+        anEnumeration(className, identity, attribute, type, List.of(first, second, third));
+    }
+
+    private void anEnumeration(final String className, final String identity, final String attribute,
+            final String type, final List<String> values) {
+        this.sources.annotate(className, "@Aggregate");
+        this.sources.member(className, "@Identity String " + identity + ";");
+        this.sources.member(className, "@Attribute(values = { " + String.join(", ", values.stream()
+                .map(value -> "\"" + value + "\"").toList()) + " }) " + ShopSources.javaType(type) + " " + attribute
+                + ";");
     }
 
     @Given("the class {string} is annotated as aggregate without identity and with attribute {string} of type {string}")
@@ -69,6 +92,9 @@ public class SemanticModelSteps {
     // [at -> scn~semantic-model.semantic-model-compiler-refuses-an-aggregate-without-identity~1]
     // [at -> scn~semantic-model.semantic-model-compiler-refuses-a-relationship-to-a-class-that-is-no-concept~1]
     // [at -> scn~semantic-model.semantic-model-compiler-refuses-an-append-only-aggregate-with-a-version~1]
+    // [at -> scn~semantic-model.semantic-model-compiler-refuses-an-enumeration-with-a-value-twice~1]
+    // [at -> scn~semantic-model.semantic-model-compiler-refuses-an-enumeration-value-that-does-not-fit-its-datatype~1]
+    // [at -> scn~semantic-model.ontology-exporter-publishes-the-values-of-an-enumeration~1]
     // [at -> scn~semantic-model.ontology-exporter-publishes-concepts-attributes-and-relationships~1]
     // [at -> scn~semantic-model.ontology-exporter-publishes-the-taxonomy-of-concepts~1]
     // [at -> scn~semantic-model.ontology-exporter-publishes-a-transitive-relationship~1]
@@ -102,6 +128,19 @@ public class SemanticModelSteps {
         assertThat(this.result.model()).isEmpty();
         assertThat(this.result.errors()).singleElement().asString().startsWith(code + ": ").contains(subject, fix,
                 "Mitigation:");
+    }
+
+    @Then("the build fails with {string} naming {string} and {string}")
+    public void theBuildFailsNaming(final String code, final String subject, final String value) {
+        assertThat(this.result.succeeded()).isFalse();
+        assertThat(this.result.errors()).singleElement().asString().startsWith(code + ": ").contains(subject,
+                "'" + value + "'", "Mitigation:");
+    }
+
+    @Then("it declares the datatype property {string} with a range of one of {string} and {string}")
+    public void theOntologyDeclaresAnEnumeration(final String property, final String first, final String second) {
+        assertThat(subject("shop:" + property + " a owl:DatatypeProperty")).contains("owl:oneOf ( \"" + first
+                + "\"^^xsd:string \"" + second + "\"^^xsd:string )");
     }
 
     @Then("the ontology declares the class {string} and the class {string}")
