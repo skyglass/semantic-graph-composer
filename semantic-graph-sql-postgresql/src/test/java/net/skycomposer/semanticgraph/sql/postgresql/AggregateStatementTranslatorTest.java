@@ -103,7 +103,7 @@ class AggregateStatementTranslatorTest {
 
         // The delete marks the row at its next version and clears the optional balance; the identity stays.
         assertThat(account.tombstone()).contains("UPDATE \"bank\".\"account\" SET \"version\" = ?, \"deleted_at\" "
-                + "= now(), \"balance\" = NULL WHERE \"account_number\" = ?");
+                + "= ?, \"balance\" = NULL WHERE \"account_number\" = ?");
         assertThat(account.guard().orElseThrow()).contains(
                 "IF TG_OP = 'INSERT' THEN", "AND deleted_at IS NOT NULL)', TG_TABLE_SCHEMA, TG_TABLE_NAME, TG_ARGV[1])",
                 "RAISE EXCEPTION 'E-SGR-SQL-7: The % % was deleted, and its identity is not used again.",

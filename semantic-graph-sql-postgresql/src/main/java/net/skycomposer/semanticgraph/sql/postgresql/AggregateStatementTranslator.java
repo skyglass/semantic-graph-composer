@@ -131,7 +131,7 @@ public final class AggregateStatementTranslator {
                         + identity + " = ?"),
                 version.filter(column -> guarded).map(column -> guard(concept, column, tombstones)), links, unmapped,
                 version.filter(column -> tombstones).map(column -> "UPDATE " + table + " SET " + q(column) + " = ?, "
-                        + q(Names.DELETED_AT_COLUMN) + " = now()" + cleared + " WHERE " + identity + " = ?"),
+                        + q(Names.DELETED_AT_COLUMN) + " = ?" + cleared + " WHERE " + identity + " = ?"),
                 model.eventsOf(concept.name()).isEmpty() ? Optional.empty() : Optional.of(recordEvent(concept)));
     }
 

@@ -10,9 +10,22 @@
 <body>
 <header>
   <h1>Money Trail</h1>
+  <label id="data-tools-toggle" class="toggle" hidden>
+    <input type="checkbox" id="show-data-tools"> Data tools
+  </label>
   <p id="release" role="status">Release: asking...</p>
 </header>
 <main>
+  <section id="data-tools" hidden>
+    <h2>Demo data</h2>
+    <p class="note">Clean up deletes every account and transfer. Rebuild cleans up, then opens five sample accounts and,
+      from release 2 on, books eight transfers between them, all through the gateway.</p>
+    <div class="buttons">
+      <button type="button" id="clean-up-data" class="danger">Clean up data</button>
+      <button type="button" id="rebuild-data">Rebuild data</button>
+    </div>
+    <p class="answer" id="data-tools-answer" role="status"></p>
+  </section>
   <section>
     <h2>Open an account</h2>
     <form id="open-account">

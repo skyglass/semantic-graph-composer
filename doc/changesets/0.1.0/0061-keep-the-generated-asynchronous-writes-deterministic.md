@@ -1,4 +1,4 @@
-# Keep the Generated Asynchronous Writes Deterministic
+# GH-61 Keep the Generated Asynchronous Writes Deterministic
 
 **Milestone:** OS-2
 
@@ -7,6 +7,12 @@
 Let every asynchronous write the library generates be the same transaction when it is resent: no value the database
 chooses at apply time (`now()`, `random()`, `gen_random_uuid()`, `clock_timestamp()`, an identity), because
 SQL Gateway Composer will pin such values at intake and refuse the ones it cannot pin (maintainer, 2026-12-22).
+* **What the gateway does (reference project, read 2026-12-22):** the pinned gateway passes an asynchronous write's
+  text through, so the database evaluates `now()` when it applies it, and again on every replay. SQL Gateway
+  Composer pins `now()`, `random()`, `gen_random_uuid()`, and `nextval()` at intake, and refuses
+  `clock_timestamp()` and per-row values, only for its exclusive replicable virtual schemas, from its transaction log
+  on; the applier never chooses them. The library binds the application's time anyway: it holds in every kind of
+  schema and gateway version, and it is the business operation's time.
 
 ## Design (proposed, to be confirmed with the maintainer)
 
@@ -41,7 +47,20 @@ SQL Gateway Composer will pin such values at intake and refuse the ones it canno
 
 ## Tasks
 
-- [ ] Scenarios first (the resent deletion, the refused deletion without a time); bind the deletion time; the build test; the user guide's note on times.
+- [x] Scenarios first (the resent deletion, the refused deletion without a time); bind the deletion time; the build test; the user guide's note on times.
+- [x] Added on this pull request (maintainer, 2026-12-22): Money Trail's Clean up data and Rebuild data buttons behind a
+  toggle (demo backlog `010-clean-up-and-rebuild-the-demo-data`), the People dashboard in
+  `demonstrate-the-semantic-graph-on-a-people-ontology`, and the new issue
+  `create-the-version-guard-in-the-generated-migration`.
+
+## Acceptance Evidence
+
+| Criterion | Evidence | Status |
+|---|---|---|
+| Deleting an aggregate binds its deletion time from its closing event or from the caller; a resend of the deletion is the same transaction, and the gateway takes it once. | `SemanticGraphRepository.delete(aggregate)` takes the last registered event's `@RecordedAt`, `delete(aggregate, at)` the caller's time; the tombstone statement binds `"deleted_at" = ?` (`AggregateStatementTranslatorTest`). Scenario `aggregate-repository-takes-a-resent-deletion-once` through the gateway: the resend is answered from the write log (`W-SGC-96`, "already") under `Wallet:w-1:2`, and the tombstone keeps version 2 and the chosen time. `MoneyTrailClosedAccountIT` closes with the clerk's time. | Verified |
+| An asynchronous deletion without a time is refused with its error and mitigation, before anything is sent. | Scenario `aggregate-repository-refuses-an-asynchronous-deletion-without-a-time`: `E-SGR-SPR-23` naming the aggregate, its identity, `delete(aggregate, at)`, and `@RecordedAt`; no statement reached the gateway; the wallet still holds 100 at version 1. | Verified |
+| The build fails when a generated asynchronous write calls a non-deterministic function, leaves a column out of an insert, or relies on a non-constant default. | `DeterministicAsynchronousWritesTest` (3 tests) over every write, guard, event, link, schema, and schema change of an asynchronous aggregate with tombstones. | Verified |
+| The user guide says whose clock sets `deleted_at`. | `doc/user-guide/aggregate-repository.md`, "A deletion has the application's time", and the row of `E-SGR-SPR-23` (`UserGuideSnippetsTest`). | Verified |
 
 ## Trace Targets
 

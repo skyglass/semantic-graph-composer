@@ -22,6 +22,17 @@
 
 ## Handed over to backlog issues
 
+* Ideas on ontology practice reviewed (maintainer, 2026-12-22, "confirm all"): ordered enumerations
+  (`compare-the-values-of-an-ordered-enumeration`); relations between periods (`relate-two-periods-in-time`); one
+  rule over a relationship with its own facts, exhaustive tests of derived relationships, and comparing times by value
+  (`derive-relationships-by-rules`); hidden labels, language tags, labels from names (`describe-concepts-with-synonyms-in-several-languages`);
+  official namespaces and an offline catalog (`publish-one-ontology-module-per-bounded-context`, `check-the-ontologys-quality-in-the-build`);
+  an example for every leaf concept and relationship (`check-the-ontologys-quality-in-the-build`); each pair once under a broader relationship
+  (`follow-inverse-and-symmetric-relationships-in-queries`); a complete schema graph and instance IRIs from identities
+  (`separate-schema-instances-and-provenance-into-named-graphs`); a similarity threshold and one embedded note per subject
+  (`ask-the-semantic-graph-in-natural-language`, `answer-with-graph-facts-and-their-provenance`); a canonical unit per dimension
+  (`measure-quantities-in-units`).
+
 Handed over by the maintainer on 2026-12-16; each is settled by its issue.
 
 | Open issue | Question | Backlog issue |

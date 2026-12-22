@@ -171,16 +171,39 @@ public final class SemanticGraphRepository<T, I> {
     }
 
     /**
-     * Deletes the aggregate with its links, at the version it was loaded at.
+     * Deletes the aggregate with its links, at the version it was loaded at, at the time of its closing event: the
+     * {@code @RecordedAt} time of the last event it registered. An aggregate with asynchronous writes that registered
+     * none needs {@link #delete(Object, Instant)}.
      *
      * @param aggregate the aggregate
      */
     public void delete(final T aggregate) {
+        delete(aggregate, null);
+    }
+
+    /**
+     * Deletes the aggregate with its links, at the version it was loaded at, at the time the application chose once
+     * for this business operation, so that a resend after a lost answer is the same transaction (ADR-35). The time
+     * is the tombstone's {@code deleted_at}; the library never reads the clock itself.
+     *
+     * @param aggregate the aggregate
+     * @param at        when it was deleted; {@code null} takes the time of its closing event
+     */
+    // [impl -> dsn~idempotency-keys-from-the-aggregates-identity-and-version~1]
+    public void delete(final T aggregate, final Instant at) {
         final Object identity = identity(aggregate);
         if (this.concept.appendOnly()) {
             // [impl -> dsn~append-only-aggregates-refused-changes-by-the-database~1]
             throw SemanticGraphRepositories.appendOnly("The " + this.concept.name() + " " + identity + " is "
                     + "append-only, so it is never deleted; nothing was sent.");
+        }
+        final Instant deletedAt = at != null ? at : closingTime(aggregate);
+        if (deletedAt == null && this.concept.asynchronousWrites()) {
+            throw new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-23", "The deletion of the "
+                    + this.concept.name() + " " + identity + " has no time: it has asynchronous writes, registered no "
+                    + "closing event, and named no time; nothing was sent.", "Register a closing event whose "
+                            + "@RecordedAt field holds the time, or call delete(aggregate, at) with a time chosen once "
+                            + "per business operation, so that a resend repeats it."));
         }
         final long loaded = loadedVersion(aggregate);
         final long next = loaded + 1;
@@ -191,7 +214,7 @@ public final class SemanticGraphRepository<T, I> {
             if (this.statements.tombstone().isPresent() && this.repositories.leavesTombstones()) {
                 // The row stays as a tombstone at the next version, which the version guard checks; it then refuses
                 // every later write of it (keep-a-deleted-aggregate-as-a-tombstone).
-                execute(connection, this.statements.tombstone().get(), List.of(next, identity));
+                execute(connection, this.statements.tombstone().get(), List.of(next, deletedAt, identity));
             } else {
                 deleteTheRow(connection, identity, loaded, next);
             }
@@ -199,6 +222,12 @@ public final class SemanticGraphRepository<T, I> {
             recordEvents(connection, aggregate, identity, next);
         });
         afterCommit(() -> registered(aggregate).clear());
+    }
+
+    /** @return the {@code @RecordedAt} time of the last event the aggregate registered; null when it registered none */
+    private Instant closingTime(final T aggregate) {
+        final List<Object> events = registered(aggregate);
+        return events.isEmpty() ? null : recordedAt(events.getLast());
     }
 
     private void deleteTheRow(final Connection connection, final Object identity, final long loaded, final long next)

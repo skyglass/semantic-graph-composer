@@ -6,6 +6,8 @@ import java.net.SocketException;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -35,6 +37,24 @@ public class Bank {
 
     /** The parameters of every report: months in UTC, and the name of an account without a beneficial owner. */
     private static final Map<String, Object> REPORT_PARAMETERS = Map.of("zone", "UTC", "noOwner", "no owner");
+
+    /** The tables of Money Trail's data, events and links first. */
+    private static final List<String> DATA_TABLES = List.of("account_event", "transfer_event", "account_paid_to",
+            "customer_owns", "customer_co_owner_of", "transfer", "account", "customer");
+
+    /** The sample accounts and the money each holds, in the order they are opened. */
+    private static final Map<String, Integer> SAMPLE_ACCOUNTS = sampleAccounts();
+
+    /** The sample transfers: paying account, receiving account, amount. */
+    private static final List<String[]> SAMPLE_TRANSFERS = List.of(
+            new String[] {"alma-current", "bert-current", "120.00"},
+            new String[] {"bert-current", "cora-business", "60.00"},
+            new String[] {"cora-business", "dino-savings", "300.00"},
+            new String[] {"dino-savings", "esra-current", "50.00"},
+            new String[] {"esra-current", "alma-current", "200.00"},
+            new String[] {"cora-business", "alma-current", "450.00"},
+            new String[] {"alma-current", "cora-business", "75.00"},
+            new String[] {"bert-current", "esra-current", "30.00"});
 
     private final MoneyTrailRelease release;
     private final SemanticGraphRepositories repositories;
@@ -105,12 +125,14 @@ public class Bank {
      */
     public Optional<SaveOutcome> transfer(final UUID transferId, final String source, final String target,
             final BigDecimal amount) {
-        // A resend has the same identity, so the gateway takes the transfer once.
-        return onceMoreAfterABrokenConnection(() -> transferOnce(transferId, source, target, amount));
+        // A resend has the same identity and the same booking time, chosen once here, so it is the same transaction and
+        // the gateway takes it once; a time read in each attempt would be another transaction under the same key.
+        final Instant bookedAt = Instant.now();
+        return onceMoreAfterABrokenConnection(() -> transferOnce(transferId, source, target, amount, bookedAt));
     }
 
     private Optional<SaveOutcome> transferOnce(final UUID transferId, final String source, final String target,
-            final BigDecimal amount) {
+            final BigDecimal amount, final Instant bookedAt) {
         // A resend after a lost answer finds the transfer booked: booking it again would read the accounts at their
         // new versions, a different transaction under the same key, which the gateway refuses (E-SGC-131).
         if (stored(transferId) > 0) {
@@ -121,7 +143,7 @@ public class Bank {
         if (paying.isEmpty() || receiving.isEmpty()) {
             return Optional.empty();
         }
-        final Booking booking = new Booking(transferId, paying.get(), receiving.get(), amount, Instant.now());
+        final Booking booking = new Booking(transferId, paying.get(), receiving.get(), amount, bookedAt);
         this.transaction.executeWithoutResult(status -> {
             for (final Object change : booking.changes()) {
                 if (change instanceof final Transfer transfer) {
@@ -160,6 +182,69 @@ public class Bank {
      */
     public List<Map<String, Object>> report(final String name) {
         return this.template.nativeQuery(name, REPORT_PARAMETERS);
+    }
+
+    /**
+     * Deletes every account, customer, transfer, their links, and their events, through the gateway. Only the demo
+     * data endpoint calls it, when the deployment turned it on.
+     *
+     * @return how many rows it deleted
+     */
+    public int cleanUp() {
+        int removed = 0;
+        for (final String name : DATA_TABLES) {
+            final Boolean exists = this.rows.queryForObject("SELECT to_regclass(?) IS NOT NULL", Boolean.class,
+                    table(name));
+            if (Boolean.TRUE.equals(exists)) {
+                removed += onceMoreAfterABrokenConnection(() -> this.rows.update("DELETE FROM " + table(name)));
+            }
+        }
+        return removed;
+    }
+
+    /**
+     * Cleans up, then opens the sample accounts and, from release 2 on, books the sample transfers between them, each
+     * through the gateway like a caller's write.
+     *
+     * @return what it did: the rows deleted, the accounts opened and their numbers, and the transfers booked
+     */
+    public Map<String, Object> rebuild() {
+        final int removed = cleanUp();
+        // The gateway takes each write key once (ADR-35), also after its row was deleted: an account number opened by
+        // an earlier rebuild would be answered as applied and not opened again. So every rebuild has its own numbers.
+        final String suffix = "-" + UUID.randomUUID().toString().substring(0, 4);
+        final List<String> accounts = new ArrayList<>();
+        int opened = 0;
+        for (final Map.Entry<String, Integer> account : SAMPLE_ACCOUNTS.entrySet()) {
+            final String number = account.getKey() + suffix;
+            accounts.add(number);
+            if (applied(open(number, BigDecimal.valueOf(account.getValue())))) {
+                opened++;
+            }
+        }
+        int booked = 0;
+        // Release 1 refuses transfers (E-SGR-SPR-14), so its sample data has accounts only.
+        if (reportsAvailable()) {
+            for (final String[] transfer : SAMPLE_TRANSFERS) {
+                final Optional<SaveOutcome> outcome = transfer(UUID.randomUUID(), transfer[0] + suffix,
+                        transfer[1] + suffix,
+                        new BigDecimal(transfer[2]));
+                if (outcome.map(Bank::applied).orElse(false)) {
+                    booked++;
+                }
+            }
+        }
+        final Map<String, Object> done = new LinkedHashMap<>();
+        done.put("release", release());
+        done.put("removed", removed);
+        done.put("accountsOpened", opened);
+        done.put("transfersBooked", booked);
+        done.put("accounts", accounts);
+        return done;
+    }
+
+    private static boolean applied(final SaveOutcome outcome) {
+        return outcome.state() == SaveOutcome.State.APPLIED || outcome.state() == SaveOutcome.State.UNCHANGED;
     }
 
     /**
@@ -206,6 +291,16 @@ public class Bank {
 
     private SemanticGraphRepository<Account, String> accounts() {
         return this.repositories.repository(Account.class);
+    }
+
+    private static Map<String, Integer> sampleAccounts() {
+        final Map<String, Integer> accounts = new LinkedHashMap<>();
+        accounts.put("alma-current", 1500);
+        accounts.put("bert-current", 800);
+        accounts.put("cora-business", 2500);
+        accounts.put("dino-savings", 400);
+        accounts.put("esra-current", 1200);
+        return accounts;
     }
 
     private String table(final String name) {

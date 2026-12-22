@@ -52,6 +52,8 @@ public class MoneyTrailServiceSteps {
     private UUID transfer;
     private final AtomicBoolean writing = new AtomicBoolean();
     private CompletableFuture<List<String>> opened;
+    private JsonNode rebuilt;
+    private JsonNode firstRebuild;
 
     @BeforeAll
     public static void leaseTheGateway() {
@@ -80,7 +82,107 @@ public class MoneyTrailServiceSteps {
 
     @Given("Money Trail's service of release {string} runs")
     public void runs(final String release) {
-        this.service = start(release);
+        this.service = start(release, false);
+    }
+
+    @Given("Money Trail's service of release {string} runs with its data tools on")
+    public void runsWithDataTools(final String release) {
+        this.service = start(release, true);
+    }
+
+    // [at -> scn~clean-up-and-rebuild-the-demo-data.rebuilds-the-sample-data~1]
+    // [at -> scn~clean-up-and-rebuild-the-demo-data.rebuilds-accounts-only-at-release-one~1]
+    @When("the presenter rebuilds the data")
+    public void rebuilds() throws IOException, InterruptedException {
+        this.answer = send("POST", this.service + "/demo-data", "{}");
+        assertThat(this.answer.statusCode()).as(this.answer.body()).isEqualTo(200);
+        this.rebuilt = JSON.readTree(this.answer.body());
+    }
+
+    // [at -> scn~clean-up-and-rebuild-the-demo-data.rebuilds-again-under-new-numbers~1]
+    @And("the presenter rebuilt the data")
+    public void rebuilt() throws IOException, InterruptedException {
+        rebuilds();
+        this.firstRebuild = this.rebuilt;
+    }
+
+    @Then("the service opened {int} accounts and booked {int} transfers")
+    public void openedAndBooked(final int accounts, final int transfers) {
+        assertThat(this.rebuilt.get("accountsOpened").asInt()).as(this.rebuilt.toString()).isEqualTo(accounts);
+        assertThat(this.rebuilt.get("transfersBooked").asInt()).as(this.rebuilt.toString()).isEqualTo(transfers);
+    }
+
+    @And("the first sample account holds {int}")
+    public void firstHolds(final int balance) throws IOException, InterruptedException {
+        final String first = this.rebuilt.get("accounts").get(0).asString();
+        assertThat(get(this.service + "/accounts/" + first).get("balance").decimalValue())
+                .isEqualByComparingTo(String.valueOf(balance));
+    }
+
+    @And("the report {string} has rows")
+    public void reportHasRows(final String report) throws IOException, InterruptedException {
+        assertThat(get(this.service + "/reports/" + report).size()).isPositive();
+    }
+
+    @And("the report {string} has no rows")
+    public void reportHasNoRows(final String report) throws IOException, InterruptedException {
+        assertThat(get(this.service + "/reports/" + report).size()).isZero();
+    }
+
+    @And("no account of the first rebuild is found")
+    public void noAccountOfTheFirstRebuild() throws IOException, InterruptedException {
+        assertNoAccountOf(this.firstRebuild);
+    }
+
+    // [at -> scn~clean-up-and-rebuild-the-demo-data.cleans-up-the-data~1]
+    // [at -> scn~clean-up-and-rebuild-the-demo-data.offers-no-tools-unless-turned-on~1]
+    @When("the presenter cleans up the data")
+    public void cleansUp() throws IOException, InterruptedException {
+        this.answer = HTTP.send(HttpRequest.newBuilder(URI.create(this.service + "/demo-data")).DELETE().build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Then("no account of the rebuild is found")
+    public void noAccountOfTheRebuild() throws IOException, InterruptedException {
+        assertThat(this.answer.statusCode()).as(this.answer.body()).isEqualTo(200);
+        assertNoAccountOf(this.firstRebuild);
+    }
+
+    @And("the service says its data tools are off, so the page shows none")
+    public void toolsOff() throws IOException, InterruptedException {
+        assertThat(get(this.service + "/demo-data").get("enabled").asBoolean()).isFalse();
+        assertThat(page(this.service)).contains("id=\"data-tools\" hidden", "id=\"data-tools-toggle\" class=\"toggle\" hidden");
+        assertThat(script(this.service)).contains("!answer.body.enabled");
+    }
+
+    // [at -> scn~clean-up-and-rebuild-the-demo-data.shows-the-tools-behind-a-toggle~1]
+    @Then("the service says its data tools are on")
+    public void toolsOn() throws IOException, InterruptedException {
+        assertThat(get(this.service + "/demo-data").get("enabled").asBoolean()).isTrue();
+    }
+
+    @And("the page has the buttons {string} and {string} behind the toggle {string}")
+    public void buttonsBehindToggle(final String cleanUp, final String rebuild, final String toggle)
+            throws IOException, InterruptedException {
+        assertThat(this.page).contains("id=\"" + cleanUp + "\"", "id=\"" + rebuild + "\"", "id=\"" + toggle + "\"");
+        assertThat(script(this.service)).contains("'/demo-data'", "'" + toggle + "'", "'" + cleanUp + "'",
+                "'" + rebuild + "'");
+    }
+
+    // [at -> scn~clean-up-and-rebuild-the-demo-data.refuses-a-rebuild-from-another-site~1]
+    @When("a page of {string} sends a form-encoded rebuild")
+    public void formRebuildFromElsewhere(final String origin) throws IOException, InterruptedException {
+        this.answer = HTTP.send(HttpRequest.newBuilder(URI.create(this.service + "/demo-data"))
+                .header("Origin", origin).header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString("rebuild=1")).build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private void assertNoAccountOf(final JsonNode rebuild) throws IOException, InterruptedException {
+        for (final JsonNode account : rebuild.get("accounts")) {
+            assertThat(HTTP.send(HttpRequest.newBuilder(URI.create(this.service + "/accounts/" + account.asString()))
+                    .GET().build(), HttpResponse.BodyHandlers.ofString()).statusCode()).as(account.asString())
+                    .isEqualTo(404);
+        }
     }
 
     // [at -> scn~serve-money-trail-over-http.opens-an-account~1]
@@ -165,7 +267,7 @@ public class MoneyTrailServiceSteps {
     // [at -> scn~serve-money-trail-over-http.starts-release-two-beside-release-one~1]
     @When("an instance of release {string} starts beside it")
     public void startsBeside(final String release) {
-        this.releaseTwo = start(release);
+        this.releaseTwo = start(release, false);
     }
 
     @Then("the instance of release 2 answers release {string}")
@@ -304,11 +406,12 @@ public class MoneyTrailServiceSteps {
         return script.body();
     }
 
-    private String start(final String release) {
+    private String start(final String release, final boolean demoData) {
         // Arguments of the application, in this JVM: they win over application.properties, as the deployment's do.
         final List<String> arguments = new ArrayList<>();
         Map.of("server.port", "0",
                 "money-trail.release", release,
+                "money-trail.demo-data", String.valueOf(demoData),
                 "spring.datasource.url", this.schema.postgresqlUrl(),
                 "spring.datasource.username", this.schema.schema(),
                 "spring.datasource.password", this.schema.password(),

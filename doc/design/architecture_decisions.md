@@ -516,6 +516,11 @@ version is sent under the retry key `<Aggregate>:<identity>:<version>:<n>` (n fr
 read keeps the key it was sent under; the attempts live in memory, so after a restart the application reads the
 outcome before it saves again (GH-42, maintainer, 2026-12-19: D4 option A). Every transaction also carries a deadline
 on its keyed marker (`semantic-graph.async.deadline`, 30 s by default), after which the gateway never applies it.
+A resend is the same transaction only when every value it writes is the same, so the generated asynchronous writes bind
+every value and call no function the database chooses at apply (`now()`, `random()`, `gen_random_uuid()`,
+`nextval`, an identity): a tombstone's `deleted_at` is the time of the closing event's `@RecordedAt` or the time passed
+to `delete(aggregate, at)`, and an asynchronous deletion with neither is refused before anything is sent
+(`E-SGR-SPR-23`); `DeterministicAsynchronousWritesTest` checks every generated write (GH-61, maintainer, 2026-12-22).
 
 Status: draft
 
