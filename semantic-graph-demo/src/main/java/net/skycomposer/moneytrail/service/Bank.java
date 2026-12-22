@@ -1,13 +1,18 @@
 package net.skycomposer.moneytrail.service;
 
+import java.io.EOFException;
 import java.math.BigDecimal;
+import java.net.SocketException;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 
+import org.springframework.jdbc.CannotGetJdbcConnectionException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -70,6 +75,10 @@ public class Bank {
      * @return what became of the write
      */
     public SaveOutcome open(final String accountNumber, final BigDecimal balance) {
+        return onceMoreAfterABrokenConnection(() -> openOnce(accountNumber, balance));
+    }
+
+    private SaveOutcome openOnce(final String accountNumber, final BigDecimal balance) {
         final Account account = Account.open(accountNumber, "personal", balance);
         this.transaction.executeWithoutResult(status -> accounts().save(account));
         // Release 1 writes accounts synchronously: the commit applied it. Release 2 writes them asynchronously, and a
@@ -90,6 +99,12 @@ public class Bank {
      * @return what became of the booking; empty when an account is not found
      */
     public Optional<SaveOutcome> transfer(final UUID transferId, final String source, final String target,
+            final BigDecimal amount) {
+        // A resend has the same identity, so the gateway takes the transfer once.
+        return onceMoreAfterABrokenConnection(() -> transferOnce(transferId, source, target, amount));
+    }
+
+    private Optional<SaveOutcome> transferOnce(final UUID transferId, final String source, final String target,
             final BigDecimal amount) {
         final Optional<Account> paying = accounts().findById(source);
         final Optional<Account> receiving = accounts().findById(target);
@@ -135,6 +150,44 @@ public class Bank {
      */
     public List<Map<String, Object>> report(final String name) {
         return this.template.nativeQuery(name, REPORT_PARAMETERS);
+    }
+
+    /**
+     * Runs a write, and once more when the connection to a gateway instance broke under it, such as when the instance
+     * stopped: the pool then connects to another instance. A resent write is the same write: the same transfer, which
+     * the gateway takes once, or the same account, which a second open refuses as existing.
+     */
+    static <T> T onceMoreAfterABrokenConnection(final Supplier<T> write) {
+        try {
+            return write.get();
+        } catch (final RuntimeException exception) {
+            if (!brokenConnection(exception)) {
+                throw exception;
+            }
+            return write.get();
+        }
+    }
+
+    /**
+     * @param failure a failure of a write
+     * @return whether a connection broke under it: an SQL state of class 08 (connection exception), or the pool or the
+     *         socket lost the connection
+     */
+    static boolean brokenConnection(final Throwable failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof final SQLException sql && sql.getSQLState() != null
+                    && sql.getSQLState().startsWith("08")) {
+                return true;
+            }
+            if (cause instanceof CannotGetJdbcConnectionException || cause instanceof SocketException
+                    || cause instanceof EOFException) {
+                return true;
+            }
+            if (cause.getCause() == cause) {
+                break;
+            }
+        }
+        return false;
     }
 
     private boolean asynchronous(final String concept) {

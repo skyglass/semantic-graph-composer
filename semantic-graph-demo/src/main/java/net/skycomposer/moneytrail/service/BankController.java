@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -118,6 +119,16 @@ public class BankController {
     @ExceptionHandler(SemanticGraphException.class)
     public ProblemDetail refused(final SemanticGraphException refusal) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, refusal.getMessage());
+    }
+
+    /**
+     * @param existing the database's refusal of a second account with the same number, such as a resent open whose
+     *                 first attempt was applied
+     * @return the refusal as a conflict
+     */
+    @ExceptionHandler(DuplicateKeyException.class)
+    public ProblemDetail exists(final DuplicateKeyException existing) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "The bank has this account already.");
     }
 
     private static ResponseEntity<Map<String, Object>> answer(final SaveOutcome outcome, final HttpStatus applied,

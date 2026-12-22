@@ -30,9 +30,13 @@ search "the containers' logs" "$work/logs"
 for file in "$@"; do
     search "$file" "$file"
 done
-if ! gitleaks git "$ROOT" --no-banner --redact --log-level error > "$work/gitleaks" 2>&1; then
+scanned="gitleaks found none"
+if ! command -v gitleaks > /dev/null; then
+    # The CI build installs it with guard-the-repository-against-leaked-secrets.
+    scanned="gitleaks is not installed, so it did not run"
+elif ! gitleaks git "$ROOT" --no-banner --redact --log-level error > "$work/gitleaks" 2>&1; then
     echo "gitleaks found a leak in the git history: run gitleaks git --redact -v." >&2
     found=1
 fi
 if ((found)); then exit 1; fi
-log "No secret of the local deployment is in the git history, the containers' logs, or $# more files; gitleaks found none."
+log "No secret of the local deployment is in the git history, the containers' logs, or $# more files; $scanned."

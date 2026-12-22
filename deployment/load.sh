@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Keeps Money Trail writing through Traefik while a rollout runs, and checks afterwards that nothing it acknowledged
 # was lost. "start" opens accounts (a write every release can do) until "stop", recording each acknowledged one;
-# "check" finds every acknowledged account once more, with its balance.
+# "check" finds every acknowledged account once more, with its balance, and fails on any server error.
 #
 # Usage: deployment/load.sh <target> start|stop|check
 set -euo pipefail
@@ -16,9 +16,10 @@ case "${2:-}" in
         mkdir -p "$LOAD"
         (
             n=0
+            run="$(date +%s)"
             while [[ ! -f "$LOAD/stop" ]]; do
                 n=$((n + 1))
-                account="LOAD-$n"
+                account="LOAD-$run-$n"
                 code="$(curl -s -o /dev/null -w '%{http_code}' -m 40 -X POST -H 'Content-Type: application/json' \
                     --data "{\"accountNumber\": \"$account\", \"balance\": 1}" "$MONEY_TRAIL_URL/accounts" || true)"
                 echo "$account $code" >> "$LOAD/answers"
@@ -47,7 +48,9 @@ case "${2:-}" in
             fi
         done < "$LOAD/acknowledged"
         log "$acknowledged acknowledged accounts, $lost lost; answers by status: $(cut -d' ' -f2 "$LOAD/answers" | sort | uniq -c | tr -s ' ' | tr '\n' ',')"
-        if ((acknowledged == 0 || lost > 0)); then exit 1; fi
+        failed="$(cut -d' ' -f2 "$LOAD/answers" | grep -c '^5' || true)"
+        if ((failed > 0)); then echo "$failed requests answered a server error." >&2; fi
+        if ((acknowledged == 0 || lost > 0 || failed > 0)); then exit 1; fi
         ;;
     *) echo "Usage: $0 local start|stop|check" >&2; exit 2 ;;
 esac
