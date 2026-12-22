@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(~/.local/state/semantic-graph/**)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(./**/*.tfstate*)",
+      "Read(./**/*.tfvars)",
+      "Read(./**/*.pem)",
+      "Read(./**/*.key)",
+      "Read(./**/.env*)",
+      "Bash(aws ssm get-parameter:*)",
+      "Bash(aws ssm get-parameters:*)",
+      "Bash(aws secretsmanager get-secret-value:*)",
+      "Bash(vault read:*)",
+      "Bash(vault kv get:*)",
+      "Bash(printenv:*)",
+      "Bash(env)",
+      "Bash(docker compose config:*)",
+      "Bash(terraform output -json:*)",
+      "Bash(terraform show:*)",
+      "Bash(./deployment/set-secret.sh:*)"
+    ]
+  }
+}
