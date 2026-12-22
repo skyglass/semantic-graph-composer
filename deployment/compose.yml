@@ -74,7 +74,8 @@ services:
       - --providers.file.filename=/etc/traefik/money-trail.yml
       - --ping=true
     ports:
-      - "${MONEY_TRAIL_BIND:-127.0.0.1}:${MONEY_TRAIL_PORT:-8088}:80"
+      # On this machine only, until the token login exists (log-the-client-in-to-the-gateway-with-its-users-tokens).
+      - "127.0.0.1:${MONEY_TRAIL_PORT:-8088}:80"
     volumes:
       - ./local/traefik.yml:/etc/traefik/money-trail.yml:ro,z
     healthcheck:

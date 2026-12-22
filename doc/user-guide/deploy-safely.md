@@ -142,6 +142,12 @@ deployment/rollout-test.sh local                 # from empty: write load, the g
 deployment/destroy.sh local                      # keeps the data and the secrets; --data removes them too
 ```
 
+Open `http://localhost:8088/` in the browser to use Money Trail: open accounts, send transfers (shown as pending until
+the gateway applied them, as booked then, or with the reason of a refusal), look up balances, and read the reports. The
+banner names the release of the instance that answered, so it changes during `publish-and-redeploy.sh local 2`. The
+page has no login yet, so the deployment publishes it on this machine only (`127.0.0.1`) until
+`log-the-client-in-to-the-gateway-with-its-users-tokens` adds one; do not publish the port on another address.
+
 While the one gateway is down or restarting, Money Trail refuses writes (a server error) and acknowledges none, so no
 acknowledged write is lost; it answers again once the gateway is ready.
 
