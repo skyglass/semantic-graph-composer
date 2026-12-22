@@ -48,6 +48,7 @@ public class MigrationGeneratorSteps {
     private Path project;
     private String concept = "Customer";
     private boolean appendOnly;
+    private String version = "";
     private List<Attribute> attributes = new ArrayList<>();
     private ModelReleases.Outcome outcome;
     private ModelReleaseException refused;
@@ -180,6 +181,12 @@ public class MigrationGeneratorSteps {
         this.attributes.add(new Attribute(attribute, Datatype.TEXT, false));
     }
 
+    @Given("the compiled semantic model gives {string} the aggregate version {string}")
+    public void addsTheVersion(final String concept, final String version) {
+        this.attributes.add(new Attribute(version, Datatype.BIGINT, false));
+        this.version = version;
+    }
+
     @Given("the compiled semantic model adds the required attribute {string} to {string}")
     public void addsARequiredAttribute(final String attribute, final String concept) {
         this.attributes.add(new Attribute(attribute, Datatype.TEXT, true));
@@ -210,6 +217,7 @@ public class MigrationGeneratorSteps {
         Files.write(file, lines);
     }
 
+    // [at -> scn~translation.migration-generator-count-the-stored-rows-as-saved-once-when-the-version-is-added~1]
     // [at -> scn~translation.migration-generator-adds-a-value-to-an-enumeration~1]
     // [at -> scn~translation.migration-generator-refuses-removing-a-value-that-was-not-deprecated~1]
     // [at -> scn~translation.migration-generator-removes-a-deprecated-value~1]
@@ -239,6 +247,13 @@ public class MigrationGeneratorSteps {
     public void addsTheColumn(final String column, final String table) throws IOException {
         assertThat(statements()).containsExactly("ALTER TABLE \"" + table + "\" ADD COLUMN IF NOT EXISTS \"" + column
                 + "\" TEXT");
+    }
+
+    // [utest -> dsn~idempotency-keys-from-the-aggregates-identity-and-version~1]
+    @Then("it adds the column {string} to the table {string} with every stored row at version 1")
+    public void addsTheVersionColumn(final String column, final String table) throws IOException {
+        assertThat(statements()).containsExactly("ALTER TABLE \"" + table + "\" ADD COLUMN IF NOT EXISTS \"" + column
+                + "\" BIGINT NOT NULL DEFAULT 1");
     }
 
     @Then("the change is classified compatible as version {string}")
@@ -427,7 +442,7 @@ public class MigrationGeneratorSteps {
 
     private SemanticModel model() {
         return new SemanticModel("urn:example#", "ex", List.of(new Concept(this.concept, "com.example." + this.concept,
-                ConceptKind.AGGREGATE, "", "", List.of(), IDENTITY, this.attributes, List.of(), List.of(), false, "",
+                ConceptKind.AGGREGATE, "", "", List.of(), IDENTITY, this.attributes, List.of(), List.of(), false, this.version,
                 this.appendOnly)), List.of());
     }
 }

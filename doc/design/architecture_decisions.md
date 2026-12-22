@@ -500,7 +500,9 @@ Covers:
 `dsn~idempotency-keys-from-the-aggregates-identity-and-version~1`
 
 A save of an aggregate writes the version it loaded plus one, in the field annotated `@AggregateVersion` (a `BIGINT`
-column, `NOT NULL DEFAULT 0`), and a transaction of asynchronous writes is sent with the key
+column, `NOT NULL DEFAULT 0`; a version added to a released aggregate is `NOT NULL DEFAULT 1`, so a row stored before,
+or inserted later by a client of an earlier release, counts as saved once and its next save updates it instead of
+inserting it again, maintainer, 2026-12-20), and a transaction of asynchronous writes is sent with the key
 `<Aggregate>:<identity>:<version>` of the first aggregate it saves, the identity percent-encoded, because the gateway
 reads a key only without spaces and quotes. A resend after a lost answer has the same key and the gateway applies it
 once; the next change has the next version and so a new key. The annotation processor refuses an aggregate with
@@ -778,9 +780,10 @@ under `/semantic-graph/<environment>/`, written by a person with a script that r
 generates it, never from a command line. The EC2 host reads them with its instance role at deployment into files on
 a root-only `tmpfs`, which Docker Compose mounts as secrets. Images come from ECR through the instance role, so no
 registry token exists; the host is reached by SSM Run Command, so there is no SSH key and no open port 22; GitHub
-Actions assumes an AWS role by OIDC, so GitHub stores no cloud credential. The agent's AWS profile may send commands
-and push images but has no `ssm:GetParameter` on the secrets, and the project's Claude Code settings deny it the
-files and commands that could show one. Adapted from the movie-stream workshop's pipeline, which keeps the same
+Actions assumes an AWS role by OIDC, so GitHub stores no cloud credential. The AI agent has no AWS identity at all and runs no AWS command (maintainer, 2026-12-20): only the
+maintainer deploys, from their own terminal or through the release workflow they approve; the agent writes and tests
+the scripts and Terraform offline and against the local deployment with generated secrets, and the project's Claude
+Code settings deny it the files and commands that could show one. Adapted from the movie-stream workshop's pipeline, which keeps the same
 modes (`infra`, `images`, `app`, `all`, `destroy`) but holds its secrets in a local `.env.prod` and copies them to the
 host.
 

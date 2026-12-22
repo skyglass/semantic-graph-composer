@@ -51,16 +51,23 @@ Read by the delivery pipeline skills (`deliver-a-request` and the steps it runs)
 
 ## Rollout
 
-* Client application: *not yet available*, the demo of the driving example (`specify-the-driving-example-from-the-book`)
-* Deploy commands: *not yet available* (`deploy-the-demo-and-its-gateways-through-a-safe-pipeline`):
-  `AWS_PROFILE=semantic-graph-agent ./deployment/publish-and-redeploy.sh <version>`; from GitHub:
-  `gh workflow run release.yml` (`deploy-from-github-actions-without-stored-cloud-credentials`), approved by the maintainer
-* How secrets are kept from git, GitHub, and the agent: [Deploy Safely](user-guide/deploy-safely.md)
-* Gateway instances: the reference project's `sgc-demo` Docker Compose runs one gateway instance behind Traefik (a
-  second one in its OS-2); readiness `/actuator/health/readiness` of each instance
-* Databases behind the gateway: `pg-reference` and `pg-replica` (PostgreSQL 18) in `sgc-demo`
-* Schema version query, through each gateway instance:
-  `SELECT max(version) FROM flyway_schema_history WHERE success` (in the semantic graph's own location once the
-  version scheme is decided)
-* Smoke scenarios after the rollout: *not yet available* (the demo's scenarios)
-* Secrets: none in this file; logins come from the client's own OpenID token or environment variables
+* Client application: Money Trail's service (`net.skycomposer.moneytrail.service` in `semantic-graph-demo`), whose
+  `money-trail.release` (1 or 2) chooses the released semantic model and the last migration it applies
+* Deploy commands, target `local` (Docker Compose on this machine, run by the agent and the maintainer):
+  `deployment/start.sh local all`, `deployment/publish-and-redeploy.sh local <release>`, `deployment/destroy.sh local`
+  (`--data` removes the data and the secrets too), through `guarded-run`; the end-to-end test
+  `deployment/rollout-test.sh local`. Target `aws`: *not yet available* (`deploy-the-demo-to-aws`, run by the
+  maintainer only); from GitHub: `deploy-from-github-actions-without-stored-cloud-credentials`
+* How secrets are kept from git, GitHub, and the agent: [Deploy Safely](user-guide/deploy-safely.md); on `local`,
+  `deployment/secrets.sh` generates them once into `~/.local/state/semantic-graph/local/secrets` (owner only) and
+  never prints them; `deployment/check-for-leaked-secrets.sh local` is the canary check
+* Gateway instances: `gw-1`, `gw-2`, `gw-3`, one instance group (Raft needs a majority, so one can stop), with their
+  configuration database `pg-config` and the transaction log in SeaweedFS; readiness `/actuator/health/readiness` of
+  each, on `localhost:8081` to `8083`
+* Databases behind the gateway: `pg-reference` (PostgreSQL 18 with Apache AGE, TLS only)
+* Schema version query, through each gateway instance: `deployment/schema-version.sh local <gateway>`, which runs
+  `SELECT max(version::int) FROM money_trail.semantic_graph_schema_history WHERE success` as Money Trail's login
+* Smoke checks after the rollout: `deployment/smoke.sh local <release>`; the write load: `deployment/load.sh local
+  start|stop|check`
+* Secrets: none in this file; the client's gateway password is a generated file until
+  `log-the-client-in-to-the-gateway-with-its-users-tokens`

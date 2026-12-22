@@ -32,7 +32,6 @@
         <dependency>
             <groupId>net.skycomposer.semanticgraph</groupId>
             <artifactId>semantic-graph-model</artifactId>
-            <scope>test</scope>
         </dependency>
         <dependency>
             <!-- The specification check of the library's test kit. -->
@@ -41,15 +40,31 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <!-- The user guide's snippets compile against the repositories (UserGuideSnippetsTest). -->
+            <!-- Money Trail's service saves through the repositories (net.skycomposer.moneytrail.service). -->
             <groupId>net.skycomposer.semanticgraph</groupId>
             <artifactId>semantic-graph-spring</artifactId>
-            <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>org.springframework</groupId>
-            <artifactId>spring-jdbc</artifactId>
-            <scope>test</scope>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-jdbc</artifactId>
+        </dependency>
+        <dependency>
+            <!-- The service applies its release's migrations with Flyway, through the gateway's PostgreSQL protocol. -->
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
@@ -144,6 +159,23 @@
                 </configuration>
             </plugin>
             <plugin>
+                <!-- Money Trail's service as one executable jar, beside the plain one: target/*-service.jar. -->
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <version>${spring-boot.version}</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                        <configuration>
+                            <classifier>service</classifier>
+                            <mainClass>net.skycomposer.moneytrail.service.MoneyTrailService</mainClass>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
                 <!-- The demo's own trace: its requirements, scenarios, and tests, apart from the library's. -->
                 <groupId>org.itsallcode</groupId>
                 <artifactId>openfasttrace-maven-plugin</artifactId>
@@ -182,12 +214,6 @@
                 <dependency>
                     <groupId>net.skycomposer.semanticgraph</groupId>
                     <artifactId>semantic-graph-test-gateway</artifactId>
-                    <scope>test</scope>
-                </dependency>
-                <dependency>
-                    <!-- Flyway with its support of PostgreSQL applies the generated migration through the gateway. -->
-                    <groupId>org.flywaydb</groupId>
-                    <artifactId>flyway-database-postgresql</artifactId>
                     <scope>test</scope>
                 </dependency>
                 <dependency>

@@ -6,6 +6,12 @@
 
 ## Notes for SQL Gateway Composer
 
+* A commit through an instance that just rejoined its instance group (GF-3, 2026-12-22): within about 40 s after a
+  stopped instance was started again, while its leader still sent it the log, 3 of about 3000 commits of asynchronous
+  transactions were refused with `E-PG-7` (SQLSTATE `0A000`, "A gateway statement and a database statement were sent
+  between the same two Syncs"), although the same statements commit at every other time. Reproduced by
+  `deployment/rollout-test.sh local`; the client gets an error for a write the rollout should keep.
+
 * Foreign keys through `sgc-jdbc` (GF-2, 2026-12-20): `getImportedKeys`, `getExportedKeys`, and `getCrossReference`
   answer no rows, so a client reading a schema through `DatabaseMetaData` sees no relationships; answer them as
   PostgreSQL's driver does (`CatalogThroughTheGatewayIT#metadataOfForeignKeys`, tagged `pending` until then).

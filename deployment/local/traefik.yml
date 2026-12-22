@@ -1,0 +1,24 @@
+# Money Trail behind Traefik: both instances, each checked for readiness, so a rolling instance gets no request, and a
+# request whose connection an instance refused while it stopped is sent to the other (the request never reached it).
+http:
+  routers:
+    money-trail:
+      entryPoints: [web]
+      rule: PathPrefix(`/`)
+      service: money-trail
+      middlewares: [retry-refused]
+  middlewares:
+    retry-refused:
+      retry:
+        attempts: 4
+        initialInterval: 200ms
+  services:
+    money-trail:
+      loadBalancer:
+        healthCheck:
+          path: /actuator/health/readiness
+          interval: 1s
+          timeout: 1s
+        servers:
+          - url: http://money-trail-1:8080
+          - url: http://money-trail-2:8080
