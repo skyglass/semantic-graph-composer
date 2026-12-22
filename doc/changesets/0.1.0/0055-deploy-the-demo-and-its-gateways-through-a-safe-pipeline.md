@@ -75,6 +75,10 @@ their second model version out to this deployment (stage 5 of their pipeline).
 - [x] Run the scoped check; record the acceptance evidence.
 - [x] The daily CI build's job `local-deployment` runs `rollout-test.sh local` and the canary check on its own log.
 
+**Correction (maintainer, 2026-12-22):** this issue ran three gateway instances in one instance group, which SQL Gateway
+Composer does not support yet; GF-3 was seen only there and is withdrawn. `run-the-local-deployment-on-one-gateway-instance`
+runs the deployment on one instance.
+
 ## Acceptance Evidence
 
 | Criterion | Evidence | Status |

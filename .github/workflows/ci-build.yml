@@ -95,8 +95,8 @@ jobs:
           retention-days: 7
 
   local-deployment:
-    # Money Trail and three gateway instances on Docker Compose, rolled from release 1 to release 2 under a write load
-    # with one gateway instance killed; no acknowledged write lost, no server error, and no generated secret in the
+    # Money Trail and its gateway on Docker Compose, rolled from release 1 to release 2 under a write load, the
+    # gateway killed and restarted; no acknowledged write lost, server errors reported, and no generated secret in the
     # history, the containers' logs, or this job's output (deploy-the-demo-and-its-gateways-through-a-safe-pipeline).
     runs-on: ubuntu-24.04
     timeout-minutes: 40

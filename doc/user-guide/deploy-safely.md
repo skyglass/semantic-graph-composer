@@ -129,18 +129,21 @@ secret into the chat; if it happens, rotate it (section 7).
 ### 4.1 On this machine (target `local`)
 
 The `local` target runs the whole deployment on Docker Compose (`deployment/compose.yml`): Traefik on
-`localhost:8088` in front of two instances of Money Trail's service, three gateway instances in one instance group,
-their configuration database, the reference database with Apache AGE, and the transaction log in SeaweedFS. It needs
-about 3.5 GiB of memory, so run it through `guarded-run`. Its secrets are generated on the first start into
+`localhost:8088` in front of two instances of Money Trail's service, one gateway instance (SQL Gateway Composer
+supports several instances only later), its configuration database, the reference database with Apache AGE, and the
+transaction log in SeaweedFS. It needs about 2.3 GiB of memory, so run it through `guarded-run`. Its secrets are generated on the first start into
 `~/.local/state/semantic-graph/local/secrets`, readable by you only, and no script prints one; nothing here needs a
 cloud account, so the agent runs it too.
 
 ```shell
 deployment/start.sh local all                    # images, secrets, every service at the recorded releases (1 at first)
 deployment/publish-and-redeploy.sh local 2       # one instance at a time, migrating through the gateway
-deployment/rollout-test.sh local                 # from empty: write load, a killed gateway, the rollout, no loss, no leak
+deployment/rollout-test.sh local                 # from empty: write load, the gateway killed and restarted, the rollout, no loss, no leak
 deployment/destroy.sh local                      # keeps the data and the secrets; --data removes them too
 ```
+
+While the one gateway is down or restarting, Money Trail refuses writes (a server error) and acknowledges none, so no
+acknowledged write is lost; it answers again once the gateway is ready.
 
 Money Trail at release 1 opens accounts; it books transfers and answers the reports from release 2 on, whose
 transfers have a version and whose columns the reports read.
@@ -160,11 +163,11 @@ AWS_PROFILE=semantic-graph-deployer ./deployment/publish-and-redeploy.sh 1.4.0  
    2. Docker Compose mounts each file as a secret; PostgreSQL reads `POSTGRES_PASSWORD_FILE`, the Spring Boot
       applications read `spring.config.import=configtree:/run/secrets/`, Keycloak gets its variables from a small
       entrypoint that reads the file;
-   3. follows `roll-out-a-new-version-through-the-gateway`: both gateways ready
+   3. follows `roll-out-a-new-version-through-the-gateway`: the gateway ready
       (`/actuator/health/readiness`); one client instance starts and its Spring Boot Flyway migrates the schema
-      through the gateway; the schema version is checked on `pg-reference` and `pg-replica` through each gateway
-      instance; the other client instance rolls; the smoke scenarios run; the deployed model is recorded.
-3. A gateway upgrade restarts one gateway instance at a time and lets its readiness drain finish first.
+      through the gateway; the schema version is checked on `pg-reference` and `pg-replica` through the gateway; the other client instance rolls; the smoke scenarios run; the deployed model is recorded.
+3. A gateway upgrade restarts the one gateway instance after its readiness drain; writes sent meanwhile are refused,
+   never lost. Several instances, restarted one at a time, come with SQL Gateway Composer's support for them.
 
 **Rollback** is `publish-and-redeploy.sh <previous version>`. It is safe for one version back: a version only removes
 what the previous one no longer uses, the client accepts a database one version ahead, and Flyway ignores the newer

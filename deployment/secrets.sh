@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Generates the secrets of the local deployment once, as files readable by their owner only, outside the repository:
 # every password, the deployment's certificate authority, and the certificates of the reference database, the
-# gateways' PostgreSQL protocol, and their instance group. It never prints a secret, and it never replaces one that
+# gateway's PostgreSQL protocol. It never prints a secret, and it never replaces one that
 # exists, because the data volumes keep the logins made with it (destroy.sh local --data removes both).
 set -euo pipefail
 # shellcheck source=deployment/lib.sh
@@ -30,7 +30,6 @@ secret > "$SECRETS/pg-reference/sgc-catalog.password"
 secret > "$SECRETS/pg-reference/money-trail.password"
 secret > "$SECRETS/pg-config/sgc-config.password"
 secret > "$SECRETS/gateway/protocol-keystore.password"
-secret > "$SECRETS/gateway/instance-group-keystore.password"
 secret | cut -c1-20 > "$SECRETS/seaweedfs/access-key-id"
 secret > "$SECRETS/seaweedfs/secret-access-key"
 cp "$SECRETS/pg-reference/sgc-apply.password" "$SECRETS/pg-reference/sgc-catalog.password" "$SECRETS/gateway/"
@@ -39,7 +38,7 @@ cp "$SECRETS/pg-config/sgc-config.password" "$SECRETS/seaweedfs/access-key-id" "
 # Spring Boot reads the file of this name as the property (spring.config.import=configtree:).
 cp "$SECRETS/pg-reference/money-trail.password" "$SECRETS/money-trail/spring.datasource.password"
 
-# SeaweedFS's one identity, the gateways'.
+# SeaweedFS's one identity, the gateway's.
 printf '{"identities": [{"name": "gateway", "credentials": [{"accessKey": "%s", "secretKey": "%s"}], "actions": ["Admin", "Read", "Write", "List", "Tagging"]}]}\n' \
     "$(cat "$SECRETS/seaweedfs/access-key-id")" "$(cat "$SECRETS/seaweedfs/secret-access-key")" \
     > "$SECRETS/seaweedfs/s3.json"
@@ -58,14 +57,13 @@ certificate() {
 certificate pg-reference "DNS:pg-reference"
 cp "$work/pg-reference.pem" "$SECRETS/pg-reference/server.pem"
 cp "$work/pg-reference.key" "$SECRETS/pg-reference/server.key"
-certificate gateway "DNS:gw-1, DNS:gw-2, DNS:gw-3, DNS:localhost"
+certificate gateway "DNS:gw-1, DNS:localhost"
 keystore() {
     openssl pkcs12 -export -name server -inkey "$work/gateway.key" -in "$work/gateway.pem" -certfile "$work/ca.pem" \
         -passout "file:$SECRETS/gateway/$1.password" -out "$work/$1.p12"
     base64 -w0 "$work/$1.p12" > "$SECRETS/gateway/$1.b64"
 }
 keystore protocol-keystore
-keystore instance-group-keystore
 for service in pg-reference gateway money-trail; do
     cp "$work/ca.pem" "$SECRETS/$service/ca.pem"
 done
