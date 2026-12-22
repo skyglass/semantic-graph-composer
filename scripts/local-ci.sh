@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The check of every change before its merge (ADR-37): the library with every unit, Cucumber, and integration test
+# The check of every change before its merge (ADR-37): the secret gates (ADR-47), the library with every unit, Cucumber, and integration test
 # through a real gateway, the trace, and the demo, as the daily CI build ci-build.yml runs them on main.
 # It stops at the first failure and lists the warnings of each step, which must be fixed or explained in the pull
 # request.
@@ -69,8 +69,15 @@ verify_demo() {
     semantic-graph-demo/demo.sh --no-install
 }
 
+secrets() {
+    # ADR-47: the whole history, and every gate proven with a canary; both fail when gitleaks is missing.
+    scripts/check-for-secrets.sh
+    scripts/test-secret-guard.sh
+}
+
 cd "$PROJECT_ROOT"
 echo "Logs: $LOGS"
+run_step secrets secrets
 if [[ "$affected" == true ]] && documents_only; then
     run_step trace trace
     echo "Local CI (documents only) passed."

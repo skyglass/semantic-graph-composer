@@ -1,4 +1,4 @@
-# Guard the Repository against Leaked Secrets
+# GH-59 Guard the Repository against Leaked Secrets
 
 **Milestone:** OS-2
 
@@ -37,8 +37,18 @@ Stop a secret before it reaches git or GitHub, and keep the agent away from secr
 
 ## Tasks
 
-- [ ] History scan and `.gitleaks.toml`; hook and install script; local CI and CI steps; the proposed deny rules; the guide.
-- [ ] Promote ADR-47 to `draft` with its evidence.
+- [x] History scan and `.gitleaks.toml`; hook and install script; local CI and CI steps; the proposed deny rules; the guide.
+- [x] The deny rules of the guide's section 3.7 in `.claude/settings.json`, written by the agent and kept by the maintainer ("continue", 2026-12-22); a session shows them refusing.
+- [x] ADR-47 stays `proposed`, as ADR-37 does: its evidence is shell scripts and workflows, which the trace does not read; `scripts/test-secret-guard.sh` is its test.
+
+## Acceptance Evidence
+
+| Criterion | Evidence | Status |
+|---|---|---|
+| A canary commit is refused by the hook; the CI step fails on it and when gitleaks is missing. | `scripts/test-secret-guard.sh` in a throwaway repository: the hook refuses a commit with a generated GitHub-token-shaped canary ("The commit holds a secret"); `check-for-secrets.sh` fails on the same secret committed with `--no-verify`; both refuse without gitleaks ("gitleaks is not installed"); no output shows the canary. It runs in `scripts/local-ci.sh` (step `secrets`, also for documents only) and in the CI build's job `secrets`. | Verified locally; CI after the merge |
+| The whole history passes gitleaks with `.gitleaks.toml`, every allowed finding with its reason. | gitleaks 8.30.1 over the whole history: no finding, so `.gitleaks.toml` extends the default rules and allows nothing. | Verified |
+| Push protection is on. | `gh api repos/skyglass/semantic-graph-composer --jq .security_and_analysis`: `secret_scanning` and `secret_scanning_push_protection` enabled. | Verified |
+| The deny rules refuse reading the secret paths in a Claude Code session. | `.claude/settings.json` with the rules of section 3.7. In a session, reading a decoy file (no secret) in `~/.local/state/semantic-graph/` and a decoy `*.pem` was refused ("denied by your permission settings"), and a `printenv` was blocked; `~/.ssh/` and `~/.aws/` were not probed. `guarded-run -- env …` still runs, since `Bash(env)` denies only a bare `env`. | Verified |
 
 ## Trace Targets
 

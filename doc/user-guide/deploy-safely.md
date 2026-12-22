@@ -95,10 +95,22 @@ role and no Vault token is stored; write the gateway's database credentials; rev
 
 ### 3.6 Repository guard rails
 
-* `.gitignore`: `deployment/secrets/`, `.ssh/`, `**/.terraform/`, `**/*.tfstate*`, `**/*.tfvars` (only
-  `*.tfvars.example` is tracked), `*.pem`, `*.key`, `.env*` with `!*.example`.
-* gitleaks as a pre-commit hook (`.githooks/pre-commit`, `git config core.hooksPath .githooks`) and as a CI job.
-* On GitHub: secret scanning and push protection on, the `main` branch protected.
+Three gates stop a secret on its way into the repository, each catching what the one before misses (ADR-47):
+
+1. **The pre-commit hook** (`.githooks/pre-commit`) runs gitleaks over the staged changes. Install it once per clone
+   with `scripts/install-git-hooks.sh`: it installs gitleaks at its pinned version, checks the archive's checksum,
+   and sets `git config core.hooksPath .githooks`. Without gitleaks the hook refuses the commit instead of letting it
+   through.
+2. **The local CI and the CI build** run `scripts/check-for-secrets.sh` over the whole history and
+   `scripts/test-secret-guard.sh`, which proves every gate refuses a canary secret. Both fail when gitleaks is
+   missing; they never skip.
+3. **GitHub's secret scanning with push protection** stops a push even when a commit skipped the hook with
+   `--no-verify`. It is on for this repository; check it with
+   `gh api repos/<owner>/<repository> --jq .security_and_analysis`.
+
+`.gitignore` keeps out `.ssh/`, `**/.terraform/`, Terraform state and variables (only `*.tfvars.example` is
+tracked), `*.pem`, `*.key`, `*.p12`, and `.env*` (only `.env.example`). A finding of gitleaks that is no secret is
+allowed in `.gitleaks.toml` by its path or pattern, each with its reason.
 
 ### 3.7 AI-agent guard rails
 
@@ -109,7 +121,8 @@ that file):
 {
   "permissions": {
     "deny": [
-      "Read(./deployment/secrets/**)", "Read(./.ssh/**)", "Read(./**/*.tfstate*)", "Read(./**/*.tfvars)",
+      "Read(~/.local/state/semantic-graph/**)", "Read(~/.ssh/**)", "Read(~/.aws/**)",
+      "Read(./**/*.tfstate*)", "Read(./**/*.tfvars)",
       "Read(./**/*.pem)", "Read(./**/*.key)", "Read(./**/.env*)",
       "Bash(aws ssm get-parameter:*)", "Bash(aws ssm get-parameters:*)",
       "Bash(aws secretsmanager get-secret-value:*)", "Bash(vault read:*)", "Bash(vault kv get:*)",

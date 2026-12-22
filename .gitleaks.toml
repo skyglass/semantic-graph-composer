@@ -1,0 +1,7 @@
+# gitleaks configuration of the repository (ADR-47, dsn~a-secret-is-stopped-before-git~1): the default rules. A finding
+# that is no secret is allowed here by its path or its pattern, each with the reason on the line above it. The whole
+# history passed the default rules with no finding on 2026-12-22, so nothing is allowed yet.
+title = "semantic graph composer"
+
+[extend]
+useDefault = true
