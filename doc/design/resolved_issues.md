@@ -50,3 +50,9 @@ Handed over by the maintainer on 2026-12-16; each is settled by its issue.
 | RM-4 | Every rule a target store cannot enforce is listed, never lost silently (same review) | `run-the-property-graph-on-a-native-graph-database` |
 | RM-5 | A starting semantic model from an existing database schema (same review) | `derive-the-semantic-model-from-an-existing-database-schema` |
 | RM-6 | The specification as data: schema modes, held changes, lineage, who decided, idempotent activations, loss reports, typed data migration (same review) | `research-applying-a-changed-specification-without-redeployment` |
+| CA-1 | An agent session restricted to review only, narrowed but never widened (review of a hosted data platform's coding agent, maintainer, 2026-12-22) | `deliver-a-workspace-request-with-an-ai-agent` |
+| CA-2 | Unattended agent runs: the member's rights at run time, tools allowed beforehand, exact targets, a closing status line, a run by hand first (same review) | `deliver-a-workspace-request-with-an-ai-agent` |
+| CA-3 | Each question and agent turn as a trace in the deployment's own database (same review) | `ask-the-semantic-graph-in-natural-language`, `deliver-a-workspace-request-with-an-ai-agent` |
+| CA-4 | Cost limits per member and workspace, a warning, then a refusal (same review) | `deliver-a-workspace-request-with-an-ai-agent` |
+| CA-5 | Shared skills: versions, a scan, servers confirmed at install, certified versions (same review) | `share-skills-between-workspaces` |
+| CA-6 | The evaluation set of questions runs headless in the scoped check (same review) | `ask-the-semantic-graph-in-natural-language` |
