@@ -792,6 +792,22 @@ Status: proposed
 Covers:
 - `constr~no-secrets-in-the-repository-ci-or-agent-context~1`
 
+#### ADR-47: A secret is stopped before it reaches git
+`dsn~a-secret-is-stopped-before-git~1`
+
+A secret is stopped on its way into the repository at three gates, each catching what the one before misses: a
+gitleaks pre-commit hook on the maintainer's machine (installed by a script with a pinned, checksum-verified gitleaks),
+a gitleaks step of the local CI and the CI build that fails when gitleaks is missing instead of skipping, and GitHub's
+push protection, which the maintainer turns on and which also stops a commit made with `--no-verify`. Allowed findings
+are listed with their reason in `.gitleaks.toml`. The agent is kept away from secret files by Claude Code deny rules
+the maintainer adds (the local deployment's generated secrets, `~/.ssh/`, `~/.aws/`, Terraform state)
+(maintainer, 2026-12-22).
+
+Status: proposed
+
+Covers:
+- `constr~no-secrets-in-the-repository-ci-or-agent-context~1`
+
 ## Spec-Driven Development
 
 #### ADR-12: Specifications filed by feature, requirement, and use case
