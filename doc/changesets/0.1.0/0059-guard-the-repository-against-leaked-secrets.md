@@ -1,4 +1,4 @@
-# Guard the Repository against Leaked Secrets
+# GH-59 Guard the Repository against Leaked Secrets
 
 **Milestone:** OS-2
 
