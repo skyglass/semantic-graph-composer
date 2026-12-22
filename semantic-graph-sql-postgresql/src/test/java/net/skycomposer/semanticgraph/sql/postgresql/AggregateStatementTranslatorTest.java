@@ -2,6 +2,11 @@ package net.skycomposer.semanticgraph.sql.postgresql;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -16,9 +21,11 @@ import net.skycomposer.semanticgraph.model.ConceptKind;
 import net.skycomposer.semanticgraph.model.EventType;
 import net.skycomposer.semanticgraph.model.Relationship;
 import net.skycomposer.semanticgraph.model.SemanticModel;
+import net.skycomposer.semanticgraph.model.change.ModelChange;
 import net.skycomposer.semanticgraph.sql.spi.AggregateStatements;
 import net.skycomposer.semanticgraph.sql.spi.AggregateStatements.Column;
 import net.skycomposer.semanticgraph.sql.spi.AggregateStatements.Link;
+import net.skycomposer.semanticgraph.sql.spi.SqlDatabase;
 import net.skycomposer.semanticgraph.sql.spi.WriteMarker;
 
 class AggregateStatementTranslatorTest {
@@ -193,5 +200,50 @@ class AggregateStatementTranslatorTest {
         assertThat(database.schemaChange(net.skycomposer.semanticgraph.model.change.ModelChange.between(MODEL, model),
                 Optional.empty())).singleElement().asString().startsWith(
                         "CREATE TABLE IF NOT EXISTS \"account_event\"");
+    }
+
+    /**
+     * The body of the guard function this library's migrations create. A change of it is a new behavior: a new function
+     * version and a new schema generation, so the next migration replaces the guard on every table, also when the
+     * semantic model did not change; a client of the earlier release keeps the function it created.
+     */
+    private static final String GUARD_1_BODY = "2d149ea6c4de7f6e7f89d7a8893f1461ce5cd374a2f326f0b1838457ee605696";
+
+    // [utest -> dsn~stale-asynchronous-saves-refused-at-apply~1]
+    @Test
+    void aChangedGuardBodyNeedsANewFunctionVersionAndSchemaGeneration() throws NoSuchAlgorithmException {
+        final String guard = new AggregateStatementTranslator(new PostgresqlDialect(), Optional.empty())
+                .versionGuard(ACCOUNT, SqlDatabase.SCHEMA_GENERATION).orElseThrow();
+        final String body = guard.substring(guard.indexOf("$function$"), guard.lastIndexOf("$function$"));
+
+        assertThat(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(body.getBytes(
+                StandardCharsets.UTF_8)))).as("The body of the version guard changed: give it the function version after "
+                        + "%s and the next schema generation (SqlDatabase.SCHEMA_GENERATION), then record its digest "
+                        + "here", AggregateStatementTranslator.GUARD_FUNCTION).isEqualTo(GUARD_1_BODY);
+        assertThat(AggregateStatementTranslator.GUARD_FUNCTION).isEqualTo("semantic_graph_version_guard_1");
+        assertThat(SqlDatabase.SCHEMA_GENERATION).isEqualTo(SqlDatabase.GUARDS_GENERATION);
+    }
+
+    // [utest -> dsn~stale-asynchronous-saves-refused-at-apply~1]
+    @Test
+    void theMigrationOfTheGuardsGenerationCreatesTheGuardsAndTheStartOnlyChecksThem() {
+        final RelationalSchemaTranslator schema = new RelationalSchemaTranslator(new PostgresqlDialect(),
+                Optional.empty());
+
+        assertThat(schema.translate(MODEL, SqlDatabase.GUARDS_GENERATION)).filteredOn(statement -> statement
+                .contains(AggregateStatementTranslator.GUARD_FUNCTION)).singleElement().asString()
+                .contains("CREATE TRIGGER \"account_version_guard\"", "CREATE TRIGGER \"account_insert_guard\"");
+        assertThat(schema.translate(MODEL, SqlDatabase.GUARDS_GENERATION - 1)).noneMatch(statement -> statement
+                .contains(AggregateStatementTranslator.GUARD_FUNCTION));
+        final ModelChange unchanged = ModelChange.between(MODEL, MODEL);
+        assertThat(schema.change(unchanged, SqlDatabase.GUARDS_GENERATION - 1, SqlDatabase.GUARDS_GENERATION))
+                .filteredOn(statement -> statement.contains(AggregateStatementTranslator.GUARD_FUNCTION)).hasSize(1);
+        assertThat(schema.change(unchanged, SqlDatabase.GUARDS_GENERATION, SqlDatabase.GUARDS_GENERATION)).isEmpty();
+        assertThat(new PostgresqlDatabase().versionGuardCheck(MODEL, "Account", Optional.of("bank"),
+                SqlDatabase.GUARDS_GENERATION)).hasValueSatisfying(check -> assertThat(check).startsWith("SELECT ")
+                        .contains("'\"bank\".semantic_graph_version_guard_1()'", "account_version_guard",
+                                "account_insert_guard", "SGR07"));
+        assertThat(new PostgresqlDatabase().versionGuardCheck(MODEL, "Branch", Optional.empty(),
+                SqlDatabase.GUARDS_GENERATION)).isEmpty();
     }
 }

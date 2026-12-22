@@ -26,6 +26,7 @@ Let an analyst query the current state and the state as of any past time of ever
 
 * `replay-from-event-sourcing-checkpoints`
 * `declare-semantic-graph-queries-on-the-librarys-own-repositories`
+* `write-analytical-queries-in-semantic-sql`
 
 ## Demo Slice (the driving example)
 
@@ -39,6 +40,8 @@ The history of one demo aggregate is queried in the analytical database. The exa
 * A query declared in the semantic graph query language (`@SemanticGraphQuery`, ADR-42) runs on the analytical
   database too, also as of a past time, and gives the same rows as from the relational schema for the current state
   (maintainer, 2026-12-19).
+* A query in semantic SQL (`write-analytical-queries-in-semantic-sql`) runs on the analytical database, also as of a
+  past time, and gives the same rows as from the relational schema for the current state (maintainer, 2026-12-22).
 * The history shows an aggregate up to its delete, kept as a tombstone with its closing event; the current state, and
   the state as of a time after the delete, leave it out (review of the plan before merging GH-44, maintainer, 2026-12-19).
 

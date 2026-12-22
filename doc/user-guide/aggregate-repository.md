@@ -18,10 +18,19 @@ saves of one transaction share its connection:
 SemanticModel model = SemanticModels.load(Account.class.getClassLoader());
 SemanticGraphRepositories repositories = new SemanticGraphRepositories(dataSource, model, new PostgresqlDatabase(),
         Optional.of("money_trail"), Account.class, Customer.class, Transfer.class);
-// Once the migrations ran and before the first transaction: a stale asynchronous save is then refused (ADR-35).
+// Once the migrations ran and before the first transaction: checks that the migrations gave every table of an aggregate
+// with asynchronous writes its version guard, so a stale asynchronous save is refused (ADR-36); it sends no DDL.
 repositories.guardVersions();
 TransactionTemplate transaction = new TransactionTemplate(new SemanticGraphTransactionManager(dataSource));
 ```
+
+The version guards are part of the generated migration, as the append-only triggers are: a reviewer sees them in
+`V<n>__semantic_graph_<major>_<minor>.sql`, Flyway records them, and the application's login needs no right to create
+functions or triggers, also with a separate migration login (`spring.flyway.user`). A library upgrade that changes a
+guard writes it into the client's next migration, also when the semantic model did not change; until that migration
+ran, the repositories refuse to start (`E-SGR-SPR-24`). A client of a release whose migrations were written before
+(schema generation 3 and earlier) still creates its guards when it starts, and leaves a guard the migration created as it
+is.
 
 `SemanticGraphTransactionManager` is Spring's JDBC transaction manager that also answers a commit the gateway refuses
 with the library's error (section 4); Spring Boot's auto-configuration provides it when the application defines no
@@ -280,7 +289,7 @@ This page was checked against SQL Gateway Composer `7d816880cb068e43f4673c07b84a
 | `E-SGR-SPR-6` | The database is more than one release ahead of the client. | Deploy a client of release <release> or later. |
 | `E-SGR-SPR-7` | The gateway refused a stale asynchronous transaction and applied none of its writes. | Find the aggregates again, apply the change to what is stored, and save them again; never send the refused transaction again. |
 | `E-SGR-SPR-8` | The gateway refused an asynchronous transaction for another reason and applied none of its writes. | Correct what the database refused, then save the aggregates again with their next version. |
-| `E-SGR-SPR-9` | Giving a table its version guard failed. | Call guardVersions() once the migrations ran and before the first transaction, and let the application's login own the table, as it does when its migrations create it; without the guard a stale asynchronous save would be lost unnoticed. |
+| `E-SGR-SPR-9` | Giving a table its version guard failed. | Call guardVersions() once the migrations ran and before the first transaction, and let the application's login own the table, as it does when its migrations create it; without the guard a stale asynchronous save would be lost unnoticed. Run the generated migrations before the application starts, and let the application's login read the catalog. |
 | `E-SGR-SPR-10` | The aggregate registered an event that is no domain event of it. | Annotate the event with @DomainEvent(aggregate = ...) naming this aggregate, and register it only on that aggregate. |
 | `E-SGR-SPR-11` | The event has no recording time. | Annotate the event's time field (an Instant) with @RecordedAt and set it once per business operation, so that a resend repeats it. |
 | `E-SGR-SPR-12` | The gateway refused the transaction because another one holds its idempotency key, and applied none of it. | Find the aggregates again and save the change on the stored version; never resend the refused transaction, and set the time of an event once per business operation, so that a true resend stays the same. |
@@ -294,6 +303,7 @@ This page was checked against SQL Gateway Composer `7d816880cb068e43f4673c07b84a
 | `E-SGR-SPR-20` | The aggregate is append-only: a save of one already stored, a delete, or a transaction the gateway refused when it applied it because it changed or deleted one. | Never change or delete an append-only aggregate, and never give two of them the same identity: record a new aggregate that names the one it corrects. |
 | `E-SGR-SPR-21` | Leaving a separate application login only inserts and reads of the append-only aggregates failed. | Let the migration login (spring.flyway.user) own the tables of the semantic model, as it does when its migrations create them, and give the application's login USAGE on their schema. |
 | `E-SGR-SPR-23` | An aggregate with asynchronous writes was deleted without a time: it registered no closing event and `delete` named no time; nothing was sent. | Register a closing event whose @RecordedAt field holds the time, or call delete(aggregate, at) with a time chosen once per business operation, so that a resend repeats it. |
+| `E-SGR-SPR-24` | A table of an aggregate with asynchronous writes has no version guard of this library's version; the repositories create none themselves. | Run the generated migration of this library's version (V<n>__semantic_graph_<major>_<minor>.sql) through Flyway before the application starts; rebuild the client so its build writes that migration when the library changed. |
 | `E-SGR-SPR-22` | The aggregate has a value that its attribute does not allow; nothing was sent. | Set <attribute> to one of <values>, or add the value to the attribute's allowed values in a new version of the semantic model. |
 | `E-SGR-SQL-1` | A native query cannot be read as SQL. | Write one SELECT statement in the SQL of PostgreSQL. |
 | `E-SGR-SQL-2` | A native query is not a SELECT. | Write the aggregates through the library; a native query only reads. |

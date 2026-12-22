@@ -1,4 +1,4 @@
-# Create the Version Guard in the Generated Migration
+# GH-63 Create the Version Guard in the Generated Migration
 
 **Milestone:** OS-2
 
@@ -63,7 +63,21 @@ Flyway records, as the append-only trigger already is (ADR-43), instead of DDL t
 
 ## Tasks
 
-- [ ] Scenarios first (the migration creates the guard, a start without it fails, a schema guarded at runtime migrates); move the guard into the generated migration; the startup check; ADR-36; the user guide.
+- [x] Scenarios first (the migration creates the guard, a separate login starts without creating it, a start without it fails, a schema guarded at runtime migrates, an earlier release after the migration); move the guard into the generated migration; the startup check; ADR-36 and ADR-39; the user guide.
+- [x] Added on this pull request (maintainer, 2026-12-22): a Java DSL with method chaining for every statement the library translates to SQL, in `declare-semantic-graph-queries-on-the-librarys-own-repositories`.
+
+## Acceptance Evidence
+
+| Criterion | Evidence | Status |
+|---|---|---|
+| The generated migration creates the version guard and, from generation 3, the insert guard; a build test fails when one is missing. | `RelationalSchemaTranslator` writes the guard with every table of an aggregate with asynchronous writes from schema generation 4 (`SqlDatabase.GUARDS_GENERATION`); `AggregateStatementTranslatorTest.theMigrationOfTheGuardsGenerationCreatesTheGuardsAndTheStartOnlyChecksThem`; scenario `relational-schema-migrator-creates-the-version-guard-in-the-migration` through a real gateway: both triggers exist, and a write of version 3 over 1 is refused with `E-SGR-SQL-6`. | Verified |
+| A change of the guard's body produces a new migration with a new function version, also without a model change. | `aChangedGuardBodyNeedsANewFunctionVersionAndSchemaGeneration` pins the body's SHA-256 to `semantic_graph_version_guard_1` and asks for the next function version and schema generation when it changes; `ModelReleasesTest.keepsAMigrationOfAnEarlierSchemaGeneration...`: an unchanged model released at an earlier generation gets the next migration with the guard. | Verified |
+| The start sends no DDL and fails with an `E-SGR-SPR` error and mitigation when a table has no guard or an older one; a separate application login needs no right to create functions or triggers. | From generation 4 `guardVersions()` and a repository only run `SqlDatabase.versionGuardCheck`; scenario `starts-the-repositories-without-creating-the-guard` (a login that may only read and write rows starts, and the guard is unchanged); scenario `refuses-to-start-without-the-version-guard`: `E-SGR-SPR-24` naming `wallet` and the migration to run. | Verified |
+| A schema guarded at runtime before this issue migrates without error, through the gateway. | Scenario `migrates-a-schema-guarded-at-runtime`: migration 2 applies, both triggers exist, a stale write is refused. Money Trail's release 1 schema migrates in `MoneyTrailReleaseSwitchIT` and `FollowTheMoneyCucumberIT` (39 gateway tests). | Verified |
+| ADR-36 names the migration as the place of the guard. | ADR-36 and ADR-39 (generation 4); the user guide's section on the repositories and the row of `E-SGR-SPR-24`. | Verified |
+| A library upgrade that changes only the guard produces a migration of the next schema generation (N1). | The plugin writes a compatible version when the generation advances on an unchanged model (`ModelReleasesTest`); the digest test forces the generation's advance. | Verified |
+| An instance of the earlier release started after the migration leaves its guard in place, and stale saves are still refused (N2). | Scenario `keeps-the-guard-when-an-earlier-release-starts`: repositories of schema generation 3 start after the migration; the guard function's source is unchanged and a stale write is refused. | Verified |
+| Failure paths (N3). | The two scenarios above on a start without the guard and on a schema guarded at runtime. | Verified |
 
 ## Trace Targets
 
