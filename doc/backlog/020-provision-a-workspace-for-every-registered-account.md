@@ -47,17 +47,20 @@ The studio is its own driving example: it is specified in the canonical format a
 
 ## Planning Audit
 
-Overall: PENDING
+Overall: FAIL
 
-Sources read: none yet; the first workflow step of this issue completes the audit.
+Sources read: this changeset, the blueprint's sections 3, 4, and 7, ADR-25 to ADR-31, `open_issues.md` (the note on
+multi-tenant administration), the reference project's user guide ("Schema configurations and routes") and its
+changeset 060 (Keycloak admits, PostgreSQL grants), the rule of one gateway instance, the pre-merge check of PR #64
+(2026-12-22).
 
 | Gate | Kind | Status | Why | Fix target |
 |---|---|---|---|---|
-| acceptance-criteria-traced | REQUIRED | PENDING | | |
-| trace-targets-exist | REQUIRED | PENDING | | |
-| dependencies-done | REQUIRED | PENDING | | |
-| open-questions-resolved | REQUIRED | PENDING | | |
-| scope-stays-in-bounds | FLAG | PENDING | | |
-| failure-paths-tested | FLAG | PENDING | | |
-| one-semantic-model-for-every-store | FLAG | PENDING | | |
-| through-the-gateway | FLAG | PENDING | | |
+| acceptance-criteria-traced | REQUIRED | PASS | Each criterion names its scenarios or a check. | |
+| trace-targets-exist | REQUIRED | PASS | The two requirements and two decisions exist. | |
+| dependencies-done | REQUIRED | PASS | Both dependencies are done. | |
+| open-questions-resolved | REQUIRED | FAIL | W1: OI-10 is answered by the reference project but the design still asks for a run-time schema configuration. | W1 |
+| scope-stays-in-bounds | FLAG | FLAG | W2: backend, provisioner, Keycloak, Kubernetes, Helm, and admin UI in one issue. | W2 |
+| failure-paths-tested | FLAG | FLAG | W3: no criterion for a provisioning that stops halfway or runs twice. | W3 |
+| one-semantic-model-for-every-store | FLAG | PASS | The studio backend is specified in the canonical format. | |
+| through-the-gateway | FLAG | FLAG | W4: one gateway instance only, and the cluster of the scenarios must run locally. | W4 |
