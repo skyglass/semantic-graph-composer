@@ -56,3 +56,9 @@ Handed over by the maintainer on 2026-12-16; each is settled by its issue.
 | CA-4 | Cost limits per member and workspace, a warning, then a refusal (same review) | `deliver-a-workspace-request-with-an-ai-agent` |
 | CA-5 | Shared skills: versions, a scan, servers confirmed at install, certified versions (same review) | `share-skills-between-workspaces` |
 | CA-6 | The evaluation set of questions runs headless in the scoped check (same review) | `ask-the-semantic-graph-in-natural-language` |
+| WS-1 | A run belongs to its business date; identity from the date and the row's key, a corrected file replaces that day's facts (review of a workflow scheduler's practices, maintainer, 2026-12-22) | `demonstrate-trusted-intake-of-a-daily-file` |
+| WS-2 | Catch-up of missed days, oldest first, and a backfill of a past range with the same result (same review) | `demonstrate-trusted-intake-of-a-daily-file` |
+| WS-3 | A run checks its own counts (same review) | `demonstrate-trusted-intake-of-a-daily-file` |
+| WS-4 | A missing file is reported at its deadline (same review) | `demonstrate-trusted-intake-of-a-daily-file` |
+| WS-5 | Each error tells the caller whether to retry, find again, fix the input, or stop (same review) | `tell-a-caller-whether-to-retry-find-again-or-stop` |
+| WS-6 | A run's provenance as an OpenLineage run event (same review) | `demonstrate-trusted-intake-of-a-daily-file` |
