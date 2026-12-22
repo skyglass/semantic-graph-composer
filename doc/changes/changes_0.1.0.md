@@ -31,6 +31,7 @@ translated into SQL and into Apache AGE's property graph, with Hibernate and Spr
 * GH-46: Refuse Changes to an Append-Only Aggregate
 * GH-48: Keep the Gateway Log of Every Integration Test Class
 * GH-52: Declare Enumerations in the Semantic Model
+* GH-55: Deploy the Demo and Its Gateways through a Safe Pipeline
 
 ## Refactoring
 

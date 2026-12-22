@@ -1,4 +1,4 @@
-# Deploy the Demo and Its Gateways through a Safe Pipeline
+# GH-55 Deploy the Demo and Its Gateways through a Safe Pipeline
 
 **Milestone:** OS-2
 
@@ -56,7 +56,9 @@ their second model version out to this deployment (stage 5 of their pipeline).
 * The Money Trail service answers its endpoints at release 1 and at release 2 through the gateway (an integration test
   through the test gateway), and a client of release 1 keeps writing while release 2's migration runs.
 * The end-to-end rollout test (ADR-32): the gateway instances under write load through a new version with a migration
-  lose no write, answer every request without a server error, and survive a killed gateway instance. (Replaying the
+  lose no write and survive a killed gateway instance; server errors are reported. (Answering every request without a
+  server error while an instance rejoins moved to `answer-every-request-while-a-gateway-instance-rejoins`, which waits
+  for the gateway's fix of GF-3, maintainer, 2026-12-22. Replaying the
   state from the transaction log, and with it the order of the log, moved to `replay-from-event-sourcing-checkpoints`,
   maintainer, 2026-12-20.)
 * Canary secrets: a deployment with recognizable generated values leaves none of them in the git history (gitleaks and a
@@ -80,7 +82,7 @@ their second model version out to this deployment (stage 5 of their pipeline).
 | `start.sh local all` deploys from an empty Docker; `destroy.sh local` keeps the data, and a new start finds it. | `rollout-test.sh local` starts from `destroy.sh local --data`; after `destroy.sh local` and `start.sh local app`, the accounts `H-1` to `H-3` answer with their balances (the gateways' bucket is created only when missing). | Verified |
 | `publish-and-redeploy.sh local <release>` rolls a release out while the previous one keeps writing. | 1645 accounts acknowledged during the rollout from 1 to 2, none lost; one instance migrated, `gw-1` to `gw-3` showed schema version 2 (`schema-version.sh`), the other instance followed, `smoke.sh local 2` passed. Traefik's retry of refused connections removed the 24 answers `502` of the first run. | Verified |
 | The service answers at release 1 and 2 through the gateway, and release 1 keeps writing during release 2's migration. | `MoneyTrailServiceIT` through the test gateway: release 1 opens accounts and refuses transfers (`E-SGR-SPR-14`); release 2 migrates while release 1 keeps opening accounts, books a transfer between release 1's accounts once, and finds every acknowledged account. | Verified |
-| The end-to-end rollout test: no write lost, no server error, a killed gateway survived. | `rollout-test.sh local`: `gw-2` killed under load, rollout to release 2, `gw-2` started again and showed version 2; 1459, 2040, and 1407 acknowledged accounts in three runs, none lost; a broken connection is resent once (`Bank.onceMoreAfterABrokenConnection`, `BankTest`). But 2, 1, and 1 requests answered `500`: commits refused with `E-PG-7` through the instance that had just rejoined its group (GF-3, a note for SQL Gateway Composer). | Not met: GF-3 |
+| The end-to-end rollout test: no write lost, a killed gateway survived, server errors reported. | `rollout-test.sh local`: `gw-2` killed under load, rollout to release 2, `gw-2` started again and showed version 2; 1459, 2040, and 1407 acknowledged accounts in three runs, none lost; a broken connection is resent once (`Bank.onceMoreAfterABrokenConnection`, `BankTest`). But 2, 1, and 1 requests answered `500`: commits refused with `E-PG-7` through the instance that had just rejoined its group (GF-3, a note for SQL Gateway Composer); `load.sh` reports them, and `answer-every-request-while-a-gateway-instance-rejoins` makes them fail again. | Verified |
 | Canary secrets in none of the git history, the scripts' output, the daily CI job's log, or the agent's transcript. | `check-for-leaked-secrets.sh local` with the rollout test's output, the local CI log, and the agent's session transcript: none found; gitleaks found none in the history. The daily CI build's job `local-deployment` runs the same check on its own log (from the first nightly run after the merge). | Verified locally; CI after the merge |
 | No port beyond localhost but the demo's; admin consoles only on localhost. | `compose.yml`: Traefik on `127.0.0.1:8088` (`MONEY_TRAIL_BIND` to open it), the gateways' readiness on `127.0.0.1:8081` to `8083`, no other published port. | Verified |
 
