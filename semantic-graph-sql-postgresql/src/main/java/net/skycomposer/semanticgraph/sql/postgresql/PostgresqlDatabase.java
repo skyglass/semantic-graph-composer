@@ -48,6 +48,12 @@ public final class PostgresqlDatabase implements SqlDatabase {
     }
 
     @Override
+    public Optional<String> versionGuardCheck(final SemanticModel model, final String concept,
+            final Optional<String> schema, final int generation) {
+        return new AggregateStatementTranslator(dialect(), schema).guardCheck(model.requireConcept(concept), generation);
+    }
+
+    @Override
     public AggregateStatements aggregateStatements(final SemanticModel model, final String concept,
             final Optional<String> schema, final Set<String> leftOut, final int generation) {
         return new AggregateStatementTranslator(dialect(), schema).translate(model, model.requireConcept(concept),

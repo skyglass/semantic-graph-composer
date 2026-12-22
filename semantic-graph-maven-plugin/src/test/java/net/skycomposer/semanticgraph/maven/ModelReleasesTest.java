@@ -21,6 +21,7 @@ import net.skycomposer.semanticgraph.model.Relationship;
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.change.ChangeKind;
 import net.skycomposer.semanticgraph.sql.postgresql.PostgresqlDatabase;
+import net.skycomposer.semanticgraph.sql.spi.SqlDatabase;
 
 class ModelReleasesTest {
     private static final String V1 = "db/migration/semanticgraph/V1__semantic_graph_1_0.sql";
@@ -165,6 +166,7 @@ class ModelReleasesTest {
     }
 
     // [utest -> dsn~released-models-keep-their-schema-generation~1]
+    // [utest -> dsn~stale-asynchronous-saves-refused-at-apply~1]
     @Test
     void keepsAMigrationOfAnEarlierSchemaGenerationAndAddsWhatTheNewerOneBringsInTheNextVersion() throws IOException {
         final Concept account = new Concept("Account", "x.Account", ConceptKind.AGGREGATE, "", "", List.of(),
@@ -176,7 +178,8 @@ class ModelReleasesTest {
         releases("1").release(model);
         // Release 1 as a library of the first schema generation wrote it: no generation recorded, no event table.
         final Path released = resources().resolve(MODEL_1_0);
-        Files.writeString(released, Files.readString(released).replace("  \"schemaGeneration\" : 3,\n", ""));
+        Files.writeString(released, Files.readString(released).replace("  \"schemaGeneration\" : "
+                + SqlDatabase.SCHEMA_GENERATION + ",\n", ""));
         Files.writeString(resources().resolve(V1), new PostgresqlDatabase().migration(model, 1));
         assertThat(releases("2").releasedModels().getFirst().generation()).isOne();
 
@@ -189,8 +192,12 @@ class ModelReleasesTest {
                 .contains("CREATE TABLE IF NOT EXISTS \"account_event\"", "ALTER TABLE \"account\" ADD COLUMN IF NOT "
                         + "EXISTS \"deleted_at\" TIMESTAMP WITH TIME ZONE").doesNotContain("CREATE TABLE IF NOT EXISTS "
                         + "\"account\"");
+        // The guard moved into the migration (generation 4), so an unchanged model of a new library gets it there.
+        assertThat(resources().resolve("db/migration/semanticgraph/V2__semantic_graph_1_1.sql")).content()
+                .contains("semantic_graph_version_guard_1", "CREATE TRIGGER \"account_version_guard\"",
+                        "CREATE TRIGGER \"account_insert_guard\"");
         assertThat(resources().resolve("META-INF/semantic-graph/releases/model-1.1.json")).content()
-                .contains("\"schemaGeneration\" : 3");
+                .contains("\"schemaGeneration\" : " + SqlDatabase.SCHEMA_GENERATION);
         assertThat(releases("3").release(model).kind()).isEqualTo(ChangeKind.UNCHANGED);
     }
 }

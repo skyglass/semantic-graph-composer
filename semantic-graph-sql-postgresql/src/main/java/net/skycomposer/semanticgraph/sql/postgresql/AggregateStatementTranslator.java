@@ -146,6 +146,40 @@ public final class AggregateStatementTranslator {
     }
 
     /**
+     * @param concept    an aggregate
+     * @param generation the schema generation of its table
+     * @return its version guard as {@link #guard} writes it, when it has asynchronous writes and a version and is not
+     *         append-only; the migration of the generation that has the guards creates it (ADR-36)
+     */
+    // [impl -> dsn~stale-asynchronous-saves-refused-at-apply~1]
+    Optional<String> versionGuard(final Concept concept, final int generation) {
+        return Names.keepsTombstones(concept) ? concept.versionAttribute().map(Names::column)
+                .map(version -> guard(concept, version, generation >= SqlDatabase.TOMBSTONES_GENERATION))
+                : Optional.empty();
+    }
+
+    /**
+     * @param concept    an aggregate
+     * @param generation the schema generation of its table
+     * @return a query that answers whether its table has the guard this library writes: the function of this version,
+     *         with its own SQLSTATEs, and the triggers that call it; empty when the aggregate has no guard
+     */
+    // [impl -> dsn~stale-asynchronous-saves-refused-at-apply~1]
+    Optional<String> guardCheck(final Concept concept, final int generation) {
+        if (!Names.keepsTombstones(concept)) {
+            return Optional.empty();
+        }
+        final String table = Names.table(concept);
+        final String function = this.schema.map(name -> q(name) + ".").orElse("") + GUARD_FUNCTION + "()";
+        final String version = concept.versionAttribute().map(Names::column).orElseThrow();
+        final String trigger = "EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = to_regclass('" + qualified(table)
+                + "') AND tgfoid = to_regprocedure('" + function + "') AND tgname = '";
+        return Optional.of("SELECT COALESCE(position('" + DELETED_SQLSTATE + "' IN (SELECT prosrc FROM pg_proc WHERE oid "
+                + "= to_regprocedure('" + function + "'))), 0) > 0 AND " + trigger + table + "_" + version + "_guard')"
+                + (generation >= SqlDatabase.TOMBSTONES_GENERATION ? " AND " + trigger + table + "_insert_guard')" : ""));
+    }
+
+    /**
      * The version guard of an aggregate with asynchronous writes, one idempotent statement: a trigger on its table that
      * refuses an update that writes the version column with anything but the stored version plus one. An asynchronous
      * save has no row count, so without it a stale save would change nothing at apply and no one would know; with it

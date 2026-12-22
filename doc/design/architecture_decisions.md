@@ -539,9 +539,15 @@ that refuses a row whose version is not the stored version plus one (`E-SGR-SQL-
 names the identity only. The gateway keeps the refused transaction as a dead letter with its idempotency key and applies
 none of its writes, so a booking is applied whole or not at all. An asynchronous delete first sets the next version,
 which the guard checks, then deletes at it. An update that does not write the version column, such as a migration's
-backfill, passes. The guard is one idempotent `DO` statement under an advisory lock, created by
-`SemanticGraphRepositories.guardVersions()` (or by a repository asked for outside a transaction) on a connection of its
-own, committed at once (in autocommit until GF-1 was fixed in the pinned gateway, OI-14).
+backfill, passes. The guard is one idempotent `DO` statement under an advisory lock. From schema generation 4 (ADR-39) the
+generated migration creates it, with the table of a new aggregate or for every released table when the generation
+advances, so it is reviewed, recorded by Flyway, and needs no right of the application's login; the application's start
+(`SemanticGraphRepositories.guardVersions()`, or a repository asked for outside a transaction) only checks that each
+table has the guard function of this library's version and its triggers, and refuses to start without them
+(`E-SGR-SPR-24`). A changed guard body is the next function version and the next schema generation, which a unit test
+of its digest enforces, so the next migration brings it also without a model change. Repositories of an earlier
+generation still create the guard at start, on a connection of their own, committed at once, and leave a guard the
+migration created in place (GH-63, maintainer, 2026-12-22).
 `SemanticGraphRepositories.outcome(key)` reads the outcome of the key from the gateway (its dead letters until GH-40)
 and answers `E-SGR-SPR-7` for a conflict,
 `E-SGR-SPR-8` for another refusal, so the application finds the aggregates again and saves anew, never resending the
@@ -695,7 +701,7 @@ A released migration never changes (ADR-23, `E-SGR-MIG-6`), but a newer library 
 the event tables of ADR-38 are the first case, since a model released before them already had events. The library
 therefore numbers what its SQL module writes as a schema generation (`SqlDatabase.SCHEMA_GENERATION`: 1, tables, link
 tables, and indexes; 2, also the event tables; 3, also the column `deleted_at` of the tables of aggregates with
-asynchronous writes and a version, the mark of a tombstone, GH-44), and every released model records the generation its migration was
+asynchronous writes and a version, the mark of a tombstone, GH-44; 4, the version guards in the migration, GH-63), and every released model records the generation its migration was
 written with (`schemaGeneration` in `model-<major>.<minor>.json`; a file without it is generation 1). The build writes
 every released migration again with its recorded generation, so it stays as released, and the next migration both
 applies the model's change and brings the released tables up to the current generation, such as the event tables of

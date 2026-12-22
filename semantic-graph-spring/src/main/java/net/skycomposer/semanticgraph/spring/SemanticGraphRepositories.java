@@ -27,6 +27,7 @@ import net.skycomposer.semanticgraph.hibernate.SemanticGraphHibernateProperties;
 import net.skycomposer.semanticgraph.model.Concept;
 import net.skycomposer.semanticgraph.model.ConceptKind;
 import net.skycomposer.semanticgraph.model.ErrorMessage;
+import net.skycomposer.semanticgraph.model.Names;
 import net.skycomposer.semanticgraph.model.SemanticGraphException;
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.sql.spi.AggregateStatements;
@@ -561,15 +562,65 @@ public final class SemanticGraphRepositories {
      */
     // [impl -> dsn~stale-asynchronous-saves-refused-at-apply~1]
     public SemanticGraphRepositories guardVersions() {
+        final List<String> unguarded = new ArrayList<>();
         for (final Concept concept : this.model.concepts()) {
             // An append-only aggregate needs no guard: its trigger refuses every change (ADR-43).
             if (concept.kind() == ConceptKind.AGGREGATE && concept.asynchronousWrites() && !concept.appendOnly()) {
-                this.database.aggregateStatements(this.model, concept.name(), this.schema, leftOut(concept),
-                        this.schemaGeneration).guard()
-                        .ifPresent(guard -> guard(concept.name(), guard));
+                if (this.schemaGeneration >= SqlDatabase.GUARDS_GENERATION) {
+                    if (!hasGuard(concept.name())) {
+                        unguarded.add(Names.table(concept));
+                    }
+                } else {
+                    this.database.aggregateStatements(this.model, concept.name(), this.schema, leftOut(concept),
+                            this.schemaGeneration).guard()
+                            .ifPresent(guard -> guard(concept.name(), guard));
+                }
             }
         }
+        if (!unguarded.isEmpty()) {
+            throw unguarded(unguarded);
+        }
         return this;
+    }
+
+    /**
+     * Checks, once for these repositories, that the migration gave an aggregate's table its version guard; from the
+     * schema generation that creates the guards in the migration, the repositories send no DDL (ADR-36).
+     *
+     * @param concept the aggregate
+     * @return whether its table has the guard this library writes
+     */
+    // [impl -> dsn~stale-asynchronous-saves-refused-at-apply~1]
+    private boolean hasGuard(final String concept) {
+        if (this.guarded.contains(concept)) {
+            return true;
+        }
+        final Optional<String> check = this.database.versionGuardCheck(this.model, concept, this.schema,
+                this.schemaGeneration);
+        if (check.isEmpty()) {
+            return true;
+        }
+        try (Connection connection = this.dataSource.getConnection(); Statement statement = connection.createStatement();
+                ResultSet answer = statement.executeQuery(check.get())) {
+            final boolean guarded = answer.next() && answer.getBoolean(1);
+            if (guarded) {
+                this.guarded.add(concept);
+            }
+            return guarded;
+        } catch (final SQLException exception) {
+            throw new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-9", "Checking the version guard of the table of "
+                    + "the " + concept + " failed: " + exception.getMessage() + ".", "Run the generated migrations "
+                            + "before the application starts, and let the application's login read the catalog."),
+                    exception);
+        }
+    }
+
+    private static SemanticGraphException unguarded(final List<String> tables) {
+        return new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-24", "The tables " + tables + " have no version "
+                + "guard of this library's version, so a stale asynchronous save would be lost unnoticed; the "
+                + "repositories create no guard themselves.", "Run the generated migration of this library's version "
+                        + "(V<n>__semantic_graph_<major>_<minor>.sql) through Flyway before the application starts; "
+                        + "rebuild the client so its build writes that migration when the library changed."));
     }
 
     /**
@@ -580,6 +631,12 @@ public final class SemanticGraphRepositories {
      * @param guard   its version guard
      */
     void guard(final String concept, final String guard) {
+        if (this.schemaGeneration >= SqlDatabase.GUARDS_GENERATION) {
+            if (!hasGuard(concept)) {
+                throw unguarded(List.of(Names.table(this.model.requireConcept(concept))));
+            }
+            return;
+        }
         if (!this.guarded.add(concept)) {
             return;
         }

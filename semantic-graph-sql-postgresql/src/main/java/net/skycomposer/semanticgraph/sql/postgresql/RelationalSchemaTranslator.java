@@ -200,6 +200,17 @@ public final class RelationalSchemaTranslator {
             }
         }
         for (final Concept concept : change.next().concepts()) {
+            // A table the change did not create gets its version guard when the next generation creates the guards in
+            // the migration and the released one did not, or when its aggregate came to need a guard only now.
+            final boolean created = change.steps().stream().anyMatch(step -> step instanceof AddConcept add
+                    && add.concept().name().equals(concept.name()));
+            final boolean hadGuard = released >= SqlDatabase.GUARDS_GENERATION && change.previous().concept(
+                    concept.name()).filter(Names::keepsTombstones).isPresent();
+            if (next >= SqlDatabase.GUARDS_GENERATION && concept.stored() && !created && !hadGuard) {
+                versionGuard(concept, next).ifPresent(statements::add);
+            }
+        }
+        for (final Concept concept : change.next().concepts()) {
             final boolean hadTable = released >= EVENT_TABLES && !change.previous().eventsOf(concept.name()).isEmpty();
             if (next >= EVENT_TABLES && !change.next().eventsOf(concept.name()).isEmpty() && !hadTable) {
                 statements.add(eventTable(concept));
@@ -309,6 +320,9 @@ public final class RelationalSchemaTranslator {
                 + "\n)");
         statements.addAll(indexes);
         statements.addAll(links);
+        if (generation >= SqlDatabase.GUARDS_GENERATION) {
+            versionGuard(concept, generation).ifPresent(statements::add);
+        }
         if (concept.appendOnly()) {
             statements.add(appendOnlyFunction());
             for (final String own : appendOnlyTables(model, concept)) {
@@ -369,6 +383,12 @@ public final class RelationalSchemaTranslator {
         return "CREATE OR REPLACE TRIGGER " + q(table + "_append_only") + " BEFORE UPDATE OR DELETE ON "
                 + qualified(table) + " FOR EACH ROW EXECUTE FUNCTION " + qualifiedFunction(APPEND_ONLY_FUNCTION)
                 + "()";
+    }
+
+    /** The version guard of an aggregate with asynchronous writes, as the repositories created it before (ADR-36). */
+    // [impl -> dsn~stale-asynchronous-saves-refused-at-apply~1]
+    private Optional<String> versionGuard(final Concept concept, final int generation) {
+        return new AggregateStatementTranslator(this.dialect, this.schema).versionGuard(concept, generation);
     }
 
     private String qualifiedFunction(final String function) {
