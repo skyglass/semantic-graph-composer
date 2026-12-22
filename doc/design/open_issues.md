@@ -30,10 +30,6 @@
 * The application as configuration data (`research-applying-a-changed-specification-without-redeployment`, question
   7): answered (handoff of SQL Gateway Composer, maintainer, 2026-12-18): a replicable schema of the application, never the gateway's configuration database;
   replicable schemas are the gateway's second phase.
-* Multi-tenant administration for the workspace studio (ADR-27, OI-10): an administration API that adds and removes a
-  schema configuration and maps an OpenID client's tokens to a database role limited to that schema, without a
-  restart, and refuses a statement of one workspace's login on another workspace's schema.
-
 * A policy enforcement point: the gateway could read the ODRL policies the library publishes with the ontology
   (`attach-governance-policies-to-concepts-and-attributes`) and refuse or mask a statement that reads governed data
   without the right grant, the way the book's governance sidecar runs beside a data product (chapter 11).
