@@ -32,6 +32,7 @@ translated into SQL and into Apache AGE's property graph, with Hibernate and Spr
 * GH-48: Keep the Gateway Log of Every Integration Test Class
 * GH-52: Declare Enumerations in the Semantic Model
 * GH-55: Deploy the Demo and Its Gateways through a Safe Pipeline
+* GH-57: Use Money Trail in the Browser (and run the local deployment on one gateway instance)
 
 ## Refactoring
 
