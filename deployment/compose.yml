@@ -165,11 +165,15 @@ services:
     environment:
       # money-trail.release, the release this instance runs
       MONEYTRAIL_RELEASE: ${MONEY_TRAIL_RELEASE_1:-1}
+      # money-trail.demo-data, the page's Clean up data and Rebuild data buttons: off unless MONEY_TRAIL_DEMO_DATA=true
+      MONEYTRAIL_DEMODATA: ${MONEY_TRAIL_DEMO_DATA:-false}
   money-trail-2:
     <<: *money-trail
     environment:
       # money-trail.release, the release this instance runs
       MONEYTRAIL_RELEASE: ${MONEY_TRAIL_RELEASE_2:-1}
+      # money-trail.demo-data, the page's Clean up data and Rebuild data buttons: off unless MONEY_TRAIL_DEMO_DATA=true
+      MONEYTRAIL_DEMODATA: ${MONEY_TRAIL_DEMO_DATA:-false}
 
 volumes:
   pg-config-data:

@@ -114,4 +114,58 @@ on('read-report', async (form) => {
   });
 });
 
+// The data tools: the service offers them only when its deployment turned them on (money-trail.demo-data); the
+// header's toggle shows or hides them, and the page remembers the choice.
+const dataTools = async () => {
+  const answer = await call('GET', '/demo-data').catch(() => null);
+  if (!answer || answer.status !== 200 || !answer.body.enabled) {
+    return;
+  }
+  const toggle = document.getElementById('show-data-tools');
+  const section = document.getElementById('data-tools');
+  document.getElementById('data-tools-toggle').hidden = false;
+  toggle.checked = localStorage.getItem('money-trail.data-tools') !== 'hidden';
+  section.hidden = !toggle.checked;
+  toggle.addEventListener('change', () => {
+    section.hidden = !toggle.checked;
+    localStorage.setItem('money-trail.data-tools', toggle.checked ? 'shown' : 'hidden');
+  });
+};
+
+const tool = (id, ask, run, done) => document.getElementById(id).addEventListener('click', async () => {
+  if (ask && !window.confirm(ask)) {
+    return;
+  }
+  const buttons = document.querySelectorAll('#data-tools button');
+  buttons.forEach((button) => { button.disabled = true; });
+  show('data-tools-answer', 'Working: through the gateway...', 'pending');
+  try {
+    const answer = await run();
+    show('data-tools-answer', answer.status === 200 ? done(answer.body) : 'Refused: ' + reason(answer.body),
+      answer.status === 200 ? 'booked' : 'refused');
+  } catch (failed) {
+    show('data-tools-answer', 'Refused: the service did not answer (' + failed.message + ').', 'refused');
+  } finally {
+    buttons.forEach((button) => { button.disabled = false; });
+    document.getElementById('report').replaceChildren();
+    askRelease();
+  }
+});
+
+tool('clean-up-data', 'Delete every account and transfer?', () => call('DELETE', '/demo-data'),
+  (body) => 'Cleaned up: ' + body.removed + ' rows deleted.');
+
+tool('rebuild-data', 'Delete every account and transfer, and write the sample data again?',
+  () => call('POST', '/demo-data', {}),
+  (body) => {
+    // Fill the forms with the new sample accounts, so the next transfer or look-up uses them.
+    const [first, second] = body.accounts;
+    document.querySelector('#send-transfer [name=source]').value = first;
+    document.querySelector('#send-transfer [name=target]').value = second;
+    document.querySelector('#look-up-balance [name=accountNumber]').value = first;
+    return 'Rebuilt at release ' + body.release + ': ' + body.removed + ' rows deleted, ' + body.accountsOpened
+      + ' accounts opened (' + body.accounts.join(', ') + '), ' + body.transfersBooked + ' transfers booked.';
+  });
+
 askRelease();
+dataTools();

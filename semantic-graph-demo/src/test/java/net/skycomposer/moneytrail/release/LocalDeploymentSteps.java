@@ -28,4 +28,15 @@ public class LocalDeploymentSteps {
                 .toList();
         assertThat(published).isNotEmpty().allSatisfy(line -> assertThat(line).startsWith("- \"" + address + ":"));
     }
+
+    // [at -> scn~clean-up-and-rebuild-the-demo-data.turns-the-tools-on-in-the-local-deployment-only-when-asked~1]
+    @Then("every Money Trail instance takes its data tools from {string}, off by default")
+    public void dataToolsFrom(final String variable) {
+        final long instances = this.compose.stream().filter(line -> line.matches("  money-trail-\\d+:")).count();
+        final List<String> toggles = this.compose.stream().map(String::strip)
+                .filter(line -> line.startsWith("MONEYTRAIL_DEMODATA:")).toList();
+        assertThat(instances).isPositive();
+        assertThat(toggles).hasSize((int) instances)
+                .allSatisfy(line -> assertThat(line).isEqualTo("MONEYTRAIL_DEMODATA: ${" + variable + ":-false}"));
+    }
 }
