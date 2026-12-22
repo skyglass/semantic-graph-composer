@@ -38,5 +38,16 @@
   (`attach-governance-policies-to-concepts-and-attributes`) and refuse or mask a statement that reads governed data
   without the right grant, the way the book's governance sidecar runs beside a data product (chapter 11).
 
+* Values drawn per row in a set-based write (maintainer, 2026-12-22, pre-merge check of PR #62): intake refuses
+  `gen_random_uuid()` or `random()` in `INSERT ... SELECT` or a multi-row `UPDATE` (`E-PG-18`). It could pin
+  them instead: pin one seed at intake, as it pins one drawn value today, and rewrite each per-row call into a
+  deterministic function of the seed and the row's key, such as `md5($seed || staging.external_id)::uuid` for
+  `gen_random_uuid()` and a number from `md5($seed || key)` for `random()`. Every database computes the same values,
+  since the source rows of an exclusive schema are the same at the write's place in the log, and the log keeps one seed
+  per write. It needs a stable row key (the source's primary key from the catalog, or an `ORDER BY` on a unique key
+  the gateway requires); `nextval()` per row stays refused, since the number of rows is unknown at intake.
+  Materializing the rows at intake was not chosen: the log grows with the rows, and intake would have to read the state
+  at the write's place in the log. The library itself never sends such a write: it binds every value.
+
 * A database provider for a native graph database (openCypher or ISO GQL) would let the graph leave PostgreSQL; until
   then the graph is Apache AGE behind the PostgreSQL provider (ADR-7).
