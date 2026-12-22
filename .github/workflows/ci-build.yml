@@ -15,6 +15,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  secrets:
+    # The repository's secret gate (ADR-47, dsn~a-secret-is-stopped-before-git~1): gitleaks at its pinned, checksum-verified
+    # version over the whole history, and the test that every gate refuses a canary secret and fails without gitleaks.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install gitleaks
+        run: scripts/install-gitleaks.sh
+      - name: Search the history for secrets
+        run: scripts/check-for-secrets.sh
+      - name: Prove every secret gate with a canary
+        run: scripts/test-secret-guard.sh
+
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -122,6 +139,8 @@ jobs:
         run: scripts/build-pinned-gateway.sh
       - name: Install the library
         run: ./mvnw -B -ntp install -DskipTests
+      - name: Install gitleaks
+        run: scripts/install-gitleaks.sh
       - name: Run the rollout test on the local deployment
         run: deployment/rollout-test.sh local 2>&1 | tee rollout-test.log
       - name: Search this job's output for the generated secrets

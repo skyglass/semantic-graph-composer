@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The canary-secret check: searches for the values of the deployment's generated secrets in the git history of this
 # checkout, in the containers' logs, and in the files named (a script's or a test's output), and runs gitleaks over the
-# history. It prints where a value was found, never the value.
+# history (scripts/check-for-secrets.sh), failing when gitleaks is missing. It prints where a value was found, never the value.
 #
 # Usage: deployment/check-for-leaked-secrets.sh <target> [file]...
 set -euo pipefail
@@ -30,13 +30,10 @@ search "the containers' logs" "$work/logs"
 for file in "$@"; do
     search "$file" "$file"
 done
-scanned="gitleaks found none"
-if ! command -v gitleaks > /dev/null; then
-    # The CI build installs it with guard-the-repository-against-leaked-secrets.
-    scanned="gitleaks is not installed, so it did not run"
-elif ! gitleaks git "$ROOT" --no-banner --redact --log-level error > "$work/gitleaks" 2>&1; then
-    echo "gitleaks found a leak in the git history: run gitleaks git --redact -v." >&2
+# gitleaks over the history, which fails when gitleaks is missing (scripts/install-gitleaks.sh installs it).
+if ! "$ROOT/scripts/check-for-secrets.sh" > "$work/gitleaks" 2>&1; then
+    cat "$work/gitleaks" >&2
     found=1
 fi
 if ((found)); then exit 1; fi
-log "No secret of the local deployment is in the git history, the containers' logs, or $# more files; $scanned."
+log "No secret of the local deployment is in the git history, the containers' logs, or $# more files; gitleaks found none."

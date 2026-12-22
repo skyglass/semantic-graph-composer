@@ -4,3 +4,16 @@ target/
 *.iml
 .vscode/
 __pycache__/
+# Secret-bearing files never enter the repository (ADR-47); only their *.example templates do.
+.ssh/
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+*.pem
+*.key
+*.p12
+.env
+.env.*
+!.env.example
