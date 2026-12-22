@@ -106,6 +106,11 @@ public class Bank {
 
     private Optional<SaveOutcome> transferOnce(final UUID transferId, final String source, final String target,
             final BigDecimal amount) {
+        // A resend after a lost answer finds the transfer booked: booking it again would read the accounts at their
+        // new versions, a different transaction under the same key, which the gateway refuses (E-SGC-131).
+        if (stored(transferId) > 0) {
+            return Optional.of(SaveOutcome.APPLIED);
+        }
         final Optional<Account> paying = accounts().findById(source);
         final Optional<Account> receiving = accounts().findById(target);
         if (paying.isEmpty() || receiving.isEmpty()) {

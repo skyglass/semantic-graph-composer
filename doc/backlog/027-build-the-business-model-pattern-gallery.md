@@ -39,6 +39,10 @@ gallery is also the test bench of the library: a pattern it cannot express is a 
 * **Security:** the gallery runs locally and in CI with made-up data; it has no login of its own in this phase and
   binds to localhost.
 
+* **One deployment for every demo (maintainer, 2026-12-22):** `deployment/` takes the client application as a
+  parameter (its image, its release setting, and its schema and login) before the first gallery demo, so each demo's
+  pipeline ends with `publish-and-redeploy.sh local <release>` on the same gateways as Money Trail.
+
 ## Dependencies
 
 * `persist-aggregates-through-the-gateway` (GH-19, done)
