@@ -125,12 +125,14 @@ public class Bank {
      */
     public Optional<SaveOutcome> transfer(final UUID transferId, final String source, final String target,
             final BigDecimal amount) {
-        // A resend has the same identity, so the gateway takes the transfer once.
-        return onceMoreAfterABrokenConnection(() -> transferOnce(transferId, source, target, amount));
+        // A resend has the same identity and the same booking time, chosen once here, so it is the same transaction and
+        // the gateway takes it once; a time read in each attempt would be another transaction under the same key.
+        final Instant bookedAt = Instant.now();
+        return onceMoreAfterABrokenConnection(() -> transferOnce(transferId, source, target, amount, bookedAt));
     }
 
     private Optional<SaveOutcome> transferOnce(final UUID transferId, final String source, final String target,
-            final BigDecimal amount) {
+            final BigDecimal amount, final Instant bookedAt) {
         // A resend after a lost answer finds the transfer booked: booking it again would read the accounts at their
         // new versions, a different transaction under the same key, which the gateway refuses (E-SGC-131).
         if (stored(transferId) > 0) {
@@ -141,7 +143,7 @@ public class Bank {
         if (paying.isEmpty() || receiving.isEmpty()) {
             return Optional.empty();
         }
-        final Booking booking = new Booking(transferId, paying.get(), receiving.get(), amount, Instant.now());
+        final Booking booking = new Booking(transferId, paying.get(), receiving.get(), amount, bookedAt);
         this.transaction.executeWithoutResult(status -> {
             for (final Object change : booking.changes()) {
                 if (change instanceof final Transfer transfer) {

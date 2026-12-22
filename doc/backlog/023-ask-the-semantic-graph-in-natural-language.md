@@ -50,6 +50,7 @@ rows that answer it.
 * No question can write, or read beyond the role's rights.
 * A proposed query step that follows a relationship from the wrong end (Account owns Customer for Customer owns
   Account) is refused, naming the relationship's direction or its inverse, never answered empty (maintainer, 2026-12-18).
+* A question whose nearest facts are below the similarity threshold gets the fixed answer that the graph cannot answer it, never a guess. (maintainer, 2026-12-22)
 
 ## Tasks
 
