@@ -61,11 +61,11 @@ Read by the delivery pipeline skills (`deliver-a-request` and the steps it runs)
 * How secrets are kept from git, GitHub, and the agent: [Deploy Safely](user-guide/deploy-safely.md); on `local`,
   `deployment/secrets.sh` generates them once into `~/.local/state/semantic-graph/local/secrets` (owner only) and
   never prints them; `deployment/check-for-leaked-secrets.sh local` is the canary check
-* Gateway instances: `gw-1`, `gw-2`, `gw-3`, one instance group (Raft needs a majority, so one can stop), with their
-  configuration database `pg-config` and the transaction log in SeaweedFS; readiness `/actuator/health/readiness` of
-  each, on `localhost:8081` to `8083`
+* Gateway instance: `gw-1`, one instance alone (SQL Gateway Composer supports several instances only later), with
+  its configuration database `pg-config` and the transaction log in SeaweedFS; readiness `/actuator/health/readiness`
+  on `localhost:8081`
 * Databases behind the gateway: `pg-reference` (PostgreSQL 18 with Apache AGE, TLS only)
-* Schema version query, through each gateway instance: `deployment/schema-version.sh local <gateway>`, which runs
+* Schema version query, through the gateway: `deployment/schema-version.sh local <gateway>`, which runs
   `SELECT max(version::int) FROM money_trail.semantic_graph_schema_history WHERE success` as Money Trail's login
 * Smoke checks after the rollout: `deployment/smoke.sh local <release>`; the write load: `deployment/load.sh local
   start|stop|check`

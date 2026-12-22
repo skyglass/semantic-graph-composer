@@ -67,6 +67,11 @@ public class Bank {
         return this.release.release();
     }
 
+    /** @return whether this release answers the reports, which read the columns release 2 adds */
+    public boolean reportsAvailable() {
+        return Integer.parseInt(this.release.release()) >= 2;
+    }
+
     /**
      * Opens a personal account with money on it and waits until the gateway applied it.
      *

@@ -1,7 +1,7 @@
 # The local deployment of Money Trail and its gateways (backlog issue
 # deploy-the-demo-and-its-gateways-through-a-safe-pipeline): Traefik in front of two instances of Money Trail's service,
-# which reach the reference database through three SQL Gateway Composer instances in one instance group (Raft needs a
-# majority, so one instance can stop), with their configuration database and the transaction log in SeaweedFS.
+# which reach the reference database through one SQL Gateway Composer instance (several instances come with SQL Gateway
+# Composer's support for them), with its configuration database and the transaction log in SeaweedFS.
 # Run it with deployment/start.sh local all, never by hand: the scripts generate the secrets this file mounts and set
 # SECRETS. Only Money Trail answers beyond this machine; every admin port is bound to localhost.
 name: semantic-graph-local
@@ -13,7 +13,7 @@ x-healthcheck-http: &health
   start_period: 20s
 
 x-gateway: &gateway
-  # Every container has a memory limit: the whole deployment needs about 3.5 GiB.
+  # Every container has a memory limit: the whole deployment needs about 2.3 GiB.
   mem_limit: 640m
   image: semantic-graph-local/sgc-gateway:${SGC_VERSION:-0.1.2}
   command:
@@ -49,7 +49,7 @@ x-money-trail: &money-trail
     - -jar
     - /app/money-trail.jar
     - --spring.config.import=configtree:/run/secrets/
-    - --spring.datasource.url=jdbc:postgresql://gw-1:5432,gw-2:5432,gw-3:5432/semantic_graph?sslmode=verify-full&sslrootcert=/run/secrets/ca.pem&channelBinding=disable&targetServerType=any&loadBalanceHosts=true
+    - --spring.datasource.url=jdbc:postgresql://gw-1:5432/semantic_graph?sslmode=verify-full&sslrootcert=/run/secrets/ca.pem&channelBinding=disable
     - --spring.datasource.username=money_trail
   volumes:
     - ${SECRETS:?}/money-trail:/run/secrets:ro,z
@@ -74,7 +74,8 @@ services:
       - --providers.file.filename=/etc/traefik/money-trail.yml
       - --ping=true
     ports:
-      - "${MONEY_TRAIL_BIND:-127.0.0.1}:${MONEY_TRAIL_PORT:-8088}:80"
+      # On this machine only, until the token login exists (log-the-client-in-to-the-gateway-with-its-users-tokens).
+      - "127.0.0.1:${MONEY_TRAIL_PORT:-8088}:80"
     volumes:
       - ./local/traefik.yml:/etc/traefik/money-trail.yml:ro,z
     healthcheck:
@@ -159,26 +160,6 @@ services:
       - ${SECRETS:?}/gateway:/run/secrets:ro,z
       - ./local/gateway.properties:/config/gateway.properties:ro,z
       - gw-1-data:/var/lib/sgc-gateway
-  gw-2:
-    <<: *gateway
-    environment:
-      SGC_GATEWAY_INSTANCE_GROUP_INSTANCE_ID: gw-2
-    ports:
-      - "127.0.0.1:8082:8080"
-    volumes:
-      - ${SECRETS:?}/gateway:/run/secrets:ro,z
-      - ./local/gateway.properties:/config/gateway.properties:ro,z
-      - gw-2-data:/var/lib/sgc-gateway
-  gw-3:
-    <<: *gateway
-    environment:
-      SGC_GATEWAY_INSTANCE_GROUP_INSTANCE_ID: gw-3
-    ports:
-      - "127.0.0.1:8083:8080"
-    volumes:
-      - ${SECRETS:?}/gateway:/run/secrets:ro,z
-      - ./local/gateway.properties:/config/gateway.properties:ro,z
-      - gw-3-data:/var/lib/sgc-gateway
   money-trail-1:
     <<: *money-trail
     environment:
@@ -195,5 +176,3 @@ volumes:
   pg-reference-data:
   seaweedfs-data:
   gw-1-data:
-  gw-2-data:
-  gw-3-data:

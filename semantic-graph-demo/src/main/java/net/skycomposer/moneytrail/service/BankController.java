@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -27,6 +28,9 @@ import net.skycomposer.semanticgraph.spring.SaveOutcome;
  * Money Trail's HTTP endpoints. A write answers once the gateway applied it: {@code 201} or {@code 200} when it
  * did, {@code 202} while it is still pending, {@code 409} when the gateway refused it or the library refuses it, such
  * as a transfer at release 1, whose transfers have no version to key an asynchronous write with (E-SGR-SPR-14).
+ * Writes take JSON only: a page of another site can send a form without asking, but the browser asks the service
+ * before it sends JSON there, and the service allows no other site (no CORS configuration), so such a write never
+ * arrives.
  */
 @RestController
 public class BankController {
@@ -49,7 +53,7 @@ public class BankController {
      * @param account the account to open: its number and the money it holds
      * @return the account and what became of its write
      */
-    @PostMapping("/accounts")
+    @PostMapping(path = "/accounts", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> open(@RequestBody final OpenAccount account) {
         if (account.accountNumber() == null || account.accountNumber().isBlank() || account.balance() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An account needs accountNumber and balance.");
@@ -76,7 +80,7 @@ public class BankController {
      * @param transfer   the paying and the receiving account, and the money sent
      * @return the transfer and what became of its booking
      */
-    @PutMapping("/transfers/{transferId}")
+    @PutMapping(path = "/transfers/{transferId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> transfer(@PathVariable final UUID transferId,
             @RequestBody final SendTransfer transfer) {
         if (transfer.source() == null || transfer.target() == null || transfer.amount() == null
@@ -108,6 +112,11 @@ public class BankController {
     public List<Map<String, Object>> report(@PathVariable final String name) {
         if (!REPORT.matcher(name).matches()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "The bank has no report " + name + ".");
+        }
+        if (!this.bank.reportsAvailable()) {
+            // Release 1's transfers have no version, and the reports read the columns release 2 adds.
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The reports come with release 2; this instance runs"
+                    + " release " + this.bank.release() + ". Reload once the rollout to release 2 finished.");
         }
         return this.bank.report(name);
     }

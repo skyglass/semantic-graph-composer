@@ -47,6 +47,7 @@ public class MoneyTrailServiceSteps {
     private String service;
     private String releaseTwo;
     private HttpResponse<String> answer;
+    private String page;
     private final List<Integer> answers = new ArrayList<>();
     private UUID transfer;
     private final AtomicBoolean writing = new AtomicBoolean();
@@ -192,6 +193,115 @@ public class MoneyTrailServiceSteps {
         assertThat(first.statusCode()).as(first.body()).isEqualTo(200);
         transfer(this.releaseTwo, booked, source, target, amount);
         assertThat(get(this.releaseTwo + "/transfers/" + booked).get("stored").asInt()).isEqualTo(1);
+    }
+
+    // [at -> scn~use-money-trail-in-the-browser.serves-the-page-on-the-services-endpoints~1]
+    @When("the clerk opens the page")
+    public void opensThePage() throws IOException, InterruptedException {
+        this.page = page(this.service);
+    }
+
+    @Then("the page lets the clerk open an account, send a transfer, look up a balance, and read a report")
+    public void pageHasEveryAction() {
+        assertThat(this.page).contains("id=\"open-account\"", "id=\"send-transfer\"", "id=\"look-up-balance\"",
+                "id=\"read-report\"");
+    }
+
+    @And("every action of the page calls an endpoint of the service")
+    public void actionsCallTheService() throws IOException, InterruptedException {
+        assertThat(script(this.service)).contains("'/release'", "'/accounts'", "'/accounts/'", "'/transfers/'",
+                "'/reports/'");
+    }
+
+    // [at -> scn~use-money-trail-in-the-browser.shows-a-transfer-pending-until-it-is-booked~1]
+    @When("the clerk asks for a transfer the bank does not store yet")
+    public void asksForATransferNotStored() {
+        this.transfer = UUID.randomUUID();
+    }
+
+    @Then("the service answers that it stores it {int} times, which the page shows as pending")
+    public void storedNotYet(final int times) throws IOException, InterruptedException {
+        assertThat(get(this.service + "/transfers/" + this.transfer).get("stored").asInt()).isEqualTo(times);
+        assertThat(script(this.service)).contains("Pending");
+    }
+
+    @And("once the clerk sent it, the service answers that it stores it once, which the page shows as booked")
+    public void storedOnceSent() throws IOException, InterruptedException {
+        final HttpResponse<String> sent = transfer(this.service, this.transfer, "MT-31", "MT-32", 30);
+        assertThat(sent.statusCode()).as(sent.body()).isIn(200, 202);
+        assertThat(get(this.service + "/transfers/" + this.transfer).get("stored").asInt()).isEqualTo(1);
+        assertThat(script(this.service)).contains("Booked");
+    }
+
+    // [at -> scn~use-money-trail-in-the-browser.shows-the-reason-of-a-refused-transfer~1]
+    @And("the page shows the reason of a refusal")
+    public void pageShowsTheReason() throws IOException, InterruptedException {
+        assertThat(script(this.service)).contains("Refused", ".detail", ".refusal");
+    }
+
+    // [at -> scn~use-money-trail-in-the-browser.names-the-release-that-answered~1]
+    @Then("the page of each instance names the release it answers: {string} and {string}")
+    public void eachPageNamesItsRelease(final String first, final String second)
+            throws IOException, InterruptedException {
+        for (final String instance : List.of(this.service, this.releaseTwo)) {
+            assertThat(page(instance)).contains("id=\"release\"");
+        }
+        assertThat(script(this.service)).contains("'/release'");
+        assertThat(get(this.service + "/release").get("release").asString()).isEqualTo(first);
+        assertThat(get(this.releaseTwo + "/release").get("release").asString()).isEqualTo(second);
+    }
+
+    // [at -> scn~use-money-trail-in-the-browser.answers-the-reports-come-with-release-two~1]
+    @When("the clerk reads the report {string}")
+    public void readsTheReport(final String report) throws IOException, InterruptedException {
+        this.answer = HTTP.send(HttpRequest.newBuilder(URI.create(this.service + "/reports/" + report)).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+
+    // [at -> scn~use-money-trail-in-the-browser.refuses-a-write-from-another-site~1]
+    @When("a page of {string} sends a form-encoded account {string}")
+    public void formFromElsewhere(final String origin, final String account) throws IOException, InterruptedException {
+        this.answer = HTTP.send(HttpRequest.newBuilder(URI.create(this.service + "/accounts"))
+                .header("Origin", origin).header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString("accountNumber=" + account + "&balance=1")).build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Then("the service answers {int}")
+    public void answers(final int status) {
+        assertThat(this.answer.statusCode()).as(this.answer.body()).isEqualTo(status);
+    }
+
+    @And("it does not allow {string} to send a write")
+    public void doesNotAllow(final String origin) throws IOException, InterruptedException {
+        // The browser asks first for a JSON write from another site, and sends it only when the answer allows it.
+        final HttpResponse<String> asked = HTTP.send(HttpRequest.newBuilder(URI.create(this.service + "/accounts"))
+                .header("Origin", origin).header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Headers", "content-type")
+                .method("OPTIONS", HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(asked.headers().firstValue("Access-Control-Allow-Origin")).isEmpty();
+    }
+
+    @And("the bank has no account {string}")
+    public void hasNoAccount(final String account) throws IOException, InterruptedException {
+        assertThat(HTTP.send(HttpRequest.newBuilder(URI.create(this.service + "/accounts/" + account)).GET().build(),
+                HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(404);
+    }
+
+    private static String page(final String service) throws IOException, InterruptedException {
+        final HttpResponse<String> page = HTTP.send(HttpRequest.newBuilder(URI.create(service + "/")).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(page.statusCode()).isEqualTo(200);
+        assertThat(page.headers().firstValue("Content-Type")).hasValueSatisfying(type -> assertThat(type)
+                .startsWith("text/html"));
+        return page.body();
+    }
+
+    private static String script(final String service) throws IOException, InterruptedException {
+        final HttpResponse<String> script = HTTP.send(HttpRequest.newBuilder(URI.create(service + "/money-trail.js"))
+                .GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(script.statusCode()).isEqualTo(200);
+        return script.body();
     }
 
     private String start(final String release) {

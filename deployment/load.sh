@@ -50,9 +50,9 @@ case "${2:-}" in
         log "$acknowledged acknowledged accounts, $lost lost; answers by status: $(cut -d' ' -f2 "$LOAD/answers" | sort | uniq -c | tr -s ' ' | tr '\n' ',')"
         failed="$(cut -d' ' -f2 "$LOAD/answers" | grep -c '^5' || true)"
         if ((failed > 0)); then
-            # Reported, not failed, until the gateway fixes GF-3: a commit through an instance that just rejoined its
-            # group is refused (answer-every-request-while-a-gateway-instance-rejoins).
-            echo "Warning: $failed requests answered a server error (GF-3)." >&2
+            # Reported, not failed: a write sent while the one gateway instance is down or restarting is refused, and
+            # never acknowledged (several instances come with SQL Gateway Composer's support for them).
+            echo "Warning: $failed requests answered a server error (sent while the gateway was down or restarting)." >&2
         fi
         if ((acknowledged == 0 || lost > 0)); then exit 1; fi
         ;;

@@ -1,0 +1,13 @@
+body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 52rem; padding: 0 1rem; color: #1d2733; }
+header { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid #c9d1da; }
+#release { font-weight: 600; padding: 0.2rem 0.6rem; border-radius: 0.3rem; background: #e8eef5; }
+section { margin: 1.5rem 0; }
+form { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: end; }
+label { display: flex; flex-direction: column; font-size: 0.9rem; }
+input, select, button { font: inherit; padding: 0.3rem 0.5rem; }
+.answer { min-height: 1.2rem; }
+.refused { color: #a12a2a; }
+.pending { color: #8a5a00; }
+.booked { color: #1f6b3a; }
+table { border-collapse: collapse; }
+th, td { border: 1px solid #c9d1da; padding: 0.2rem 0.5rem; text-align: left; }

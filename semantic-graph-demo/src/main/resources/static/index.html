@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Money Trail</title>
+  <link rel="stylesheet" href="money-trail.css">
+  <script src="money-trail.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>Money Trail</h1>
+  <p id="release" role="status">Release: asking...</p>
+</header>
+<main>
+  <section>
+    <h2>Open an account</h2>
+    <form id="open-account">
+      <label>Account number <input name="accountNumber" required maxlength="40"></label>
+      <label>Balance <input name="balance" type="number" step="0.01" min="0" required></label>
+      <button>Open</button>
+    </form>
+    <p class="answer" id="open-account-answer" role="status"></p>
+  </section>
+  <section>
+    <h2>Send a transfer</h2>
+    <form id="send-transfer">
+      <label>From <input name="source" required maxlength="40"></label>
+      <label>To <input name="target" required maxlength="40"></label>
+      <label>Amount <input name="amount" type="number" step="0.01" min="0.01" required></label>
+      <button>Send</button>
+    </form>
+    <p class="answer" id="send-transfer-answer" role="status"></p>
+  </section>
+  <section>
+    <h2>Look up a balance</h2>
+    <form id="look-up-balance">
+      <label>Account number <input name="accountNumber" required maxlength="40"></label>
+      <button>Look up</button>
+    </form>
+    <p class="answer" id="look-up-balance-answer" role="status"></p>
+  </section>
+  <section>
+    <h2>Read a report</h2>
+    <form id="read-report">
+      <label>Report
+        <select name="report">
+          <option value="monthly-cash-flow">Monthly cash flow</option>
+          <option value="account-kinds-compared">Account kinds compared</option>
+          <option value="counterparty-concentration">Counterparty concentration</option>
+          <option value="dormant-accounts-that-wake-up">Dormant accounts that wake up</option>
+        </select>
+      </label>
+      <button>Read</button>
+    </form>
+    <p class="answer" id="read-report-answer" role="status"></p>
+    <table id="report"></table>
+  </section>
+</main>
+</body>
+</html>

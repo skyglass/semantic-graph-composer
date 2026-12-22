@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys Money Trail and its gateways (guide doc/user-guide/deploy-safely.md).
+# Deploys Money Trail and its gateway (guide doc/user-guide/deploy-safely.md).
 #
 # Usage: deployment/start.sh <target> <mode>
 #   target  local: Docker Compose on this machine (aws comes with deploy-the-demo-to-aws)
@@ -40,16 +40,16 @@ app() {
     "$DEPLOYMENT/secrets.sh" local
     log "Starting the databases and the transaction log..."
     compose up -d --wait pg-config pg-reference seaweedfs
-    # The gateways' bucket, created with SeaweedFS's own shell: no S3 client, and no cloud credential, is needed.
+    # The gateway's bucket, created with SeaweedFS's own shell: no S3 client, and no cloud credential, is needed.
     # It exists already when the data volumes were kept.
     if ! created="$(compose exec -T seaweedfs sh -c 'echo "s3.bucket.create -name sgc-gateway" | weed shell' 2>&1)" \
         && [[ "$created" != *"already exists"* ]]; then
         echo "$created" >&2
         exit 1
     fi
-    log "Starting the gateways..."
-    compose up -d gw-1 gw-2 gw-3
-    for gateway in gw-1 gw-2 gw-3; do await_healthy "$gateway"; done
+    log "Starting the gateway..."
+    compose up -d gw-1
+    await_healthy gw-1
     log "Starting Money Trail at releases $(release_of money-trail-1) and $(release_of money-trail-2)..."
     # One instance first: it applies its release's migrations through the gateway before the other starts.
     compose up -d money-trail-1
