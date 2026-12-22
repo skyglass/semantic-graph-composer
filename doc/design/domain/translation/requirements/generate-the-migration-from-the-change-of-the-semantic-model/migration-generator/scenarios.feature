@@ -2,7 +2,7 @@
 # translator's suite.
 @migration
 Feature: migration-generator
-  The build must compare the compiled semantic model with the model of the application's last earlier release and write a Flyway migration with only the difference, which the application applies through its data source, so through the gateway. A change is safe in steps, like a deprecation in a programming language: an addition is compatible; an element to be removed or replaced is first deprecated (Java's `@Deprecated(since = ..., forRemoval = true)`), which keeps its column, marks it `owl:deprecated`, and warns every client that still uses it at compile time; only a later release removes it, as a new major model version. The build refuses a removal, rename, or type change of an element the released model has not deprecated, and an addition the stored rows cannot satisfy, each with an error code that names the element and what to do instead; it refuses a released migration that changed. The client must fix every use of a deprecated element before the release that removes it, and the build fails a release that removes an element the deployed release still used, naming the client code to fix.
+  The build must compare the compiled semantic model with the model of the application's last earlier release and write a Flyway migration with only the difference, which the application applies through its data source, so through the gateway. A change is safe in steps, like a deprecation in a programming language: an addition is compatible; an element to be removed or replaced is first deprecated (Java's `@Deprecated(since = ..., forRemoval = true)`), which keeps its column, marks it `owl:deprecated`, and warns every client that still uses it at compile time; only a later release removes it, as a new major model version. The build refuses a removal, rename, or type change of an element the released model has not deprecated, and an addition the stored rows cannot satisfy, each with an error code that names the element and what to do instead; it refuses a released migration that changed, and a migration of the release in development that a deployment already applied, recorded by the deployment beside the released models. The client must fix every use of a deprecated element before the release that removes it, and the build fails a release that removes an element the deployed release still used, naming the client code to fix.
 
   @id:scn~translation.migration-generator-write-only-the-difference-as-the-next-migration~1
   # Covers: req~generate-the-migration-from-the-change-of-the-semantic-model~1
@@ -64,6 +64,48 @@ Feature: migration-generator
     And somebody edited line 3 of the released migration "V1__semantic_graph_1_0.sql"
     When the build releases the compiled semantic model as release "2"
     Then the build fails with "E-SGR-MIG-6" naming "V1__semantic_graph_1_0.sql" at "line 3"
+
+
+  @id:scn~translation.migration-generator-refuse-to-rewrite-a-migration-a-deployment-applied~1
+  # Covers: req~generate-the-migration-from-the-change-of-the-semantic-model~1
+  # Needs: at
+  Scenario: Refuse to rewrite a migration a deployment applied
+    Given release "1" released the semantic model version "1.0" in which "Customer" has the attribute "name"
+    And a deployment applied "V1__semantic_graph_1_0.sql" as it is
+    And the compiled semantic model adds the attribute "email" to "Customer"
+    When the build releases the compiled semantic model as release "1"
+    Then the build fails with "E-SGR-MIG-10" naming "V1__semantic_graph_1_0.sql" and asking for the next release or a reset of the deployment
+    And the migration "V1__semantic_graph_1_0.sql" is unchanged
+
+  @id:scn~translation.migration-generator-rewrite-a-migration-no-deployment-applied~1
+  # Covers: req~generate-the-migration-from-the-change-of-the-semantic-model~1
+  # Needs: at
+  Scenario: Rewrite a migration no deployment applied
+    Given release "1" released the semantic model version "1.0" in which "Customer" has the attribute "name"
+    And the compiled semantic model adds the attribute "email" to "Customer"
+    When the build releases the compiled semantic model as release "1"
+    Then the migration "V1__semantic_graph_1_0.sql" is written
+    And it creates the column "email"
+
+  @id:scn~translation.migration-generator-write-the-change-as-the-next-release-after-a-deployment~1
+  # Covers: req~generate-the-migration-from-the-change-of-the-semantic-model~1
+  # Needs: at
+  Scenario: Write the change as the next release after a deployment applied the current one
+    Given release "1" released the semantic model version "1.0" in which "Customer" has the attribute "name"
+    And a deployment applied "V1__semantic_graph_1_0.sql" as it is
+    And the compiled semantic model adds the attribute "email" to "Customer"
+    When the build releases the compiled semantic model as release "2"
+    Then the migration "V2__semantic_graph_1_1.sql" is written
+    And it adds the column "email" to the table "customer" and nothing else
+
+  @id:scn~translation.migration-generator-refuse-a-damaged-record-of-applied-migrations~1
+  # Covers: req~generate-the-migration-from-the-change-of-the-semantic-model~1
+  # Needs: at
+  Scenario: Refuse a damaged record of applied migrations
+    Given release "1" released the semantic model version "1.0" in which "Customer" has the attribute "name"
+    And the record of the migrations a deployment applied is damaged
+    When the build releases the compiled semantic model as release "1"
+    Then the build fails with "E-SGR-MIG-11" naming "applied-1.json" and asking to restore it
 
   @gateway
   @id:scn~translation.migration-generator-keep-the-data-through-every-migration-through-the-gateway~1

@@ -54,6 +54,7 @@ app() {
     # One instance first: it applies its release's migrations through the gateway before the other starts.
     compose up -d money-trail-1
     await_healthy money-trail-1
+    "$DEPLOYMENT/record-applied-migrations.sh" local gw-1
     compose up -d money-trail-2 traefik
     await_healthy money-trail-2
     await_healthy traefik

@@ -218,7 +218,8 @@ public class FollowTheMoneySteps {
     @When("version 2 adds the beneficial owner and deprecates the owner name while they open accounts")
     public void versionTwoRollsOut() {
         assertThat(this.openers).noneMatch(CompletableFuture::isDone);
-        assertThat(this.bank.open()).as("the migration of release 2").isEqualTo(1);
+        // The newest release follows release 2 at once: release 3 only adds the version guards of schema generation 4.
+        assertThat(this.bank.open()).as("the migrations of releases 2 and 3").isEqualTo(2);
     }
 
     @Then("every one of the {int} accounts is opened exactly once")

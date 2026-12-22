@@ -19,7 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public record MoneyTrailRelease(String release, SemanticModel model, int schemaGeneration) {
     /** The newest release of Money Trail. */
-    public static final String NEWEST = "2";
+    public static final String NEWEST = "3";
 
     /**
      * @param release the release, such as {@code 1}

@@ -8,6 +8,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
+import org.flywaydb.core.internal.resolver.ChecksumCalculator;
+import org.flywaydb.core.internal.resource.StringResource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -115,6 +117,16 @@ class ModelReleasesTest {
 
         releases("3").release(deprecated, Map.of());
         assertThat(releases("4").release(shopWith()).kind()).isEqualTo(ChangeKind.BREAKING);
+    }
+
+    @Test
+    void computesTheChecksumOfAMigrationAsFlywayDoes() {
+        final String byteOrderMark = String.valueOf((char) 0xFEFF);
+        for (final String script : List.of("", "SELECT 1;\n", "SELECT 1;\r\nSELECT 2;", byteOrderMark
+                + "CREATE TABLE \"konto\" (\"inhaber\" TEXT); -- Größe\n\n", "a\rb\n")) {
+            assertThat(ModelReleases.flywayChecksum(script)).as(script)
+                    .isEqualTo(ChecksumCalculator.calculate(new StringResource(script)));
+        }
     }
 
     @Test

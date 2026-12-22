@@ -3,6 +3,8 @@ package net.skycomposer.semanticgraph.maven.migration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
+import java.nio.charset.StandardCharsets;
+
 import java.io.IOException;
 import java.io.StringWriter;
 import java.nio.file.Files;
@@ -36,6 +38,8 @@ import net.skycomposer.semanticgraph.model.ConceptKind;
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.change.ChangeKind;
 import net.skycomposer.semanticgraph.model.owl.TurtleWriter;
+import org.flywaydb.core.internal.resolver.ChecksumCalculator;
+import org.flywaydb.core.internal.resource.StringResource;
 
 /**
  * The build's steps of {@code migration-generator}: a temporary project whose sources keep the released models and
@@ -44,6 +48,7 @@ import net.skycomposer.semanticgraph.model.owl.TurtleWriter;
 public class MigrationGeneratorSteps {
     private static final Attribute IDENTITY = new Attribute("customerId", Datatype.TEXT, true);
     private static final String MIGRATIONS = "db/migration/semanticgraph/";
+    private static final String RELEASES = "META-INF/semantic-graph/releases/";
 
     private Path project;
     private String concept = "Customer";
@@ -52,6 +57,7 @@ public class MigrationGeneratorSteps {
     private List<Attribute> attributes = new ArrayList<>();
     private ModelReleases.Outcome outcome;
     private ModelReleaseException refused;
+    private String applied;
 
     @Before
     public void aTemporaryProject() throws IOException {
@@ -209,6 +215,26 @@ public class MigrationGeneratorSteps {
         this.attributes.removeIf(attribute -> attribute.name().equals(member));
     }
 
+    /** Records the migration as a deployment does after Flyway applied it: with Flyway's own checksum. */
+    @Given("a deployment applied {string} as it is")
+    public void applied(final String migration) throws IOException {
+        final String script = Files.readString(resources().resolve(MIGRATIONS + migration), StandardCharsets.UTF_8);
+        this.applied = script;
+        final int checksum = ChecksumCalculator.calculate(new StringResource(script));
+        Files.writeString(resources().resolve(RELEASES + "applied-1.json"), """
+                {
+                  "migrations" : {
+                    "%s" : %d
+                  }
+                }
+                """.formatted(migration, checksum));
+    }
+
+    @Given("the record of the migrations a deployment applied is damaged")
+    public void damagedRecord() throws IOException {
+        Files.writeString(resources().resolve(RELEASES + "applied-1.json"), "{ \"migrations\" : [ ");
+    }
+
     @Given("somebody edited line {int} of the released migration {string}")
     public void edited(final int line, final String migration) throws IOException {
         final Path file = resources().resolve(MIGRATIONS + migration);
@@ -230,6 +256,10 @@ public class MigrationGeneratorSteps {
     // [at -> scn~translation.migration-generator-refuse-a-released-migration-that-changed~1]
     // [at -> scn~translation.migration-generator-fail-the-build-while-the-deployed-version-still-uses-a-deprecated-element~1]
     // [at -> scn~translation.migration-generator-remove-an-element-once-no-release-uses-it~1]
+    // [at -> scn~translation.migration-generator-refuse-to-rewrite-a-migration-a-deployment-applied~1]
+    // [at -> scn~translation.migration-generator-rewrite-a-migration-no-deployment-applied~1]
+    // [at -> scn~translation.migration-generator-write-the-change-as-the-next-release-after-a-deployment~1]
+    // [at -> scn~translation.migration-generator-refuse-a-damaged-record-of-applied-migrations~1]
     @When("the build releases the compiled semantic model as release {string}")
     public void release(final String release) {
         this.refused = catchThrowableOfType(ModelReleaseException.class, () -> this.outcome = releases(release)
@@ -378,6 +408,32 @@ public class MigrationGeneratorSteps {
     public void fails(final String code, final String file, final String where) {
         assertThat(this.refused).isNotNull();
         assertThat(this.refused.problems()).singleElement().asString().startsWith(code + ":").contains(file, where);
+    }
+
+    @Then("the build fails with {string} naming {string} and asking for the next release or a reset of the deployment")
+    public void failsAskingForTheNextRelease(final String code, final String migration) {
+        assertThat(this.refused).isNotNull();
+        assertThat(this.refused.problems()).singleElement().asString().startsWith(code + ":").contains(migration,
+                "semanticGraph.release", "reset the database");
+    }
+
+    @Then("the build fails with {string} naming {string} and asking to restore it")
+    public void failsAskingToRestore(final String code, final String record) {
+        assertThat(this.refused).isNotNull();
+        assertThat(this.refused.problems()).singleElement().asString().startsWith(code + ":").contains(record,
+                "Restore");
+    }
+
+    @Then("the migration {string} is unchanged")
+    public void unchanged(final String migration) throws IOException {
+        assertThat(Files.readString(resources().resolve(MIGRATIONS + migration), StandardCharsets.UTF_8))
+                .isEqualTo(this.applied);
+    }
+
+    @Then("it creates the column {string}")
+    public void createsTheColumn(final String column) throws IOException {
+        assertThat(Files.readString(this.outcome.migration().orElseThrow(), StandardCharsets.UTF_8)).contains("\""
+                + column + "\" TEXT");
     }
 
     @Then("the build fails with {string} naming {string}, release {string}, and {string}")

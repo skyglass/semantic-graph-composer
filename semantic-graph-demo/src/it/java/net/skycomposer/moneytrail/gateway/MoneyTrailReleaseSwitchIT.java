@@ -59,7 +59,8 @@ class MoneyTrailReleaseSwitchIT {
             await("the first writes of release 1").atMost(Duration.ofSeconds(30)).until(() -> written.get() >= 20);
 
             final MoneyTrailBank bank = new MoneyTrailBank(schema);
-            assertThat(bank.open()).as("the migration of release 2").isEqualTo(1);
+            // Releases 2 and 3: release 3 only adds the version guards of schema generation 4.
+            assertThat(bank.open()).as("the migrations of releases 2 and 3").isEqualTo(2);
             assertThat(written.get()).as("the writes of release 1 when the migration ended").isLessThan(2 * WRITES);
             bank.open("MT-01", 1000);
             bank.open("MT-02", 0);

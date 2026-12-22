@@ -1,6 +1,8 @@
 package net.skycomposer.semanticgraph.maven;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.StringReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -16,7 +18,10 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import java.util.zip.CRC32;
 
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -49,6 +54,8 @@ public final class ModelReleases {
 
     private static final Pattern MODEL_FILE = Pattern.compile("model-([0-9]+\\.[0-9]+)\\.json");
     private static final Pattern USES_FILE = Pattern.compile("uses-(.+)\\.json");
+    private static final Pattern APPLIED_FILE = Pattern.compile("applied-(.+)\\.json");
+    private static final char BYTE_ORDER_MARK = (char) 0xFEFF;
     private static final Pattern MIGRATION_FILE = Pattern.compile("V([0-9]+)__semantic_graph_([0-9]+)_([0-9]+)\\.sql");
     private static final JsonMapper JSON = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
     private static final SqlDatabase DATABASE = new PostgresqlDatabase();
@@ -135,11 +142,12 @@ public final class ModelReleases {
      */
     // [impl -> dsn~migrations-from-the-difference-of-two-semantic-models~1]
     public Outcome release(final SemanticModel compiled, final Map<String, List<String>> uses) {
-        final List<ReleasedModel> released = releasedModels();
-        final List<ReleasedModel> earlier = released.stream().filter(model -> !model.release().equals(this.release))
+        final List<ReleasedModel> releasedModels = releasedModels();
+        final List<ReleasedModel> earlier = releasedModels.stream().filter(model -> !model.release().equals(this.release))
                 .toList();
         final List<String> problems = new ArrayList<>(checkReleasedMigrations(earlier));
-        removePending(released);
+        final Map<String, Integer> applied = appliedMigrations(problems);
+        final List<Path> pending = pendingMigrations(releasedModels);
         final Optional<ReleasedModel> base = earlier.isEmpty() ? Optional.empty() : Optional.of(earlier.getLast());
         final ModelChange change = ModelChange.between(base.map(ReleasedModel::model).orElse(SemanticModel.empty()),
                 compiled);
@@ -151,26 +159,125 @@ public final class ModelReleases {
                 && !schemaChange.isEmpty() ? ChangeKind.COMPATIBLE : change.kind();
         problems.addAll(change.refused());
         problems.addAll(removalsStillUsed(change));
+        final boolean released = !(kind == ChangeKind.UNCHANGED || base.isEmpty() && compiled.concepts().stream()
+                .noneMatch(Concept::stored));
+        final ModelVersion next = base.map(model -> model.modelVersion().next(kind)).orElse(ModelVersion.FIRST);
+        final Optional<String> nextName = released && (base.isEmpty() || !schemaChange.isEmpty())
+                ? Optional.of(migrationName(migrations(this.resources).size() - pending.size() + 1, next))
+                : Optional.empty();
+        final Optional<String> nextScript = nextName.map(name -> DATABASE.migration(change, next, releasedGeneration,
+                SqlDatabase.SCHEMA_GENERATION));
+        problems.addAll(rewritesOfApplied(pending, applied, nextName, nextScript));
         if (!problems.isEmpty()) {
             throw new ModelReleaseException(problems);
         }
+        removePending(releasedModels);
         if (base.isPresent() || compiled.concepts().stream().anyMatch(Concept::stored)) {
             writeUses(uses);
         }
-        if (kind == ChangeKind.UNCHANGED || base.isEmpty() && compiled.concepts().stream()
-                .noneMatch(Concept::stored)) {
+        if (!released) {
             return new Outcome(kind, base.map(ReleasedModel::modelVersion), Optional.empty(), Optional.empty());
         }
-        final ModelVersion version = base.map(model -> model.modelVersion().next(kind)).orElse(ModelVersion.FIRST);
-        final Path model = write(MODELS + "/model-" + version + ".json", JSON.writeValueAsString(new ReleasedModel(
-                this.release, version.toString(), SqlDatabase.SCHEMA_GENERATION, compiled)) + "\n");
-        Optional<Path> migration = Optional.empty();
-        if (base.isEmpty() || !schemaChange.isEmpty()) {
-            final int number = migrations(this.resources).size() + 1;
-            migration = Optional.of(write(SqlArtifacts.MIGRATIONS + "/" + migrationName(number, version),
-                    DATABASE.migration(change, version, releasedGeneration, SqlDatabase.SCHEMA_GENERATION)));
+        final Path model = write(MODELS + "/model-" + next + ".json", JSON.writeValueAsString(new ReleasedModel(
+                this.release, next.toString(), SqlDatabase.SCHEMA_GENERATION, compiled)) + "\n");
+        final Optional<Path> migration = nextName.map(name -> write(SqlArtifacts.MIGRATIONS + "/" + name,
+                nextScript.orElseThrow()));
+        return new Outcome(kind, Optional.of(next), Optional.of(model), migration);
+    }
+
+    /** @return the migrations of the current release, which this build writes again */
+    private List<Path> pendingMigrations(final List<ReleasedModel> released) {
+        final List<ModelVersion> versions = released.stream().filter(model -> model.release().equals(this.release))
+                .map(ReleasedModel::modelVersion).toList();
+        return migrations(this.resources).stream().filter(migration -> versions.contains(versionOf(migration)))
+                .toList();
+    }
+
+    /**
+     * Reads what deployments applied: {@code applied-<release>.json} beside the released models, written by a
+     * deployment after Flyway ran, with each applied migration's Flyway checksum.
+     *
+     * @param problems receives a record that cannot be read
+     * @return the applied migrations by file name, with their checksums
+     */
+    private Map<String, Integer> appliedMigrations(final List<String> problems) {
+        final Map<String, Integer> applied = new TreeMap<>();
+        final Path folder = this.resources.resolve(MODELS);
+        if (!Files.isDirectory(folder)) {
+            return applied;
         }
-        return new Outcome(kind, Optional.of(version), Optional.of(model), migration);
+        try (Stream<Path> files = Files.list(folder)) {
+            for (final Path file : files.filter(path -> APPLIED_FILE.matcher(path.getFileName().toString()).matches())
+                    .sorted().toList()) {
+                try {
+                    final JsonNode migrations = JSON.readTree(Files.readString(file)).get("migrations");
+                    if (migrations == null || !migrations.isObject()) {
+                        throw new IllegalArgumentException("it has no object \"migrations\"");
+                    }
+                    for (final Map.Entry<String, JsonNode> entry : migrations.properties()) {
+                        if (!entry.getValue().isInt()) {
+                            throw new IllegalArgumentException("the checksum of " + entry.getKey()
+                                    + " is no integer");
+                        }
+                        applied.put(entry.getKey(), entry.getValue().intValue());
+                    }
+                } catch (final IllegalArgumentException | JacksonException exception) {
+                    problems.add(ErrorMessage.of("E-SGR-MIG-11", "The record of the migrations a deployment applied, "
+                            + file.getFileName() + ", cannot be read: " + exception.getMessage() + ".",
+                            "Restore it from version control, or let the deployment write it again when it starts; "
+                                    + "never edit it by hand."));
+                }
+            }
+        } catch (final IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+        return applied;
+    }
+
+    /**
+     * A migration of the current release that a deployment applied is never written differently, nor removed: Flyway
+     * would refuse that deployment's next start.
+     */
+    private List<String> rewritesOfApplied(final List<Path> pending, final Map<String, Integer> applied,
+            final Optional<String> nextName, final Optional<String> nextScript) {
+        final List<String> problems = new ArrayList<>();
+        for (final Path migration : pending) {
+            final String name = migration.getFileName().toString();
+            final Integer checksum = applied.get(name);
+            if (checksum == null || nextName.equals(Optional.of(name))
+                    && checksum == flywayChecksum(nextScript.orElseThrow())) {
+                continue;
+            }
+            problems.add(ErrorMessage.of("E-SGR-MIG-10", "The migration " + name + " of release " + this.release
+                    + ", still in development, was applied by a deployment, and this build would "
+                    + (nextName.equals(Optional.of(name)) ? "change" : "remove") + " it; Flyway refuses that "
+                    + "deployment's next start when a migration changed after it ran.",
+                    "Raise the release (semanticGraph.release) so that the change becomes the next migration; or, "
+                            + "when the deployment is a development one whose data may go, reset the database of "
+                            + "that deployment and delete its applied-<release>.json."));
+        }
+        return problems;
+    }
+
+    /**
+     * @param script a migration
+     * @return its checksum as Flyway computes it: the CRC-32 of its lines without line breaks, without a byte order mark
+     */
+    static int flywayChecksum(final String script) {
+        final CRC32 crc = new CRC32();
+        try (BufferedReader lines = new BufferedReader(new StringReader(script))) {
+            String line = lines.readLine();
+            if (line != null && !line.isEmpty() && line.charAt(0) == BYTE_ORDER_MARK) {
+                line = line.substring(1);
+            }
+            while (line != null) {
+                crc.update(line.getBytes(StandardCharsets.UTF_8));
+                line = lines.readLine();
+            }
+        } catch (final IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+        return (int) crc.getValue();
     }
 
     /** A release removes only what the last earlier release no longer used: its instances run during the switch. */
