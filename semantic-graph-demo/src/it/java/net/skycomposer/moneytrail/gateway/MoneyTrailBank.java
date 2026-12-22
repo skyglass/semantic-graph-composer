@@ -176,7 +176,9 @@ public final class MoneyTrailBank {
         final SemanticGraphRepositories afterTheRollout = this.repositories.tombstones(true);
         final SemanticGraphRepository<Account, String> closing = afterTheRollout.repository(Account.class);
         final Account stored = stored(account);
-        this.transaction.executeWithoutResult(status -> closing.delete(stored));
+        // The account registers no closing event, so the clerk's time of closing is the tombstone's deleted_at.
+        final java.time.Instant closedAt = java.time.Instant.now();
+        this.transaction.executeWithoutResult(status -> closing.delete(stored, closedAt));
         return afterTheRollout.awaitOutcome(closing.idempotencyKey(stored), Duration.ofSeconds(30));
     }
 

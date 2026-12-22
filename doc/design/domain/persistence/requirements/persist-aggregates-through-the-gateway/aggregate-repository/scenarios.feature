@@ -93,6 +93,29 @@ Feature: aggregate-repository
     And "w-1" is not found, its tombstone keeps version 2 without its balance, and the payment "p-2" is not stored
 
   @gateway
+  @id:scn~persistence.aggregate-repository-takes-a-resent-deletion-once~1
+  # Covers: req~persist-aggregates-through-the-gateway~1
+  # Needs: at
+  Scenario: Take a resent deletion once, at the time the application chose
+    Given the aggregates "Payment" and "Wallet" with asynchronous writes
+    And the wallet "w-1" holds 100
+    And the application deleted "w-1" at "2026-12-22T10:15:30Z", and its answer was lost
+    When the application sends the same deletion again
+    Then the gateway answers that the deletion with the key "Wallet:w-1:2" was in its write log already
+    And the tombstone of "w-1" keeps version 2, deleted at "2026-12-22T10:15:30Z"
+
+  @gateway
+  @id:scn~persistence.aggregate-repository-refuses-an-asynchronous-deletion-without-a-time~1
+  # Covers: req~persist-aggregates-through-the-gateway~1
+  # Needs: at
+  Scenario: Refuse an asynchronous deletion without a time
+    Given the aggregates "Payment" and "Wallet" with asynchronous writes
+    And the wallet "w-1" holds 100
+    When the application deletes "w-1" with neither a closing event nor a time
+    Then the deletion fails with "E-SGR-SPR-23" naming "Wallet" and "w-1", and nothing was sent
+    And the wallet "w-1" still holds 100 at version 1
+
+  @gateway
   @id:scn~persistence.aggregate-repository-refuses-a-new-aggregate-with-the-identity-of-a-deleted-one~1
   # Covers: req~persist-aggregates-through-the-gateway~1
   # Needs: at

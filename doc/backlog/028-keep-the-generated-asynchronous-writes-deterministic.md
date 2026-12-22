@@ -7,6 +7,12 @@
 Let every asynchronous write the library generates be the same transaction when it is resent: no value the database
 chooses at apply time (`now()`, `random()`, `gen_random_uuid()`, `clock_timestamp()`, an identity), because
 SQL Gateway Composer will pin such values at intake and refuse the ones it cannot pin (maintainer, 2026-12-22).
+* **What the gateway does (reference project, read 2026-12-22):** the pinned gateway passes an asynchronous write's
+  text through, so the database evaluates `now()` when it applies it, and again on every replay. SQL Gateway
+  Composer pins `now()`, `random()`, `gen_random_uuid()`, and `nextval()` at intake, and refuses
+  `clock_timestamp()` and per-row values, only for its exclusive replicable virtual schemas, from its transaction log
+  on; the applier never chooses them. The library binds the application's time anyway: it holds in every kind of
+  schema and gateway version, and it is the business operation's time.
 
 ## Design (proposed, to be confirmed with the maintainer)
 

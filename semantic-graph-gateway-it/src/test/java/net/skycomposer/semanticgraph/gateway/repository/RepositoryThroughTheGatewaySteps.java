@@ -7,6 +7,8 @@ import static org.awaitility.Awaitility.await;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -66,6 +68,11 @@ public class RepositoryThroughTheGatewaySteps {
     private final Map<String, Wallet> loaded = new LinkedHashMap<>();
     private final Map<String, String> keys = new LinkedHashMap<>();
     private String sqlState;
+    private Wallet deleting;
+    private Instant deletedAt;
+
+    /** The time a deletion of the scenarios chose once, as the application's clock would. */
+    private static final Instant DELETED_AT = Instant.parse("2026-12-22T09:00:00Z");
 
     @BeforeAll
     public static void leaseTheGateway() {
@@ -162,7 +169,7 @@ public class RepositoryThroughTheGatewaySteps {
     public void deletedThenPaid(final String wallet, final int amount, final String same, final String payment) {
         assertThat(same).isEqualTo(wallet);
         final Wallet first = this.loaded.get("first");
-        wallets(this.repositories).delete(first);
+        wallets(this.repositories).delete(first, DELETED_AT);
         assertThat(this.repositories.awaitOutcome(WriteMarker.idempotencyKey("Wallet", wallet, first.version + 1),
                 APPLIED)).isEqualTo(SaveOutcome.APPLIED);
         pay(this.otherRepositories, this.otherSession, this.loaded.get("second"), payment, amount);
@@ -178,9 +185,72 @@ public class RepositoryThroughTheGatewaySteps {
     @Given("the application deleted {string}")
     public void deleted(final String wallet) {
         final Wallet stored = wallets(this.repositories).findById(wallet).orElseThrow();
-        wallets(this.repositories).delete(stored);
+        wallets(this.repositories).delete(stored, DELETED_AT);
         assertThat(this.repositories.awaitOutcome(WriteMarker.idempotencyKey("Wallet", wallet, stored.version + 1),
                 APPLIED)).isEqualTo(SaveOutcome.APPLIED);
+    }
+
+    @Given("the application deleted {string} at {string}, and its answer was lost")
+    public void deletedAtAndLost(final String wallet, final String at) {
+        this.deleting = wallets(this.repositories).findById(wallet).orElseThrow();
+        this.deletedAt = Instant.parse(at);
+        wallets(this.repositories).delete(this.deleting, this.deletedAt);
+    }
+
+    // [at -> scn~persistence.aggregate-repository-takes-a-resent-deletion-once~1]
+    // [itest -> dsn~idempotency-keys-from-the-aggregates-identity-and-version~1]
+    @When("the application sends the same deletion again")
+    public void deleteAgain() {
+        // The client knows only what it sent: the same wallet at the same version, deleted at the same time.
+        this.session.clear();
+        wallets(this.repositories).delete(this.deleting, this.deletedAt);
+    }
+
+    @Then("the gateway answers that the deletion with the key {string} was in its write log already")
+    public void deletionAnsweredAsResend(final String key) {
+        assertThat(this.session.statements().getFirst()).startsWith(marker(key));
+        assertThat(this.session.warnings()).anySatisfy(warning -> assertThat(warning).contains("W-SGC-96",
+                "in the write log", "already"));
+        assertThat(this.repositories.awaitOutcome(key, APPLIED)).isEqualTo(SaveOutcome.APPLIED);
+    }
+
+    @Then("the tombstone of {string} keeps version {int}, deleted at {string}")
+    public void tombstoneDeletedAt(final String wallet, final int version, final String at) {
+        assertThat(wallets(this.repositories).findById(wallet)).isEmpty();
+        final Map<String, Object> row = jdbc().queryForMap("SELECT version, deleted_at FROM " + this.schema.schema()
+                + ".wallet WHERE wallet_id = ?", wallet);
+        assertThat(row.get("version")).isEqualTo((long) version);
+        assertThat(deletedAt(row.get("deleted_at"))).isEqualTo(Instant.parse(at));
+    }
+
+    // [at -> scn~persistence.aggregate-repository-refuses-an-asynchronous-deletion-without-a-time~1]
+    @When("the application deletes {string} with neither a closing event nor a time")
+    public void deleteWithoutATime(final String wallet) {
+        final Wallet found = wallets(this.repositories).findById(wallet).orElseThrow();
+        this.session.clear();
+        this.refused = catchThrowableOfType(SemanticGraphException.class, () -> wallets(this.repositories)
+                .delete(found));
+    }
+
+    @Then("the deletion fails with {string} naming {string} and {string}, and nothing was sent")
+    public void deletionFails(final String code, final String aggregate, final String identity) {
+        assertThat(this.refused).as("the refusal").isNotNull();
+        assertThat(this.refused.code()).isEqualTo(code);
+        assertThat(this.refused.getMessage()).contains(aggregate, identity, "nothing was sent",
+                "delete(aggregate, at)", "@RecordedAt");
+        assertThat(this.session.statements()).isEmpty();
+    }
+
+    @Then("the wallet {string} still holds {int} at version {int}")
+    public void stillHolds(final String wallet, final int balance, final int version) {
+        final Wallet found = wallets(this.repositories).findById(wallet).orElseThrow();
+        assertThat(found.balance).isEqualByComparingTo(BigDecimal.valueOf(balance));
+        assertThat(found.version).isEqualTo(version);
+    }
+
+    private static Instant deletedAt(final Object value) {
+        return value instanceof final OffsetDateTime time ? time.toInstant()
+                : ((java.sql.Timestamp) value).toInstant();
     }
 
     // [at -> scn~persistence.aggregate-repository-refuses-a-new-aggregate-with-the-identity-of-a-deleted-one~1]

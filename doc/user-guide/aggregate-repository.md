@@ -96,6 +96,13 @@ Two rules hold for every transaction:
   Trail's Account and Transfer have `version`: BIGINT, aggregate version, in `model.md`. An aggregate without one fails
   the build with `E-SGR-PROC-11` (ADR-35).
 
+**A deletion has the application's time.** A deleted aggregate with asynchronous writes stays as a tombstone whose
+`deleted_at` is the time the application chose, never the database's clock: the time of its closing event's
+`@RecordedAt` field when it registered one, or the time passed to `delete(aggregate, at)`. Choose it once per business
+operation, as an event's time, so that a resend after a lost answer is the same transaction and the gateway takes it
+once; a deletion with neither is refused before anything is sent (`E-SGR-SPR-23`). Since the reports read
+`deleted_at`, keep the clocks of the application's instances in sync (NTP), as for the events' `recorded_at`.
+
 **An append-only aggregate is only inserted.** A record whose correction is a new record, such as a receipt, has the kind
 `aggregate, append only` (or `aggregate, append only, asynchronous writes`) in `model.md`, which generates
 `@Aggregate(value = "Receipt", appendOnly = true)`. It has no version, also with asynchronous writes: `save` always
@@ -286,6 +293,7 @@ This page was checked against SQL Gateway Composer `7d816880cb068e43f4673c07b84a
 | `E-SGR-SPR-19` | The gateway refused the transaction when it applied it, and applied none of it: one of its aggregates was deleted meanwhile, or its identity is a deleted aggregate's. | Do not save the deleted aggregate again: find what is stored, and give a new aggregate a new identity. |
 | `E-SGR-SPR-20` | The aggregate is append-only: a save of one already stored, a delete, or a transaction the gateway refused when it applied it because it changed or deleted one. | Never change or delete an append-only aggregate, and never give two of them the same identity: record a new aggregate that names the one it corrects. |
 | `E-SGR-SPR-21` | Leaving a separate application login only inserts and reads of the append-only aggregates failed. | Let the migration login (spring.flyway.user) own the tables of the semantic model, as it does when its migrations create them, and give the application's login USAGE on their schema. |
+| `E-SGR-SPR-23` | An aggregate with asynchronous writes was deleted without a time: it registered no closing event and `delete` named no time; nothing was sent. | Register a closing event whose @RecordedAt field holds the time, or call delete(aggregate, at) with a time chosen once per business operation, so that a resend repeats it. |
 | `E-SGR-SPR-22` | The aggregate has a value that its attribute does not allow; nothing was sent. | Set <attribute> to one of <values>, or add the value to the attribute's allowed values in a new version of the semantic model. |
 | `E-SGR-SQL-1` | A native query cannot be read as SQL. | Write one SELECT statement in the SQL of PostgreSQL. |
 | `E-SGR-SQL-2` | A native query is not a SELECT. | Write the aggregates through the library; a native query only reads. |
