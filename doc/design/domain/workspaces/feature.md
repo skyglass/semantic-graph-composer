@@ -20,7 +20,7 @@ Needs: req
 
 | Requirement | Scenarios (use case) |
 |-------------|----------------------|
-| [`req~provision-a-workspace-for-every-registered-account~1`](requirements/provision-a-workspace-for-every-registered-account/requirement.md) Provision a Workspace for Every Registered Account | [workspace-provisioner](requirements/provision-a-workspace-for-every-registered-account/workspace-provisioner/scenarios.feature) |
+| [`req~provision-a-workspace-for-every-registered-account~1`](requirements/provision-a-workspace-for-every-registered-account/requirement.md) Provision a Workspace for Every Registered Account | [workspace-provisioner](requirements/provision-a-workspace-for-every-registered-account/workspace-provisioner/scenarios.feature), [account-registrar](requirements/provision-a-workspace-for-every-registered-account/account-registrar/scenarios.feature) |
 | [`req~connect-a-github-repository-to-a-workspace~1`](requirements/connect-a-github-repository-to-a-workspace/requirement.md) Connect a GitHub Repository to a Workspace | [repository-connector](requirements/connect-a-github-repository-to-a-workspace/repository-connector/scenarios.feature) |
 | [`req~build-and-verify-every-pushed-version~1`](requirements/build-and-verify-every-pushed-version/requirement.md) Build and Verify Every Pushed Version | [version-verifier](requirements/build-and-verify-every-pushed-version/version-verifier/scenarios.feature) |
 | [`req~migrate-and-redeploy-every-verified-version~1`](requirements/migrate-and-redeploy-every-verified-version/requirement.md) Migrate and Redeploy Every Verified Version | [workspace-deployer](requirements/migrate-and-redeploy-every-verified-version/workspace-deployer/scenarios.feature) |
