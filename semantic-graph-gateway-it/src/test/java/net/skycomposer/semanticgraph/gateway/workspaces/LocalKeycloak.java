@@ -111,7 +111,8 @@ final class LocalKeycloak implements AutoCloseable {
      */
     String signUp(final String email) {
         final HttpResponse<String> created = send("POST", "/admin/realms/" + REALM + "/users", Map.of("username",
-                email, "email", email, "enabled", true, "emailVerified", true));
+                email, "email", email, "enabled", true, "emailVerified", true, "firstName", "Test", "lastName",
+                "Person"));
         if (created.statusCode() == 409) {
             // Signed up in an earlier scenario of this run: Keycloak keeps one account per address.
             return get("/users?exact=true&email=" + encode(email)).path(0).path("id").asString();
@@ -121,6 +122,31 @@ final class LocalKeycloak implements AutoCloseable {
         }
         final String location = created.headers().firstValue("Location").orElseThrow();
         return location.substring(location.lastIndexOf('/') + 1);
+    }
+
+    /**
+     * @param email a person who signed up
+     * @return a password generated for this run, which the person logs in with
+     */
+    String password(final String email) {
+        final String id = get("/users?exact=true&email=" + encode(email)).path(0).path("id").asString();
+        final String password = secret();
+        admin("PUT", "/admin/realms/" + REALM + "/users/" + id + "/reset-password", Map.of("type", "password",
+                "value", password, "temporary", false), 204);
+        return password;
+    }
+
+    /**
+     * @param client      the studio's client
+     * @param redirectUri the studio's login redirect
+     * @return the client's secret, generated for this run
+     */
+    String studioClient(final String client, final String redirectUri) {
+        final String secret = secret();
+        post("/clients", Map.of("clientId", client, "enabled", true, "publicClient", false, "secret", secret,
+                "standardFlowEnabled", true, "directAccessGrantsEnabled", false, "redirectUris", List.of(redirectUri),
+                "attributes", Map.of("pkce.code.challenge.method", "S256")), 201);
+        return secret;
     }
 
     /**

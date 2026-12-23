@@ -50,6 +50,11 @@
                 <version>${revision}</version>
             </dependency>
             <dependency>
+                <groupId>net.skycomposer.semanticgraph</groupId>
+                <artifactId>semantic-graph-studio</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
                 <groupId>io.fabric8</groupId>
                 <artifactId>kubernetes-client</artifactId>
                 <version>${fabric8.version}</version>

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Workspace Studio</title>
+    <link rel="stylesheet" href="studio.css">
+    <script src="studio.js" defer></script>
+</head>
+<body>
+<header>
+    <h1>Workspace Studio</h1>
+    <form id="logout" method="post" action="logout">
+        <input type="hidden" name="_csrf" id="csrf">
+        <button type="submit">Log out</button>
+    </form>
+</header>
+<main>
+    <p id="status" role="status">Preparing your workspace…</p>
+    <section id="workspace" hidden>
+        <h2>Your workspace <span id="name"></span></h2>
+        <dl>
+            <dt>Schema</dt><dd id="schema"></dd>
+            <dt>Namespace</dt><dd id="namespace"></dd>
+            <dt>Database role</dt><dd id="role"></dd>
+            <dt>Gateway URL</dt><dd id="gateway-url"></dd>
+            <dt>Client ID</dt><dd id="client-id"></dd>
+            <dt>Token endpoint</dt><dd id="token-endpoint"></dd>
+            <dt>Application address</dt><dd id="application-address"></dd>
+        </dl>
+        <p class="hint">Your application logs in to the gateway with a token of its client as the database role. The
+            client's secret stays in your namespace's Secret <code>workspace-client</code>.</p>
+        <button type="button" id="copy">Copy the connection details</button>
+        <h3>Next steps</h3>
+        <ul id="next-steps"></ul>
+    </section>
+    <section id="refusal" hidden>
+        <h2>Your workspace could not be prepared</h2>
+        <p><code id="refusal-code"></code> <span id="refusal-message"></span></p>
+        <button type="button" id="retry">Try again</button>
+    </section>
+</main>
+</body>
+</html>

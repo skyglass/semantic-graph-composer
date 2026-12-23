@@ -27,5 +27,6 @@ Needs: req
 | [`req~view-and-edit-the-canonical-specification~1`](requirements/view-and-edit-the-canonical-specification/requirement.md) View and Edit the Canonical Specification | [specification-studio](requirements/view-and-edit-the-canonical-specification/specification-studio/scenarios.feature) |
 | [`req~deliver-a-workspace-request-with-an-ai-agent~1`](requirements/deliver-a-workspace-request-with-an-ai-agent/requirement.md) Deliver a Workspace Request with an AI Agent | [request-agent](requirements/deliver-a-workspace-request-with-an-ai-agent/request-agent/scenarios.feature) |
 | [`req~keep-every-workspace-to-its-own-account~1`](requirements/keep-every-workspace-to-its-own-account/requirement.md) Keep Every Workspace to Its Own Account | [workspace-isolator](requirements/keep-every-workspace-to-its-own-account/workspace-isolator/scenarios.feature) |
+| [`req~show-a-person-their-workspace~1`](requirements/show-a-person-their-workspace/requirement.md) Show a Person Their Workspace | [workspace-viewer](requirements/show-a-person-their-workspace/workspace-viewer/scenarios.feature) |
 
 Model: [model](model.md).

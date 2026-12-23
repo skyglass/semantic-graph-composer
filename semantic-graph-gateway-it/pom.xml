@@ -160,6 +160,12 @@
                     <artifactId>semantic-graph-workspaces</artifactId>
                     <scope>test</scope>
                 </dependency>
+                <dependency>
+                    <!-- The admin UI's scenarios: the studio, started in the test JVM (workspace-viewer). -->
+                    <groupId>net.skycomposer.semanticgraph</groupId>
+                    <artifactId>semantic-graph-studio</artifactId>
+                    <scope>test</scope>
+                </dependency>
             </dependencies>
             <build>
                 <plugins>
