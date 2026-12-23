@@ -1058,3 +1058,18 @@ Needs: impl, utest
 
 Covers:
 - `constr~no-secrets-in-the-repository-ci-or-agent-context~1`
+
+#### ADR-49: Select the tests through the gateway by recorded coverage
+`dsn~select-the-tests-through-the-gateway-by-recorded-coverage~1`
+
+The scoped check runs every unit test, and of the tests through the gateway and the demo only those a change can
+affect: every full run records, per test class through the gateway, the library classes it ran, and the scoped check
+runs the classes that ran a changed class. The trace cannot select them, since production code's tags name design
+decisions and scenarios cover requirements. When the selection is unsure (no map, a stale one, a changed build file or
+test kit, a class the map does not know), everything runs; the skipped classes are named, and the daily build runs
+everything (maintainer, 2026-12-23, `run-only-the-scenarios-a-change-can-affect`).
+
+Status: proposed
+
+Covers:
+- `constr~spec-driven-development~1`

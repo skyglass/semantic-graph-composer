@@ -54,7 +54,7 @@ import net.skycomposer.sgc.testsupport.TestCertificateAuthority;
  * password a test or the gateway logs in with is generated for this run and passed to the gateway as a file only its
  * owner reads; only the container's own superuser keeps Testcontainers' default, which a reused container needs, as in
  * the reference project. Test classes lease the environment ({@link #acquire(Path, String)}, {@link #release()}), usually
- * through {@link SemanticGraphTest}; the last lease stops the gateway. Every start of a gateway writes a log of its own,
+ * through {@link SemanticGraphTest}; the gateway stays until the JVM ends. Every start of a gateway writes a log of its own,
  * {@code target/semantic-graph-gateway/gateway-<n>-<owner>.log} ({@link #log()}), which a failing test names.
  */
 public final class GatewayEnvironment {
@@ -100,8 +100,10 @@ public final class GatewayEnvironment {
         this.log = log;
     }
 
-    private static GatewayEnvironment current;
-    private static int leases;
+    /** The one gateway of this test JVM, kept until the JVM ends. */
+    private static final GatewayLease<GatewayEnvironment> LEASE = new GatewayLease<>(GatewayEnvironment::stop,
+            GatewayEnvironment::stopAtOnce, Boolean.getBoolean("semanticgraph.gateway.stop-after-last-lease"),
+            stop -> Runtime.getRuntime().addShutdownHook(new Thread(stop, "semantic-graph-gateway-stop")));
     /** How many gateways this test JVM started, which numbers their logs. */
     private static int starts;
     /** The log of the gateway started last. */
@@ -134,13 +136,12 @@ public final class GatewayEnvironment {
      */
     // [impl -> dsn~tests-of-a-library-on-a-deployed-gateway~1]
     public static synchronized GatewayEnvironment acquire(final Path gatewayJar, final String owner) {
-        if (current == null) {
-            current = start(gatewayJar, BUILD.resolve("gateway-" + ++starts + "-" + owner.replaceAll("[^A-Za-z0-9_-]",
+        return LEASE.acquire(() -> {
+            final GatewayEnvironment started = start(gatewayJar, BUILD.resolve("gateway-" + ++starts + "-" + owner.replaceAll("[^A-Za-z0-9_-]",
                     "_") + ".log"));
-            lastLog = current.log;
-        }
-        leases++;
-        return current;
+            lastLog = started.log;
+            return started;
+        });
     }
 
     /** @return the file of the log of this environment's gateway, which a failing test names */
@@ -148,12 +149,13 @@ public final class GatewayEnvironment {
         return this.log;
     }
 
-    /** Ends a lease; the last one stops the gateway, but never the database container, which a later run may reuse. */
+    /**
+     * Ends a lease. The gateway stays until the JVM ends, so the next test class reuses it, unless the run asks for a
+     * gateway per lease ({@code semanticgraph.gateway.stop-after-last-lease=true}); the database container is never
+     * stopped, since a later run may reuse it.
+     */
     public static synchronized void release() {
-        if (leases > 0 && --leases == 0 && current != null) {
-            current.stop();
-            current = null;
-        }
+        LEASE.release();
     }
 
     /**
@@ -478,6 +480,19 @@ public final class GatewayEnvironment {
         }
     }
 
+    /**
+     * Stops the gateway at once, as the JVM ends: its database may be stopping at the same time, and the gateway would
+     * wait for it; its data is this run's only.
+     */
+    private void stopAtOnce() {
+        this.gateway.destroyForcibly();
+        try {
+            this.gateway.waitFor(10, TimeUnit.SECONDS);
+        } catch (final InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     private void stop() {
         this.gateway.destroy();
         try {
@@ -555,7 +570,7 @@ public final class GatewayEnvironment {
      * @return what restores the free ports
      */
     static synchronized AutoCloseable withPorts(final Ports chosen) {
-        if (current != null) {
+        if (LEASE.current() != null) {
             throw new IllegalStateException("A gateway runs already; its ports cannot change.");
         }
         ports = chosen;

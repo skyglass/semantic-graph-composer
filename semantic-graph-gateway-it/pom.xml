@@ -203,6 +203,9 @@
                                         <include>**/GatewayLogsOfFailingTestsIT.java</include>
                                     </includes>
                                     <summaryFile>${project.build.directory}/failsafe-reports/failsafe-summary-gateway-of-its-own.xml</summaryFile>
+                                    <systemPropertyVariables>
+                                        <semanticgraph.gateway.stop-after-last-lease>true</semanticgraph.gateway.stop-after-last-lease>
+                                    </systemPropertyVariables>
                                 </configuration>
                             </execution>
                         </executions>
