@@ -99,6 +99,17 @@
     </build>
     <profiles>
         <profile>
+            <!-- A full run's coverage map (ADR-49). -->
+            <id>coverage-map</id>
+            <dependencies>
+                <dependency>
+                    <groupId>net.skycomposer.semanticgraph</groupId>
+                    <artifactId>semantic-graph-coverage-map</artifactId>
+                    <scope>test</scope>
+                </dependency>
+            </dependencies>
+        </profile>
+        <profile>
             <!-- Integration tests through a real SQL Gateway Composer (ADR-16, ADR-32), built from the pinned commit by
                  scripts/build-pinned-gateway.sh: ./mvnw verify -Psql-gateway-composer, after scripts/testcontainers-env.sh. -->
             <id>sql-gateway-composer</id>
@@ -203,6 +214,9 @@
                                         <include>**/GatewayLogsOfFailingTestsIT.java</include>
                                     </includes>
                                     <summaryFile>${project.build.directory}/failsafe-reports/failsafe-summary-gateway-of-its-own.xml</summaryFile>
+                                    <systemPropertyVariables>
+                                        <semanticgraph.gateway.stop-after-last-lease>true</semanticgraph.gateway.stop-after-last-lease>
+                                    </systemPropertyVariables>
                                 </configuration>
                             </execution>
                         </executions>

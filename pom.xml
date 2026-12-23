@@ -27,6 +27,7 @@
         <module>semantic-graph-test</module>
         <module>semantic-graph-maven-plugin</module>
         <module>semantic-graph-test-gateway</module>
+        <module>semantic-graph-coverage-map</module>
         <module>semantic-graph-gateway-it</module>
     </modules>
     <build>
