@@ -183,6 +183,14 @@
                                                  so "if newer" never replaces an earlier copy. -->
                                             <overWrite>true</overWrite>
                                         </artifactItem>
+                                        <artifactItem>
+                                            <!-- GF-4, seen on gateway 0.1.2: its jar ships the Keycloak plugin without this library, so token logins
+                                                 cannot start; the test gateway adds lib/ to its class path. Remove once the gateway packages it. -->
+                                            <groupId>com.nimbusds</groupId>
+                                            <artifactId>nimbus-jose-jwt</artifactId>
+                                            <version>10.11</version>
+                                            <outputDirectory>${project.build.directory}/sgc-gateway/lib</outputDirectory>
+                                        </artifactItem>
                                     </artifactItems>
                                     <outputDirectory>${project.build.directory}/sgc-gateway</outputDirectory>
                                     <overWriteIfNewer>true</overWriteIfNewer>
@@ -203,7 +211,24 @@
                                     <excludes>
                                         <exclude>**/GatewayOnATakenPortIT.java</exclude>
                                         <exclude>**/GatewayLogsOfFailingTestsIT.java</exclude>
+                                        <exclude>**/workspaces/**</exclude>
                                     </excludes>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <!-- The workspaces' scenarios log in with tokens: their gateway's database has the token
+                                     validator and shares a network with Keycloak, so they run in a JVM of their own
+                                     (log-a-workspace-in-with-its-clients-token). -->
+                                <id>token-logins</id>
+                                <goals>
+                                    <goal>integration-test</goal>
+                                    <goal>verify</goal>
+                                </goals>
+                                <configuration>
+                                    <includes>
+                                        <include>**/workspaces/*IT.java</include>
+                                    </includes>
+                                    <summaryFile>${project.build.directory}/failsafe-reports/failsafe-summary-token-logins.xml</summaryFile>
                                 </configuration>
                             </execution>
                             <execution>

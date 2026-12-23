@@ -2,7 +2,7 @@ package net.skycomposer.semanticgraph.workspaces;
 
 import java.util.Optional;
 
-/** What the account registrar does in the identity provider; every step may run again. */
+/** What the account registrar and the provisioner do in the identity provider; every step may run again. */
 public interface IdentityProvider {
     /**
      * @param person a person
@@ -20,6 +20,17 @@ public interface IdentityProvider {
      */
     boolean claim(WorkspaceName workspace, Person person);
 
-    /** @param workspace creates its confidential client, whose tokens name its database role, unless it exists */
+    /**
+     * Creates the workspace's confidential client unless it exists, and keeps it right: its tokens name its database
+     * role, carry the database's scope, and last one hour.
+     *
+     * @param workspace the workspace
+     */
     void ensureClient(WorkspaceName workspace);
+
+    /**
+     * @param workspace the workspace
+     * @return its client's ID and secret, and the endpoint of its tokens; the gateway's URL is empty
+     */
+    WorkspaceClient client(WorkspaceName workspace);
 }

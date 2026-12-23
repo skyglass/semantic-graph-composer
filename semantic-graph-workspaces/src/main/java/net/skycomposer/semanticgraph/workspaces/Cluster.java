@@ -16,13 +16,16 @@ public interface Cluster {
 
     /**
      * @param workspace the workspace
-     * @return whether its namespace keeps its login
+     * @return whether its namespace keeps its client
      */
-    boolean hasLogin(WorkspaceName workspace);
+    boolean hasClient(WorkspaceName workspace);
 
     /**
      * @param workspace the workspace
-     * @param login     the login its namespace keeps
+     * @param client    the client its namespace keeps
      */
-    void keepLogin(WorkspaceName workspace, WorkspaceLogin login);
+    void keepClient(WorkspaceName workspace, WorkspaceClient client);
+
+    /** @param workspace removes the Secret {@code workspace-login} an earlier version kept with a password, if any */
+    void removePasswordLogin(WorkspaceName workspace);
 }

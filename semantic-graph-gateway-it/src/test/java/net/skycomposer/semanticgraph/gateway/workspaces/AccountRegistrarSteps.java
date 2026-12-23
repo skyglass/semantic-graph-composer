@@ -11,8 +11,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.TreeSet;
 
-import io.cucumber.java.AfterAll;
-import io.cucumber.java.BeforeAll;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -20,34 +18,27 @@ import net.skycomposer.semanticgraph.workspaces.AccountRegistrar;
 import net.skycomposer.semanticgraph.workspaces.IdentityProvider;
 import net.skycomposer.semanticgraph.workspaces.KeycloakIdentityProvider;
 import net.skycomposer.semanticgraph.workspaces.Person;
+import net.skycomposer.semanticgraph.workspaces.WorkspaceClient;
 import net.skycomposer.semanticgraph.workspaces.WorkspaceName;
 import tools.jackson.databind.JsonNode;
 
 /** The glue of {@code account-registrar}: Keycloak in a container, with the provisioner's gateway and cluster. */
 public class AccountRegistrarSteps {
-    private static LocalKeycloak keycloak;
     private final Map<String, String> subjects = new HashMap<>();
     private final List<String> stoppedPeople = new ArrayList<>();
     private TreeSet<String> realmBefore;
 
-    @BeforeAll
-    public static void startKeycloak() {
-        keycloak = new LocalKeycloak();
+    private static LocalKeycloak keycloak() {
+        return WorkspaceWorld.get().keycloak;
     }
 
-    @AfterAll
-    public static void stopKeycloak() {
-        keycloak.close();
-    }
-
-    private static KeycloakIdentityProvider identity() {
-        return new KeycloakIdentityProvider(keycloak.server(), LocalKeycloak.REALM, LocalKeycloak.PROVISIONER,
-                keycloak.provisionerSecret());
+    private static IdentityProvider identity() {
+        return WorkspaceWorld.get().identity();
     }
 
     private static AccountRegistrar registrar(final IdentityProvider identity) {
-        return new AccountRegistrar(identity, WorkspaceProvisionerSteps.provisioner(WorkspaceProvisionerSteps
-                .database(), WorkspaceProvisionerSteps.workspaces()));
+        final WorkspaceWorld world = WorkspaceWorld.get();
+        return new AccountRegistrar(identity, world.provisioner(world.database(), world.workspaces(), identity));
     }
 
     private Person person(final String email) {
@@ -56,7 +47,7 @@ public class AccountRegistrarSteps {
 
     @Given("{string} has signed up with Keycloak")
     public void signedUp(final String email) {
-        this.subjects.put(email, keycloak.signUp(email));
+        this.subjects.put(email, keycloak().signUp(email));
     }
 
     @When("{string} logs in to the workspace studio for the first time")
@@ -76,22 +67,24 @@ public class AccountRegistrarSteps {
     // [at -> scn~workspaces.account-registrar-give-a-second-person-of-the-same-name-the-next-free-name~1]
     @Then("{string} is the owner and the only member of the group {string}")
     public void ownsTheGroup(final String email, final String path) {
-        final JsonNode group = keycloak.get("/group-by-path" + path);
+        final JsonNode group = keycloak().get("/group-by-path" + path);
         assertThat(group.path("attributes").path("owner").path(0).asString()).isEqualTo(this.subjects.get(email));
-        assertThat(keycloak.get("/groups/" + group.path("id").asString() + "/members")).extracting(member -> member
+        assertThat(keycloak().get("/groups/" + group.path("id").asString() + "/members")).extracting(member -> member
                 .path("id").asString()).containsExactly(this.subjects.get(email));
     }
 
     @Then("the client {string} gives its tokens the database role {string}")
     public void theClientGivesTheRole(final String client, final String role) {
-        assertThat(keycloak.tokenClaims(client).path(KeycloakIdentityProvider.DATABASE_ROLE).asString())
-                .isEqualTo(role);
+        final JsonNode claims = keycloak().tokenClaims(client);
+        assertThat(claims.path(KeycloakIdentityProvider.DATABASE_ROLE).asString()).isEqualTo(role);
+        assertThat(claims.path("scope").asString()).contains(KeycloakIdentityProvider.DATABASE_SCOPE);
     }
 
     @Then("the workspace {string} has the schema {string} and the namespace {string}")
     public void hasSchemaAndNamespace(final String slug, final String schema, final String namespace)
             throws SQLException {
         final WorkspaceProvisionerSteps provisioned = new WorkspaceProvisionerSteps();
+        provisioned.theNamespaceKeepsTheClient(namespace, schema);
         provisioned.theSchemaExists(schema, schema);
         provisioned.theNamespaceHasItsPolicies(namespace);
         assertThat(new WorkspaceName(slug).schema()).isEqualTo(schema);
@@ -119,9 +112,9 @@ public class AccountRegistrarSteps {
             this.stoppedPeople.add(someone);
             final int stopAt = stop;
             if (stop == 2) {
-                final String parent = keycloak.get("/group-by-path/" + KeycloakIdentityProvider.WORKSPACES)
+                final String parent = keycloak().get("/group-by-path/" + KeycloakIdentityProvider.WORKSPACES)
                         .path("id").asString();
-                keycloak.post("/groups/" + parent + "/children", Map.of("name", WorkspaceName.fromEmail(someone, 1)
+                keycloak().post("/groups/" + parent + "/children", Map.of("name", WorkspaceName.fromEmail(someone, 1)
                         .slug(), "attributes", Map.of("owner", List.of(this.subjects.get(someone)))), 201);
                 continue;
             }
@@ -152,7 +145,7 @@ public class AccountRegistrarSteps {
 
     private List<String> workspacesOf(final String email) {
         final List<String> paths = new ArrayList<>();
-        for (final JsonNode group : keycloak.get("/users/" + this.subjects.get(email) + "/groups")) {
+        for (final JsonNode group : keycloak().get("/users/" + this.subjects.get(email) + "/groups")) {
             if (group.path("path").asString().startsWith("/" + KeycloakIdentityProvider.WORKSPACES + "/")) {
                 paths.add(group.path("path").asString());
             }
@@ -162,18 +155,18 @@ public class AccountRegistrarSteps {
 
     private static TreeSet<String> realm() {
         final TreeSet<String> objects = new TreeSet<>();
-        final String parent = keycloak.get("/group-by-path/" + KeycloakIdentityProvider.WORKSPACES).path("id")
+        final String parent = keycloak().get("/group-by-path/" + KeycloakIdentityProvider.WORKSPACES).path("id")
                 .asString();
-        for (final JsonNode group : keycloak.get("/groups/" + parent + "/children?max=1000")) {
+        for (final JsonNode group : keycloak().get("/groups/" + parent + "/children?max=1000")) {
             objects.add("group " + group.path("id").asString() + " " + group.path("name").asString());
         }
-        for (final JsonNode client : keycloak.get("/clients?max=1000")) {
+        for (final JsonNode client : keycloak().get("/clients?max=1000")) {
             objects.add("client " + client.path("id").asString() + " " + client.path("clientId").asString());
         }
         return objects;
     }
 
-    /** Keycloak, stopped once before the given step: 1 the group, 3 the client, 4 the provisioning. */
+    /** Keycloak, stopped once before the given step: 1 the group, 3 the client, 4 the role (after the client). */
     private static final class Stopping implements IdentityProvider {
         private final IdentityProvider keycloak;
         private final int stopAt;
@@ -194,6 +187,11 @@ public class AccountRegistrarSteps {
                 throw new IllegalStateException("stopped before the group");
             }
             return this.keycloak.claim(workspace, person);
+        }
+
+        @Override
+        public WorkspaceClient client(final WorkspaceName workspace) {
+            return this.keycloak.client(workspace);
         }
 
         @Override

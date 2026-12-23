@@ -6,6 +6,12 @@
 
 ## Notes for SQL Gateway Composer
 
+* The Keycloak plugin's library in the gateway's jar (GF-4, 2026-12-23): `sgc-gateway` declares `nimbus-jose-jwt`
+  with test scope, which overrides the compile scope it has through `sgc-identity-keycloak`, so the packaged jar
+  0.1.2 has the plugin without the library and the gateway ends at start with `NoClassDefFoundError:
+  com/nimbusds/jose/JOSEException` once an issuer is configured. Drop the test-scoped declaration (or make it compile
+  scope) in `sgc-gateway` (`GatewayPackagingIT#theKeycloakPluginHasItsLibrary`, tagged `pending` until then).
+
 * Foreign keys through `sgc-jdbc` (GF-2, 2026-12-20): `getImportedKeys`, `getExportedKeys`, and `getCrossReference`
   answer no rows, so a client reading a schema through `DatabaseMetaData` sees no relationships; answer them as
   PostgreSQL's driver does (`CatalogThroughTheGatewayIT#metadataOfForeignKeys`, tagged `pending` until then).

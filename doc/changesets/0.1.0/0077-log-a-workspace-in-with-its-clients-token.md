@@ -1,4 +1,4 @@
-# Log a Workspace in with Its Client's Token
+# GH-77 Log a Workspace in with Its Client's Token
 
 **Milestone:** OS-2
 
@@ -37,6 +37,18 @@ gateway with its client's token instead of a password, and the password and the 
 * **Scenarios (T7):** `workspace-isolator`'s "Refuse another schema through the gateway", a token that logs in and
   writes its own schema, a token of another workspace's client refused for this role, and an earlier workspace
   converted.
+* **The admission role (maintainer, 2026-12-23):** the gateway admits a token only when it carries the realm role
+  `sgc-gateway-client`, so the provisioner gives each workspace client's service account that role, which needs
+  `view-realm` of `realm-management`; a new client keeps the realm's default scopes, whose `roles` scope carries the role
+  into its tokens.
+* **The probe's result (T1):** the validator reads its identity from any claim, server-wide
+  (`pg_oidc_validator.authn_field`, set to `database_role`); no proposal to SQL Gateway Composer was needed.
+* **Keycloak in the tests:** over HTTP on the test network, with `keycloak:8080` as the issuer both the database and the
+  gateway reach; the validator does not require HTTPS. A deployment keeps Keycloak behind HTTPS (T2's test certificate
+  authority was not needed).
+* **GF-4 (2026-12-23):** the gateway's jar 0.1.2 ships its Keycloak plugin without `nimbus-jose-jwt`, so the test
+  gateway adds that library to its class path (`GatewayEnvironment.launch`); the contract test
+  `GatewayPackagingIT` is `pending` until the gateway packages it (note in `doc/design/open_issues.md`).
 * **Isolation of the tests (T8):** a Failsafe execution of its own, with the token database and its own gateway, one
   gateway at a time; the shared test gateway stays as it is.
 
@@ -54,9 +66,17 @@ gateway with its client's token instead of a password, and the password and the 
 
 ## Tasks
 
-- [ ] The probe (T1); the database image (T2); the token setup and its Failsafe execution (T3, T8); the registrar's
+- [x] The probe (T1); the database image (T2); the token setup and its Failsafe execution (T3, T8); the registrar's
   and the provisioner's changes (T4, T5, T6); the scenarios (T7).
-- [ ] Run the scoped check; record the acceptance evidence.
+- [x] Run the scoped check; record the acceptance evidence.
+
+## Acceptance Evidence
+
+| Criterion | Evidence | Status |
+|---|---|---|
+| The probe's result is recorded; the mapping works without a change of the database's files per workspace, or the proposal to SQL Gateway Composer is written. | The validator's `authn_field` reads `database_role`; one `pg_hba.conf` line for the group `workspace_logins` and one `pg_ident.conf` line for `ws_...` (`TokenLogins`), written once; every scenario provisions new workspaces without touching them. | Verified |
+| A workspace's application logs in through the gateway with its client's token, writes its own schema, and is refused on another workspace's schema. | "Keep a workspace to its own schema" and `workspace-isolator`'s "Refuse another schema through the gateway" (`permission denied`), "Refuse a token of another workspace's client"; token logins through `sgc-jdbc`'s `accessToken`, the real gateway, PostgreSQL 18 with the validator, Keycloak 26.7.5; `WorkspacesCucumberIT` 12 of 12. | Verified |
+| No password of a workspace's role and no Secret `workspace-login` remain, also for a workspace provisioned before. | "Convert a workspace of an earlier version": `ws_eve` has no password (`pg_authid`), `ws-eve` keeps no `workspace-login`, and its token logs in; `WorkspaceProvisionerTest`. | Verified |
 
 ## Trace Targets
 

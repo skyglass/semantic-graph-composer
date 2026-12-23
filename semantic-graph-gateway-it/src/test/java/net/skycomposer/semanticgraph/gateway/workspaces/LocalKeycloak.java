@@ -18,6 +18,7 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.DockerImageName;
 
+import net.skycomposer.semanticgraph.workspaces.KeycloakIdentityProvider;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -28,6 +29,8 @@ import tools.jackson.databind.json.JsonMapper;
 final class LocalKeycloak implements AutoCloseable {
     static final String REALM = "workspaces";
     static final String PROVISIONER = "workspace-provisioner";
+    /** The issuer the tokens name: Keycloak as the database reaches it on the shared network. */
+    static final String ISSUER = "http://keycloak:8080/realms/" + REALM;
     private static final DockerImageName KEYCLOAK = DockerImageName.parse("quay.io/keycloak/keycloak:26.7.5");
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -37,24 +40,62 @@ final class LocalKeycloak implements AutoCloseable {
     private final GenericContainer<?> container;
 
     @SuppressWarnings("resource")
-    LocalKeycloak() {
+    LocalKeycloak(final org.testcontainers.containers.Network network) {
+        // Tokens name the issuer the database reaches (keycloak:8080); every other answer names the address it was
+        // asked at, so the host reaches Keycloak through the mapped port.
         this.container = new GenericContainer<>(KEYCLOAK).withCommand("start-dev").withExposedPorts(8080)
+                .withNetwork(network).withNetworkAliases("keycloak")
                 .withEnv(Map.of("KC_BOOTSTRAP_ADMIN_USERNAME", "admin", "KC_BOOTSTRAP_ADMIN_PASSWORD",
-                        this.adminPassword))
+                        this.adminPassword, "KC_HOSTNAME", "http://keycloak:8080", "KC_HOSTNAME_BACKCHANNEL_DYNAMIC",
+                        "true"))
                 .waitingFor(Wait.forHttp("/realms/master").forPort(8080).withStartupTimeout(Duration.ofMinutes(3)));
         this.container.start();
         admin("POST", "/admin/realms", Map.of("realm", REALM, "enabled", true, "registrationAllowed", true,
+                "roles", Map.of("realm", List.of(Map.of("name", KeycloakIdentityProvider.ADMISSION_ROLE))),
                 "clients", List.of(Map.of("clientId", PROVISIONER, "enabled", true, "publicClient", false, "secret",
                         this.provisionerSecret, "serviceAccountsEnabled", true, "standardFlowEnabled", false,
                         "directAccessGrantsEnabled", false)),
                 "users", List.of(Map.of("username", "service-account-" + PROVISIONER, "enabled", true,
                         "serviceAccountClientId", PROVISIONER, "clientRoles", Map.of("realm-management", List.of(
-                                "manage-clients", "manage-users", "view-users", "query-groups"))))), 201);
+                                "manage-clients", "manage-users", "view-users", "query-groups", "view-realm"))))), 201);
+        // Added after the realm, so the realm keeps its default scopes.
+        admin("POST", "/admin/realms/" + REALM + "/client-scopes", Map.of("name",
+                KeycloakIdentityProvider.DATABASE_SCOPE, "protocol", "openid-connect", "attributes", Map.of(
+                        "include.in.token.scope", "true", "display.on.consent.screen", "false")), 201);
     }
 
     /** @return Keycloak's address, through the mapped port */
     String server() {
         return "http://localhost:" + this.container.getMappedPort(8080);
+    }
+
+    /** @return the realm's address for the host, through the mapped port */
+    String realm() {
+        return server() + "/realms/" + REALM;
+    }
+
+    /**
+     * @param client a confidential client of the realm
+     * @param secret its secret
+     * @return an access token it gets with its secret
+     */
+    String token(final String client, final String secret) {
+        try {
+            final HttpResponse<String> response = this.http.send(HttpRequest.newBuilder(URI.create(realm()
+                    + "/protocol/openid-connect/token")).header("Content-Type", "application/x-www-form-urlencoded")
+                    .POST(HttpRequest.BodyPublishers.ofString("grant_type=client_credentials&client_id=" + encode(
+                            client) + "&client_secret=" + encode(secret))).build(), HttpResponse.BodyHandlers
+                                    .ofString());
+            if (response.statusCode() != 200) {
+                throw new IllegalStateException("Keycloak gave " + client + " no token: " + response.statusCode());
+            }
+            return JSON.readTree(response.body()).path("access_token").asString();
+        } catch (final IOException exception) {
+            throw new IllegalStateException(exception);
+        } catch (final InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(exception);
+        }
     }
 
     /** @return the provisioner's client secret, generated for this run */
@@ -106,20 +147,7 @@ final class LocalKeycloak implements AutoCloseable {
     JsonNode tokenClaims(final String client) {
         final String id = get("/clients?clientId=" + encode(client)).path(0).path("id").asString();
         final String secret = get("/clients/" + id + "/client-secret").path("value").asString();
-        try {
-            final HttpResponse<String> response = this.http.send(HttpRequest.newBuilder(URI.create(server()
-                    + "/realms/" + REALM + "/protocol/openid-connect/token")).header("Content-Type",
-                            "application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(
-                                    "grant_type=client_credentials&client_id=" + encode(client) + "&client_secret="
-                                            + encode(secret))).build(), HttpResponse.BodyHandlers.ofString());
-            final String token = JSON.readTree(response.body()).path("access_token").asString();
-            return JSON.readTree(Base64.getUrlDecoder().decode(token.split("\\.")[1]));
-        } catch (final IOException exception) {
-            throw new IllegalStateException(exception);
-        } catch (final InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(exception);
-        }
+        return JSON.readTree(Base64.getUrlDecoder().decode(token(client, secret).split("\\.")[1]));
     }
 
     private JsonNode admin(final String method, final String path, final Object body, final int status) {

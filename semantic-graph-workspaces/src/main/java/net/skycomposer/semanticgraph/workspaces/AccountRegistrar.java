@@ -4,8 +4,8 @@ import net.skycomposer.semanticgraph.model.ErrorMessage;
 import net.skycomposer.semanticgraph.model.SemanticGraphException;
 
 /**
- * Gives a person a workspace of their own at their first login: the group they own, the workspace's client, and its
- * schema and namespace. A later login finds the workspace and changes nothing; a registration that stopped after any
+ * Gives a person a workspace of their own at their first login: the group they own, and the workspace the provisioner
+ * makes of it. A later login finds the workspace and changes nothing; a registration that stopped after any
  * step is finished by the next login.
  */
 public final class AccountRegistrar {
@@ -31,7 +31,6 @@ public final class AccountRegistrar {
     // [impl -> dsn~one-schema-per-workspace-behind-the-gateway~1]
     public WorkspaceName register(final Person person) {
         final WorkspaceName workspace = this.identity.workspaceOwnedBy(person).orElseGet(() -> claimAName(person));
-        this.identity.ensureClient(workspace);
         this.provisioner.provision(workspace.slug());
         return workspace;
     }

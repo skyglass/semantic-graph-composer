@@ -963,18 +963,29 @@ PostgreSQL's grants decide what the login may do (maintainer, 2026-12-22, answer
 `CREATE ROLE`, `CREATE SCHEMA`, and `GRANT` statements to PostgreSQL directly, as the database administrator, as the
 reference project's operators set up logins; the gateway's apply login gets the use of the schema, so asynchronous
 writes apply. Everything the workspace writes goes through the gateway: its Spring Boot Flyway migrates `ws_<slug>` at
-startup through the gateway, so the schema change is in the transaction log and reaches every replica (ADR-24). Until
-`register-an-account-and-keep-its-workspace-to-it`, the login has a generated password kept only in the Kubernetes
-Secret `workspace-login` of the workspace's namespace; then the application logs in with an OpenID token of its
-workspace's Keycloak client, as SQL Gateway Composer's clients do, and holds no database password (maintainer,
-2026-12-23, GH-73).
+startup through the gateway, so the schema change is in the transaction log and reaches every replica (ADR-24). The
+application logs in with an OpenID token of its workspace's Keycloak client, as SQL Gateway Composer's clients do, and
+holds no database password (maintainer, 2026-12-23, GH-73; done in GH-77):
+
+* **The role has no password:** every `ws_<slug>` role is a member of the group role `workspace_logins`; one
+  `pg_hba.conf` line, written once at the database's setup, lets that group log in only with a token of the realm and
+  the scope `sgc-database`, and one `pg_ident.conf` line maps every `ws_...` role from the claim `database_role`,
+  which PostgreSQL's token validator reads instead of the subject (`pg_oidc_validator.authn_field`). A new workspace
+  changes no file of the database.
+* **The client:** `ws-<slug>-app` is confidential, holds the scope `sgc-database` and the gateway's admission role
+  `sgc-gateway-client`, and its tokens last one hour; the namespace keeps its ID, secret, token endpoint, the gateway's
+  URL, and the role in the Secret `workspace-client`.
+* **An earlier workspace** loses its password and its Secret `workspace-login` at the provisioner's next run.
 
 Evidence (GH-73): `WorkspaceNameTest` (the names of the schema, the role, and the namespace; a refused name,
 `E-SGR-WSP-1`), `WorkspaceProvisionerTest`, and the scenarios of `workspace-provisioner` through the real gateway: a
 workspace's login creates, writes, and reads its own schema and is refused on another workspace's (`permission
 denied`). The client `ws-<slug>-app` that `AccountRegistrar` creates gives its access tokens the claim
 `database_role` = `ws_<slug>`, which the token login of `log-a-workspace-in-with-its-clients-token` maps to the role
-(GH-75, `AccountRegistrarTest` and the scenarios of `account-registrar`).
+(GH-75, `AccountRegistrarTest` and the scenarios of `account-registrar`). GH-77: the scenarios of
+`workspace-provisioner` and `workspace-isolator` through the real gateway with token logins (PostgreSQL 18 with the
+token validator, Keycloak 26.7.5): a workspace's token writes its own schema and is refused on another's, a token of
+another workspace's client is refused for this role, and an earlier workspace is converted; `WorkspaceProvisionerTest`.
 
 Status: draft
 

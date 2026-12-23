@@ -16,14 +16,25 @@ final class DriverDataSource implements DataSource {
     private final String url;
     private final String user;
     private final String password;
+    private final String secretProperty;
     private int loginTimeout;
     private PrintWriter logWriter;
 
     DriverDataSource(final Driver driver, final String url, final String user, final String password) {
+        this(driver, url, user, password, "password");
+    }
+
+    /**
+     * @param secretProperty the connection property the secret goes in: {@code password}, or {@code accessToken} for
+     *                       a token login through {@code sgc-jdbc}
+     */
+    DriverDataSource(final Driver driver, final String url, final String user, final String secret,
+            final String secretProperty) {
         this.driver = driver;
         this.url = url;
         this.user = user;
-        this.password = password;
+        this.password = secret;
+        this.secretProperty = secretProperty;
     }
 
     @Override
@@ -35,7 +46,7 @@ final class DriverDataSource implements DataSource {
     public Connection getConnection(final String username, final String secret) throws SQLException {
         final Properties properties = new Properties();
         properties.setProperty("user", username);
-        properties.setProperty("password", secret);
+        properties.setProperty(this.secretProperty, secret);
         final Connection connection = this.driver.connect(this.url, properties);
         if (connection == null) {
             throw new SQLException("The driver " + this.driver.getClass().getName() + " does not accept " + this.url);

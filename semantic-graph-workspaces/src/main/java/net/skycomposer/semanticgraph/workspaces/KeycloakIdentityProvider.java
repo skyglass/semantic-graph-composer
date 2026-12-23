@@ -29,6 +29,12 @@ public final class KeycloakIdentityProvider implements IdentityProvider {
     public static final String WORKSPACES = "workspaces";
     /** The claim of a workspace's tokens that names its database role. */
     public static final String DATABASE_ROLE = "database_role";
+    /** The scope a token needs to reach the database through the gateway; the realm defines it. */
+    public static final String DATABASE_SCOPE = "sgc-database";
+    /** How long a workspace's token lasts, in seconds (renewing it is the application's work). */
+    static final String TOKEN_LIFESPAN = "3600";
+    /** The realm role the gateway admits a client's tokens by. */
+    public static final String ADMISSION_ROLE = "sgc-gateway-client";
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Duration TIMEOUT = Duration.ofSeconds(10);
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(TIMEOUT).build();
@@ -89,19 +95,86 @@ public final class KeycloakIdentityProvider implements IdentityProvider {
 
     @Override
     public void ensureClient(final WorkspaceName workspace) {
-        final String client = "ws-" + workspace.slug() + "-app";
-        if (!send("GET", "/clients?clientId=" + encode(client), null).expect(200).body().isEmpty()) {
-            return;
+        final String client = clientId(workspace);
+        JsonNode found = send("GET", "/clients?clientId=" + encode(client), null).expect(200).body().path(0);
+        if (found.isMissingNode()) {
+            // The realm's default scopes stay (its roles scope carries the admission role into the token); the
+            // database scope is added below, as for a client of an earlier version.
+            final Answer created = send("POST", "/clients", Map.of("clientId", client, "enabled", true,
+                    "publicClient", false, "serviceAccountsEnabled", true, "standardFlowEnabled", false,
+                    "directAccessGrantsEnabled", false, "attributes", Map.of("access.token.lifespan", TOKEN_LIFESPAN),
+                    "protocolMappers", List.of(roleMapper(workspace))));
+            if (created.status() != 409) {
+                created.expect(201);
+            }
+            found = send("GET", "/clients?clientId=" + encode(client), null).expect(200).body().path(0);
         }
-        final Answer created = send("POST", "/clients", Map.of("clientId", client, "enabled", true, "publicClient",
-                false, "serviceAccountsEnabled", true, "standardFlowEnabled", false, "directAccessGrantsEnabled", false,
-                "protocolMappers", List.of(Map.of("name", "database role", "protocol", "openid-connect",
-                        "protocolMapper", "oidc-hardcoded-claim-mapper", "config", Map.of("claim.name", DATABASE_ROLE,
-                                "claim.value", workspace.schema(), "jsonType.label", "String", "access.token.claim",
-                                "true", "id.token.claim", "false", "userinfo.token.claim", "false")))));
-        if (created.status() != 409) {
-            created.expect(201);
+        // Give the client what it lacks, and change nothing that is right.
+        final String id = found.path("id").asString();
+        admit(id);
+        if (!found.path("defaultClientScopes").toString().contains("\"" + DATABASE_SCOPE + "\"")) {
+            send("PUT", "/clients/" + id + "/default-client-scopes/" + databaseScope(), null).expect(204);
         }
+        if (!TOKEN_LIFESPAN.equals(found.path("attributes").path("access.token.lifespan").asString(""))) {
+            final tools.jackson.databind.node.ObjectNode changed = (tools.jackson.databind.node.ObjectNode) found;
+            changed.withObject("attributes").put("access.token.lifespan", TOKEN_LIFESPAN);
+            send("PUT", "/clients/" + id, changed).expect(204);
+        }
+        if (!found.path("protocolMappers").toString().contains("\"" + DATABASE_ROLE + "\"")) {
+            send("POST", "/clients/" + id + "/protocol-mappers/models", roleMapper(workspace)).expect(201);
+        }
+    }
+
+    @Override
+    public WorkspaceClient client(final WorkspaceName workspace) {
+        final String client = clientId(workspace);
+        final JsonNode found = send("GET", "/clients?clientId=" + encode(client), null).expect(200).body().path(0);
+        if (found.isMissingNode()) {
+            throw refused("the client " + client, 404);
+        }
+        final String secret = send("GET", "/clients/" + found.path("id").asString() + "/client-secret", null)
+                .expect(200).body().path("value").asString();
+        return new WorkspaceClient(client, secret, this.server + "/realms/" + encode(this.realm)
+                + "/protocol/openid-connect/token", "", workspace.schema());
+    }
+
+    /**
+     * Gives the client's service account the gateway's admission role, so the gateway admits its tokens.
+     *
+     * @param id the client's internal ID
+     */
+    private void admit(final String id) {
+        final String account = send("GET", "/clients/" + id + "/service-account-user", null).expect(200).body()
+                .path("id").asString();
+        final JsonNode held = send("GET", "/users/" + account + "/role-mappings/realm", null).expect(200).body();
+        for (final JsonNode role : held) {
+            if (ADMISSION_ROLE.equals(role.path("name").asString())) {
+                return;
+            }
+        }
+        final JsonNode role = send("GET", "/roles/" + ADMISSION_ROLE, null).expect(200).body();
+        send("POST", "/users/" + account + "/role-mappings/realm", List.of(Map.of("id", role.path("id").asString(),
+                "name", ADMISSION_ROLE))).expect(204);
+    }
+
+    private static String clientId(final WorkspaceName workspace) {
+        return "ws-" + workspace.slug() + "-app";
+    }
+
+    private static Map<String, Object> roleMapper(final WorkspaceName workspace) {
+        return Map.of("name", "database role", "protocol", "openid-connect", "protocolMapper",
+                "oidc-hardcoded-claim-mapper", "config", Map.of("claim.name", DATABASE_ROLE, "claim.value",
+                        workspace.schema(), "jsonType.label", "String", "access.token.claim", "true",
+                        "id.token.claim", "false", "userinfo.token.claim", "false"));
+    }
+
+    private String databaseScope() {
+        for (final JsonNode scope : send("GET", "/client-scopes", null).expect(200).body()) {
+            if (DATABASE_SCOPE.equals(scope.path("name").asString())) {
+                return scope.path("id").asString();
+            }
+        }
+        throw refused("the client scope " + DATABASE_SCOPE + ", which the realm lacks,", 404);
     }
 
     private String workspacesGroup() {
