@@ -183,7 +183,31 @@
                         <systemPropertyVariables>
                             <!-- Expected warnings of the library are asserted, not printed. -->
                             <java.util.logging.config.file>${maven.multiModuleProjectDirectory}/parent/test-logging.properties</java.util.logging.config.file>
+                            <aws.configFile>${maven.multiModuleProjectDirectory}/parent/no-cloud-credentials</aws.configFile>
+                            <aws.sharedCredentialsFile>${maven.multiModuleProjectDirectory}/parent/no-cloud-credentials</aws.sharedCredentialsFile>
+                            <aws.disableEc2Metadata>true</aws.disableEc2Metadata>
                         </systemPropertyVariables>
+                        <!-- No test loads a developer's cloud credentials (ADR-48). -->
+                        <environmentVariables>
+                            <AWS_CONFIG_FILE>${maven.multiModuleProjectDirectory}/parent/no-cloud-credentials</AWS_CONFIG_FILE>
+                            <AWS_SHARED_CREDENTIALS_FILE>${maven.multiModuleProjectDirectory}/parent/no-cloud-credentials</AWS_SHARED_CREDENTIALS_FILE>
+                            <AWS_EC2_METADATA_DISABLED>true</AWS_EC2_METADATA_DISABLED>
+                        </environmentVariables>
+                        <excludedEnvironmentVariables>
+                            <excludedEnvironmentVariable>AWS_ACCESS_KEY_ID</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AWS_SECRET_ACCESS_KEY</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AWS_SESSION_TOKEN</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AWS_PROFILE</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AWS_DEFAULT_PROFILE</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AWS_SDK_LOAD_CONFIG</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AWS_WEB_IDENTITY_TOKEN_FILE</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AWS_ROLE_ARN</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AWS_ROLE_SESSION_NAME</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AWS_CONTAINER_CREDENTIALS_FULL_URI</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AWS_CONTAINER_CREDENTIALS_RELATIVE_URI</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AWS_CONTAINER_AUTHORIZATION_TOKEN</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE</excludedEnvironmentVariable>
+                        </excludedEnvironmentVariables>
                     </configuration>
                 </plugin>
                 <plugin>
@@ -191,6 +215,32 @@
                     <artifactId>maven-failsafe-plugin</artifactId>
                     <version>3.6.1</version>
                     <configuration>
+                        <systemPropertyVariables>
+                            <aws.configFile>${maven.multiModuleProjectDirectory}/parent/no-cloud-credentials</aws.configFile>
+                            <aws.sharedCredentialsFile>${maven.multiModuleProjectDirectory}/parent/no-cloud-credentials</aws.sharedCredentialsFile>
+                            <aws.disableEc2Metadata>true</aws.disableEc2Metadata>
+                        </systemPropertyVariables>
+                        <!-- No test loads a developer's cloud credentials (ADR-48). -->
+                        <environmentVariables>
+                            <AWS_CONFIG_FILE>${maven.multiModuleProjectDirectory}/parent/no-cloud-credentials</AWS_CONFIG_FILE>
+                            <AWS_SHARED_CREDENTIALS_FILE>${maven.multiModuleProjectDirectory}/parent/no-cloud-credentials</AWS_SHARED_CREDENTIALS_FILE>
+                            <AWS_EC2_METADATA_DISABLED>true</AWS_EC2_METADATA_DISABLED>
+                        </environmentVariables>
+                        <excludedEnvironmentVariables>
+                            <excludedEnvironmentVariable>AWS_ACCESS_KEY_ID</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AWS_SECRET_ACCESS_KEY</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AWS_SESSION_TOKEN</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AWS_PROFILE</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AWS_DEFAULT_PROFILE</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AWS_SDK_LOAD_CONFIG</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AWS_WEB_IDENTITY_TOKEN_FILE</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AWS_ROLE_ARN</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AWS_ROLE_SESSION_NAME</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AWS_CONTAINER_CREDENTIALS_FULL_URI</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AWS_CONTAINER_CREDENTIALS_RELATIVE_URI</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AWS_CONTAINER_AUTHORIZATION_TOKEN</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE</excludedEnvironmentVariable>
+                        </excludedEnvironmentVariables>
                         <excludedGroups>${test.excludeTags}</excludedGroups>
                         <!-- jqwik reports only failed properties, and keeps its database of failed samples in target. -->
                         <properties>

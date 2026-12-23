@@ -412,11 +412,18 @@ public final class GatewayEnvironment {
         properties.put("sgc.gateway.instance-group.instance-id", "semantic-graph-it");
         properties.put("sgc.gateway.instance-group.directory", ownerOnlyDirectory("instance-group").toString());
         properties.put("sgc.gateway.object-storage.directory", ownerOnlyDirectory("objects").toString());
+        final Path noCredentials = ownerOnly("no-cloud-credentials", "");
         final List<String> command = new ArrayList<>(List.of(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                "--sun-misc-unsafe-memory-access=allow", "-Xmx768m", "-jar", gatewayJar.toString()));
+                "--sun-misc-unsafe-memory-access=allow", "-Xmx768m"));
+        command.addAll(noCloudCredentialProperties(noCredentials));
+        command.addAll(List.of("-jar", gatewayJar.toString()));
         properties.forEach((name, value) -> command.add("--" + name + "=" + value));
-        final Process process = new ProcessBuilder(command).redirectErrorStream(true)
+        final ProcessBuilder gateway = new ProcessBuilder(command);
+        // Built from nothing: the gateway inherits no variable of the developer's shell (ADR-48).
+        gateway.environment().clear();
+        gateway.environment().putAll(gatewayProcessEnvironment(noCredentials));
+        final Process process = gateway.redirectErrorStream(true)
                 .redirectOutput(ProcessBuilder.Redirect.appendTo(log.toFile())).start();
         awaitReady(process, serverPort, log);
         return process;
@@ -492,6 +499,30 @@ public final class GatewayEnvironment {
 
     private static String secret() {
         return UUID.randomUUID().toString().replace("-", "");
+    }
+
+    /**
+     * The environment of the gateway's process, built from nothing rather than inherited: the cloud credential files
+     * point at an empty file and the instance metadata is turned off, so the gateway never loads a developer's cloud
+     * credentials (ADR-48).
+     *
+     * @param noCredentials an empty file
+     * @return the whole environment of the gateway's process
+     */
+    // [impl -> dsn~tests-never-load-cloud-credentials~1]
+    static Map<String, String> gatewayProcessEnvironment(final Path noCredentials) {
+        return Map.of("AWS_CONFIG_FILE", noCredentials.toString(), "AWS_SHARED_CREDENTIALS_FILE",
+                noCredentials.toString(), "AWS_EC2_METADATA_DISABLED", "true");
+    }
+
+    /**
+     * @param noCredentials an empty file
+     * @return the system properties of the gateway's JVM that point the cloud SDK at no credentials (ADR-48)
+     */
+    // [impl -> dsn~tests-never-load-cloud-credentials~1]
+    static List<String> noCloudCredentialProperties(final Path noCredentials) {
+        return List.of("-Daws.configFile=" + noCredentials, "-Daws.sharedCredentialsFile=" + noCredentials,
+                "-Daws.disableEc2Metadata=true");
     }
 
     private static Path ownerOnly(final String name, final String content) throws IOException {
