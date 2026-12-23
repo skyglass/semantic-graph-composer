@@ -10,7 +10,10 @@ import org.junit.platform.suite.api.IncludeEngines;
 import org.junit.platform.suite.api.SelectDirectories;
 import org.junit.platform.suite.api.Suite;
 
-/** Runs the scenarios of {@code workspace-provisioner} on the real gateway and a local cluster (ADR-26, ADR-27). */
+/**
+ * Runs the scenarios of {@code workspace-provisioner} and {@code account-registrar} on the real gateway, a local cluster,
+ * and Keycloak (ADR-26, ADR-27).
+ */
 @Suite
 @IncludeEngines("cucumber")
 @SelectDirectories("../doc/design/domain/workspaces/requirements/provision-a-workspace-for-every-registered-account")

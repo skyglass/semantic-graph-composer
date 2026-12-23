@@ -1,4 +1,4 @@
-# Register an Account at the First Login
+# GH-75 Register an Account at the First Login
 
 **Milestone:** OS-2
 
@@ -32,9 +32,17 @@ and namespace.
 
 ## Tasks
 
-- [ ] Scenarios first; the account registrar, the workspace name from an e-mail address, the Keycloak adapter; Keycloak
+- [x] Scenarios first; the account registrar, the workspace name from an e-mail address, the Keycloak adapter; Keycloak
   in a container for the scenarios.
-- [ ] Run the scoped check; record the acceptance evidence.
+- [x] Run the scoped check; record the acceptance evidence.
+
+## Acceptance Evidence
+
+| Criterion | Evidence | Status |
+|---|---|---|
+| At the first login, the person owns the group of a new workspace, its client carries its database role, and its schema and namespace are provisioned. | "Register an account at the first login": `ada@example.com` owns `/workspaces/ada` as its only member; a client-credentials token of `ws-ada-app` carries `database_role` = `ws_ada`; `ws_ada` and `ws-ada` exist; Keycloak 26.7.5 in a container, the real gateway, and k3s's control plane. | Verified |
+| A second person whose address gives a taken name gets the next free name. | "Give a second person of the same name the next free name": `ada@example.org` gets `ada-2`; `WorkspaceNameTest` (9 addresses). | Verified |
+| A later login creates nothing; a registration that stopped after any step finishes at the next login. | "Create nothing at a later login" (every group and client of the realm unchanged); "Finish a registration that stopped": stops before the group, after the group before its member, before the client, and before the provisioning, each finished by the next login; `AccountRegistrarTest`. | Verified |
 
 ## Trace Targets
 

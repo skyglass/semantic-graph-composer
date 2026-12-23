@@ -32,6 +32,16 @@ class WorkspaceNameTest {
                 .hasMessageStartingWith("E-SGR-WSP-1");
     }
 
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"ada@example.com,1,ada", "ada@example.org,2,ada-2",
+            "Ada.Lovelace@example.com,1,ada-lovelace", "ada_1+test@example.com,1,ada-1-test", "1ada@example.com,1,ada",
+            "42@example.com,1,workspace", "--@example.com,3,workspace-3",
+            "abcdefghijabcdefghijabcdefghijabcdefghij@example.com,1,abcdefghijabcdefghijabcdefghijabcdef",
+            "abcdefghijabcdefghijabcdefghijabcde-x@example.com,999,abcdefghijabcdefghijabcdefghijabcde-999"})
+    void givesAPersonsWorkspaceTheNameOfTheirAddress(final String email, final int choice, final String slug) {
+        assertThat(WorkspaceName.fromEmail(email, choice).slug()).isEqualTo(slug);
+    }
+
     @Test
     void refusesNoName() {
         assertThatThrownBy(() -> new WorkspaceName(null)).hasMessageStartingWith("E-SGR-WSP-1");

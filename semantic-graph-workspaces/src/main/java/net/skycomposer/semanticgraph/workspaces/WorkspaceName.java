@@ -24,6 +24,27 @@ public record WorkspaceName(String slug) {
         }
     }
 
+    /**
+     * The name a person's workspace gets from their e-mail address: its local part, lowercased, every other character a
+     * hyphen, trimmed, at most 36 characters; the n-th choice adds {@code -n}, so a taken name gives the next one.
+     *
+     * @param email  the person's e-mail address
+     * @param choice 1 for the first choice, 2 for the second, and so on
+     * @return the name
+     */
+    public static WorkspaceName fromEmail(final String email, final int choice) {
+        final int at = email.indexOf('@');
+        final String local = (at < 0 ? email : email.substring(0, at)).toLowerCase(java.util.Locale.ROOT);
+        String base = local.replaceAll("[^a-z0-9]+", "-").replaceAll("^[-0-9]+", "").replaceAll("-+$", "");
+        if (base.isEmpty()) {
+            base = "workspace";
+        }
+        if (base.length() > 36) {
+            base = base.substring(0, 36).replaceAll("-+$", "");
+        }
+        return new WorkspaceName(choice == 1 ? base : base + "-" + choice);
+    }
+
     /** @return the schema and the role of the workspace, {@code ws_<slug>} with its hyphens as underscores */
     public String schema() {
         return "ws_" + this.slug.replace('-', '_');

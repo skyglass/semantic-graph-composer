@@ -53,6 +53,7 @@ flowchart LR
 |---|---|---|---|
 | Workspace (its slug, schema, and namespace) | `WorkspaceName` | `semantic-graph-workspaces` | IMPLEMENTED (GH-73) |
 | Workspace provisioner | `WorkspaceProvisioner`, `DatabaseAdministrator` (`PostgresqlDatabaseAdministrator`), `Cluster` (`KubernetesCluster`), `WorkspaceQuota`, `WorkspaceLogin` | `semantic-graph-workspaces` | IMPLEMENTED (GH-73) |
+| Account, Member (registration at the first login) | `AccountRegistrar`, `Person`, `IdentityProvider` (`KeycloakIdentityProvider`) | `semantic-graph-workspaces` | IMPLEMENTED (GH-75) |
 | Every other concept above | none yet | planned (`provision-a-workspace-for-every-registered-account`) | PLANNED |
 
 ## Error Codes
@@ -62,3 +63,5 @@ flowchart LR
 | `E-SGR-WSP-1` | The workspace name breaks the rules of a workspace name. | Use lowercase letters, digits, and hyphens, start with a letter, end with a letter or a digit, and use at most 40 characters. | `FIX_INPUT` |
 | `E-SGR-WSP-2` | The database administrator could not provision the schema and role. | Check that the administrator's login may create roles and schemas, then run the provisioner again; it finishes what it started. | `FIX_DEPLOYMENT` |
 | `E-SGR-WSP-3` | The cluster refused an object of the workspace's namespace. | Check that the provisioner's service account may manage namespaces, quotas, network policies, and secrets, then run the provisioner again. | `FIX_DEPLOYMENT` |
+| `E-SGR-WSP-4` | Every workspace name from the person's address is taken. | Register with another e-mail address. | `FIX_INPUT` |
+| `E-SGR-WSP-5` | Keycloak refused a step of the registration. | Check that the client workspace-provisioner may manage clients and groups of the realm and that its secret is current, then let the person log in again. | `FIX_DEPLOYMENT` |

@@ -972,7 +972,9 @@ workspace's Keycloak client, as SQL Gateway Composer's clients do, and holds no 
 Evidence (GH-73): `WorkspaceNameTest` (the names of the schema, the role, and the namespace; a refused name,
 `E-SGR-WSP-1`), `WorkspaceProvisionerTest`, and the scenarios of `workspace-provisioner` through the real gateway: a
 workspace's login creates, writes, and reads its own schema and is refused on another workspace's (`permission
-denied`).
+denied`). The client `ws-<slug>-app` that `AccountRegistrar` creates gives its access tokens the claim
+`database_role` = `ws_<slug>`, which the token login of `log-a-workspace-in-with-its-clients-token` maps to the role
+(GH-75, `AccountRegistrarTest` and the scenarios of `account-registrar`).
 
 Status: draft
 
