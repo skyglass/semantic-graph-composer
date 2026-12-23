@@ -39,9 +39,21 @@
         <test.excludeTags>pending</test.excludeTags>
         <!-- The coverage map of a full run (ADR-49). -->
         <jacoco.version>0.8.16</jacoco.version>
+        <!-- The workspaces' Kubernetes client (ADR-26). -->
+        <fabric8.version>7.4.1</fabric8.version>
     </properties>
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>net.skycomposer.semanticgraph</groupId>
+                <artifactId>semantic-graph-workspaces</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.fabric8</groupId>
+                <artifactId>kubernetes-client</artifactId>
+                <version>${fabric8.version}</version>
+            </dependency>
             <dependency>
                 <groupId>net.skycomposer.semanticgraph</groupId>
                 <artifactId>semantic-graph-coverage-map</artifactId>
