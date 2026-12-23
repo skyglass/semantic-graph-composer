@@ -17,6 +17,11 @@ public class SemanticGraphException extends RuntimeException {
         super(message, cause);
     }
 
+    /** @return what the caller does next; none for a build error ({@link NextStep}) */
+    public java.util.Optional<NextStep> nextStep() {
+        return NextStep.of(code());
+    }
+
     /** @return the error code at the start of the message */
     public String code() {
         final String message = getMessage();

@@ -37,6 +37,7 @@ translated into SQL and into Apache AGE's property graph, with Hibernate and Spr
 * GH-61: Keep the Generated Asynchronous Writes Deterministic (and clean up and rebuild Money Trail's demo data)
 * GH-63: Create the Version Guard in the Generated Migration
 * GH-65: Refuse to Rewrite a Migration a Deployment Applied (Money Trail moves to release 3)
+* GH-67: Tell a Caller Whether to Retry, Find Again, or Stop
 
 ## Refactoring
 

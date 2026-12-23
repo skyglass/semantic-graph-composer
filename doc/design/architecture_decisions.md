@@ -54,6 +54,12 @@ its cause, for example `E-SGR-HIB-2 ... (caused by E-SGC-94)`. `ErrorMessage` re
 (`ErrorMessageTest`), and `GatewayCodesArchitectureTest` finds a gateway code in a string only where the test kit
 quotes the gateway.
 
+Every code the library raises while the application runs (`SPR`, `HIB`, `TRN`, and the triggers' `SQL-6`, `SQL-7`,
+`SQL-9`) also carries one next step (`NextStep`: `RETRY`, `FIND_AGAIN`, `FIX_INPUT`, `FIX_DEPLOYMENT`), so a caller
+acts without reading the text; a build code carries none, and `NextStepArchitectureTest` fails for a run-time code
+without one. `RETRY` is only for a read or a write under its idempotency key; an unknown outcome and a database error
+the library does not know are `FIND_AGAIN` (GH-67, maintainer, 2026-12-23).
+
 Status: draft
 
 Needs: impl, utest

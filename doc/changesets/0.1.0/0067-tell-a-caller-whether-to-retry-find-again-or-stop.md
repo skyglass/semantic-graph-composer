@@ -1,4 +1,4 @@
-# Tell a Caller Whether to Retry, Find Again, or Stop
+# GH-67 Tell a Caller Whether to Retry, Find Again, or Stop
 
 **Milestone:** OS-2
 
@@ -44,12 +44,22 @@ should look up.
 
 ## Tasks
 
-- [ ] Scenarios first; `NextStep` on every error; the architecture test; the user guide.
-- [ ] Run the scoped check; record the acceptance evidence.
+- [x] Scenarios first; `NextStep` on every run-time error; the architecture test; the user guide.
+- [x] Run the scoped check; record the acceptance evidence.
+
+## Acceptance Evidence
+
+| Criterion | Evidence | Status |
+|---|---|---|
+| One next step per run-time code, none for a build code, a test for a code without one (G1). | `NextStep` maps 34 run-time codes; `NextStepArchitectureTest` scans every module's production sources for run-time and build codes; scenario `gives-no-next-step-for-a-build-error`. | Verified |
+| The guard's `SGR06` inside a Spring exception answers `FIND_AGAIN` (G2). | Scenario `finds-again-after-the-version-guard-refused-a-stale-save`; through a real gateway, the stale write of `relational-schema-migrator` is refused inside a `DataAccessException` whose next step is `FIND_AGAIN`. | Verified |
+| Conflict, unknown outcome, cancelled commit, dropped connection: `FIND_AGAIN`; refused value `FIX_INPUT`; missing guard `FIX_DEPLOYMENT`; `RETRY` only for a read or keyed write (G3 to G5). | Scenarios `finds-again-after-another-instance-changed-the-aggregate`, `finds-again-when-the-outcome-is-unknown`, `finds-again-after-a-dropped-connection`, `fixes-the-input-for-a-value-outside-an-enumeration`, `fixes-the-deployment-for-a-table-without-its-version-guard`, `retries-reading-the-outcome-of-a-transaction` (only `E-SGR-SPR-5`, a read, is `RETRY`). | Verified |
+| The user guide names each run-time code's next step. | The error table of `aggregate-repository.md` has the column; `UserGuideSnippetsTest` checks each row against `NextStep` and compiles the new example. | Verified |
 
 ## Trace Targets
 
-* the requirement this issue adds, written when it starts
+* req~tell-a-caller-what-to-do-after-an-error~1
+* dsn~errors-with-codes-and-mitigations~1
 
 ## Planning Audit
 

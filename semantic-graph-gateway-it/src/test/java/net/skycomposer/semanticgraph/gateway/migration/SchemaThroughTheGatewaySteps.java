@@ -31,6 +31,7 @@ import net.skycomposer.semanticgraph.model.Attribute;
 import net.skycomposer.semanticgraph.model.Concept;
 import net.skycomposer.semanticgraph.model.ConceptKind;
 import net.skycomposer.semanticgraph.model.change.ModelChange;
+import net.skycomposer.semanticgraph.model.NextStep;
 import net.skycomposer.semanticgraph.model.SemanticGraphException;
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.spring.SemanticGraphMigrations;
@@ -194,7 +195,9 @@ public class SchemaThroughTheGatewaySteps {
     public void aStaleWriteIsRefused(final String wallet, final int written, final int stored, final String code) {
         rows().update("INSERT INTO wallet (wallet_id, balance, version) VALUES (?, 100, ?)", wallet, stored);
         assertThatThrownBy(() -> rows().update("UPDATE wallet SET version = ? WHERE wallet_id = ?", written, wallet))
-                .isInstanceOf(DataAccessException.class).hasMessageContaining(code);
+                .isInstanceOf(DataAccessException.class).hasMessageContaining(code)
+                // The caller learns what to do from the refusal the gateway passed on (tell-a-caller-what-to-do).
+                .satisfies(refusal -> assertThat(NextStep.of(refusal)).contains(NextStep.FIND_AGAIN));
     }
 
     @Then("they start, and the guard is the migration's")

@@ -55,3 +55,4 @@
 | Canonical specification | the repository layout and formats the studio reads: features, requirements, scenarios, models, decisions, processes, the model version |
 | Standard checks | the checks every pushed version must pass before it can be deployed |
 | Governance policy | a rule about who may use data and how, such as personal data under the GDPR (ODRL) |
+| Next step | what a caller does after an error the library raised while the application ran: retry the same call, find the aggregate again, fix the input, or fix the deployment |
