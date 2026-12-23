@@ -205,6 +205,17 @@
     </build>
     <profiles>
         <profile>
+            <!-- A full run's coverage map (ADR-49). -->
+            <id>coverage-map</id>
+            <dependencies>
+                <dependency>
+                    <groupId>net.skycomposer.semanticgraph</groupId>
+                    <artifactId>semantic-graph-coverage-map</artifactId>
+                    <scope>test</scope>
+                </dependency>
+            </dependencies>
+        </profile>
+        <profile>
             <!-- Demo step 2 through a real gateway (ADR-32), built by scripts/build-pinned-gateway.sh. -->
             <id>sql-gateway-composer</id>
             <properties>

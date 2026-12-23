@@ -66,6 +66,10 @@ fi
 source scripts/testcontainers-env.sh
 rm -rf "$REPORTS"
 options=(-Psql-gateway-composer)
+# A full run of scripts/local-ci.sh records the coverage map of the demo's tests (ADR-49).
+if [[ -n "${SEMANTIC_GRAPH_COVERAGE_MAP:-}" ]]; then
+    options+=(-Pcoverage-map "-Dsemanticgraph.coverage-map=$SEMANTIC_GRAPH_COVERAGE_MAP")
+fi
 if [[ "$all" == false ]]; then
     tags=""
     for step in "${steps[@]}"; do

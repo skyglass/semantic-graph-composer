@@ -37,9 +37,16 @@
         <sql-gateway-composer.version>0.1.2</sql-gateway-composer.version>
         <!-- Tags left out of a run: pending scenarios always. -->
         <test.excludeTags>pending</test.excludeTags>
+        <!-- The coverage map of a full run (ADR-49). -->
+        <jacoco.version>0.8.16</jacoco.version>
     </properties>
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>net.skycomposer.semanticgraph</groupId>
+                <artifactId>semantic-graph-coverage-map</artifactId>
+                <version>${revision}</version>
+            </dependency>
             <dependency>
                 <groupId>net.skycomposer.semanticgraph</groupId>
                 <artifactId>semantic-graph-annotations</artifactId>
@@ -311,6 +318,47 @@
         </plugins>
     </build>
     <profiles>
+        <profile>
+            <!-- A full run records, per test class through the gateway, the library classes it ran: the JaCoCo agent,
+                 read over JMX by semantic-graph-coverage-map after each test class (ADR-49). The modules whose tests
+                 run through the gateway add semantic-graph-coverage-map in a profile of the same id. -->
+            <id>coverage-map</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.jacoco</groupId>
+                        <artifactId>jacoco-maven-plugin</artifactId>
+                        <version>${jacoco.version}</version>
+                        <executions>
+                            <execution>
+                                <id>coverage-map-agent</id>
+                                <goals>
+                                    <goal>prepare-agent-integration</goal>
+                                </goals>
+                                <configuration>
+                                    <propertyName>coverageMapAgent</propertyName>
+                                    <jmx>true</jmx>
+                                    <output>none</output>
+                                    <includes>
+                                        <include>net/skycomposer/semanticgraph/**</include>
+                                    </includes>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                        <configuration>
+                            <argLine>@{coverageMapAgent}</argLine>
+                            <systemPropertyVariables>
+                                <semanticgraph.coverage-map>${semanticgraph.coverage-map}</semanticgraph.coverage-map>
+                            </systemPropertyVariables>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
         <profile>
             <!-- Mutation testing (ADR-32): ./mvnw verify -Pmutation -pl <module> -am, weekly in mutation.yml; the report
                  is <module>/target/pit-reports/index.html. A module takes part by setting mutation.skip to false and

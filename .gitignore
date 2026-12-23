@@ -1,4 +1,6 @@
 target/
+# The coverage map of the last full run of scripts/local-ci.sh (ADR-49).
+.coverage-map/
 .flattened-pom.xml
 .idea/
 *.iml
