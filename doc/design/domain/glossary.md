@@ -53,6 +53,7 @@
 | Workspace studio | the software-as-a-service tool that runs the delivery pipeline for registered accounts, deployed with SQL Gateway Composer |
 | Workspace | an account's own database schema behind the gateway, container namespace, and address |
 | Workspace login | the login of a workspace's application through the gateway: its role and, until the gateway's token login replaces it, a generated password kept only in the Secret `workspace-login` of its namespace |
+| Account registrar | gives a person a workspace of their own at their first login to the studio: the group they own, the workspace's client, and its schema and namespace |
 | Workspace provisioner | turns a workspace request into its schema and role behind the gateway and its namespace in the cluster, and finishes a provisioning that stopped |
 | Canonical specification | the repository layout and formats the studio reads: features, requirements, scenarios, models, decisions, processes, the model version |
 | Standard checks | the checks every pushed version must pass before it can be deployed |

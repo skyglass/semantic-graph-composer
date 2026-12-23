@@ -1,0 +1,176 @@
+package net.skycomposer.semanticgraph.gateway.workspaces;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.utility.DockerImageName;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Keycloak for the account registrar's scenarios, in a container, the version the reference project pins, with the
+ * studio's realm {@code workspaces} and its client {@code workspace-provisioner}. Every secret is generated for the run.
+ */
+final class LocalKeycloak implements AutoCloseable {
+    static final String REALM = "workspaces";
+    static final String PROVISIONER = "workspace-provisioner";
+    private static final DockerImageName KEYCLOAK = DockerImageName.parse("quay.io/keycloak/keycloak:26.7.5");
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final SecureRandom RANDOM = new SecureRandom();
+    private final String adminPassword = secret();
+    private final String provisionerSecret = secret();
+    private final HttpClient http = HttpClient.newHttpClient();
+    private final GenericContainer<?> container;
+
+    @SuppressWarnings("resource")
+    LocalKeycloak() {
+        this.container = new GenericContainer<>(KEYCLOAK).withCommand("start-dev").withExposedPorts(8080)
+                .withEnv(Map.of("KC_BOOTSTRAP_ADMIN_USERNAME", "admin", "KC_BOOTSTRAP_ADMIN_PASSWORD",
+                        this.adminPassword))
+                .waitingFor(Wait.forHttp("/realms/master").forPort(8080).withStartupTimeout(Duration.ofMinutes(3)));
+        this.container.start();
+        admin("POST", "/admin/realms", Map.of("realm", REALM, "enabled", true, "registrationAllowed", true,
+                "clients", List.of(Map.of("clientId", PROVISIONER, "enabled", true, "publicClient", false, "secret",
+                        this.provisionerSecret, "serviceAccountsEnabled", true, "standardFlowEnabled", false,
+                        "directAccessGrantsEnabled", false)),
+                "users", List.of(Map.of("username", "service-account-" + PROVISIONER, "enabled", true,
+                        "serviceAccountClientId", PROVISIONER, "clientRoles", Map.of("realm-management", List.of(
+                                "manage-clients", "manage-users", "view-users", "query-groups"))))), 201);
+    }
+
+    /** @return Keycloak's address, through the mapped port */
+    String server() {
+        return "http://localhost:" + this.container.getMappedPort(8080);
+    }
+
+    /** @return the provisioner's client secret, generated for this run */
+    String provisionerSecret() {
+        return this.provisionerSecret;
+    }
+
+    /**
+     * Signs a person up, as Keycloak's registration page does.
+     *
+     * @param email their address
+     * @return their subject
+     */
+    String signUp(final String email) {
+        final HttpResponse<String> created = send("POST", "/admin/realms/" + REALM + "/users", Map.of("username",
+                email, "email", email, "enabled", true, "emailVerified", true));
+        if (created.statusCode() == 409) {
+            // Signed up in an earlier scenario of this run: Keycloak keeps one account per address.
+            return get("/users?exact=true&email=" + encode(email)).path(0).path("id").asString();
+        }
+        if (created.statusCode() != 201) {
+            throw new IllegalStateException("Keycloak did not sign up " + email + ": " + created.statusCode());
+        }
+        final String location = created.headers().firstValue("Location").orElseThrow();
+        return location.substring(location.lastIndexOf('/') + 1);
+    }
+
+    /**
+     * @param path an admin path of the realm, such as {@code /groups}
+     * @return the answer, which must be 200
+     */
+    JsonNode get(final String path) {
+        return admin("GET", "/admin/realms/" + REALM + path, null, 200);
+    }
+
+    /**
+     * @param path   an admin path of the realm
+     * @param body   the JSON body
+     * @param status the expected status
+     */
+    void post(final String path, final Object body, final int status) {
+        admin("POST", "/admin/realms/" + REALM + path, body, status);
+    }
+
+    /**
+     * @param client a confidential client of the realm
+     * @return the claims of an access token it gets with its secret
+     */
+    JsonNode tokenClaims(final String client) {
+        final String id = get("/clients?clientId=" + encode(client)).path(0).path("id").asString();
+        final String secret = get("/clients/" + id + "/client-secret").path("value").asString();
+        try {
+            final HttpResponse<String> response = this.http.send(HttpRequest.newBuilder(URI.create(server()
+                    + "/realms/" + REALM + "/protocol/openid-connect/token")).header("Content-Type",
+                            "application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(
+                                    "grant_type=client_credentials&client_id=" + encode(client) + "&client_secret="
+                                            + encode(secret))).build(), HttpResponse.BodyHandlers.ofString());
+            final String token = JSON.readTree(response.body()).path("access_token").asString();
+            return JSON.readTree(Base64.getUrlDecoder().decode(token.split("\\.")[1]));
+        } catch (final IOException exception) {
+            throw new IllegalStateException(exception);
+        } catch (final InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(exception);
+        }
+    }
+
+    private JsonNode admin(final String method, final String path, final Object body, final int status) {
+        final HttpResponse<String> response = send(method, path, body);
+        if (response.statusCode() != status) {
+            throw new IllegalStateException(method + " " + path + " answered " + response.statusCode() + ": "
+                    + response.body());
+        }
+        return response.body().isBlank() ? JSON.createObjectNode() : JSON.readTree(response.body());
+    }
+
+    private HttpResponse<String> send(final String method, final String path, final Object body) {
+        try {
+            final HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(server() + path)).header(
+                    "Authorization", "Bearer " + adminToken());
+            if (body == null) {
+                request.method(method, HttpRequest.BodyPublishers.noBody());
+            } else {
+                request.header("Content-Type", "application/json").method(method, HttpRequest.BodyPublishers.ofString(
+                        JSON.writeValueAsString(body)));
+            }
+            return this.http.send(request.build(), HttpResponse.BodyHandlers.ofString());
+        } catch (final IOException exception) {
+            throw new IllegalStateException(exception);
+        } catch (final InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(exception);
+        }
+    }
+
+    private String adminToken() throws IOException, InterruptedException {
+        final HttpResponse<String> response = this.http.send(HttpRequest.newBuilder(URI.create(server()
+                + "/realms/master/protocol/openid-connect/token")).header("Content-Type",
+                        "application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(
+                                "grant_type=password&client_id=admin-cli&username=admin&password=" + encode(
+                                        this.adminPassword))).build(), HttpResponse.BodyHandlers.ofString());
+        return JSON.readTree(response.body()).path("access_token").asString();
+    }
+
+    private static String secret() {
+        final byte[] bytes = new byte[24];
+        RANDOM.nextBytes(bytes);
+        return HexFormat.of().formatHex(bytes);
+    }
+
+    private static String encode(final String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+
+    @Override
+    public void close() {
+        this.container.stop();
+    }
+}

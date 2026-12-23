@@ -14,6 +14,11 @@ Prove that the core is ORM-neutral by adding a second adapter (EclipseLink or jO
 * **Events with the change (review of the plan before merging GH-30, maintainer, 2026-12-18):** the port records an aggregate's registered domain events in the
   change's transaction, as the library's own repository does (ADR-38), so every adapter writes them.
 
+* **A fenced application instance stops (maintainer, 2026-12-23, from a handoff):** when the gateway fences a replaced
+  application instance and refuses its writes, `NextStep` gives that refusal `FIX_DEPLOYMENT`, never `RETRY` or
+  `FIND_AGAIN` (today an unknown SQLException is `FIND_AGAIN`), once SQL Gateway Composer reports such a refusal and
+  its SQLSTATE.
+
 ## Dependencies
 
 * `write-aggregates-asynchronously-with-idempotency-keys`

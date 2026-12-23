@@ -40,6 +40,7 @@ translated into SQL and into Apache AGE's property graph, with Hibernate and Spr
 * GH-67: Tell a Caller Whether to Retry, Find Again, or Stop
 * GH-69: Keep Every Test Away from the Developer's Cloud Credentials
 * GH-73: Provision One Workspace on a Local Cluster
+* GH-75: Register an Account at the First Login
 * GH-71: Run Only the Scenarios a Change Can Affect (with the test gateway started once per test JVM)
 
 ## Refactoring

@@ -62,19 +62,19 @@ public class WorkspaceProvisionerSteps {
         GatewayEnvironment.release();
     }
 
-    private static KubernetesClient kubernetes() {
+    static KubernetesClient kubernetes() {
         return cluster.client();
     }
 
-    private static WorkspaceProvisioner provisioner(final DatabaseAdministrator database, final Cluster workspaces) {
+    static WorkspaceProvisioner provisioner(final DatabaseAdministrator database, final Cluster workspaces) {
         return new WorkspaceProvisioner(database, workspaces, WorkspaceQuota.DEFAULT, gateway.jdbcUrl());
     }
 
-    private static DatabaseAdministrator database() {
+    static DatabaseAdministrator database() {
         return new PostgresqlDatabaseAdministrator(gateway.administrator(), gateway.applyLogin());
     }
 
-    private static Cluster workspaces() {
+    static Cluster workspaces() {
         return new KubernetesCluster(kubernetes(), GATEWAY_NAMESPACE, INGRESS_NAMESPACE);
     }
 
