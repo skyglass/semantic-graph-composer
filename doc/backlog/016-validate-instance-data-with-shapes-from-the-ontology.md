@@ -36,9 +36,12 @@ Invalid demo instance data is refused by a shape derived from its ontology. The 
   the instance is kept (maintainer, 2026-12-18).
 * A shape can require one of several attributes, such as an email or a phone number, and can require a value to match
   a pattern; the message names every alternative (maintainer, 2026-12-18).
+* A policy shape (such as exactly one employee number or a pass mark of 70) belongs to the module that consumes the concept and names its owner, its date, and the condition to revisit it; the published ontology states no policy as an axiom (ADR-50). (maintainer, 2026-12-23)
+* The shape report and every answer mark a fact as stated, unknown (not recorded), or contradicting a rule; a missing fact is never reported as false or as a violation unless a shape requires it. (maintainer, 2026-12-23)
 
 ## Tasks
 
+- [ ] Promote ADR-50 to draft with its evidence (policy shapes with their owners).
 - [ ] Write the shapes writer and the validation.
 - [ ] Run `./mvnw verify`; record the acceptance evidence.
 

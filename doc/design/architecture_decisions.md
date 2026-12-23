@@ -1113,3 +1113,20 @@ Needs: impl, utest
 
 Covers:
 - `constr~spec-driven-development~1`
+
+#### ADR-50: Ontology axioms state the domain; shapes state policies
+`dsn~ontology-axioms-state-the-domain-shapes-state-policies~1`
+
+A published ontology module states only what holds in its domain for as long as the domain itself does: its taxonomy,
+its relationships with their inverses, symmetry, and transitivity, and its labels and definitions. A business policy
+(exactly one employee number, a pass mark of 70, one billing account per customer) is a shape of the module that
+consumes the concept, with its owner, its date, and the condition to revisit it, checked closed-world against the stored
+data; it is never published as an OWL cardinality restriction, which under the open world would infer that two
+individuals are one, or make the ontology inconsistent, once the policy changes. A fact is reported as stated, unknown
+(not recorded), or contradicting a rule, and the absence of a fact is never read as its falsity outside a shape that
+requires it (maintainer, 2026-12-23).
+
+Status: proposed
+
+Covers:
+- `constr~one-semantic-model-for-every-store~1`
