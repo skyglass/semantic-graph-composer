@@ -22,8 +22,8 @@ import net.skycomposer.semanticgraph.model.NextStep;
  */
 class NextStepArchitectureTest {
     private static final Pattern CODE = Pattern.compile("[\"'](E-SGR-([A-Z]{2,5})-([1-9][0-9]*))[\":]");
-    /** The modules of codes raised while the application runs. */
-    private static final Set<String> RUN_TIME = Set.of("SPR", "HIB", "TRN");
+    /** The modules of codes raised while the application runs; WSP: the workspace studio's provisioner (GH-73). */
+    private static final Set<String> RUN_TIME = Set.of("SPR", "HIB", "TRN", "WSP");
     /** The codes of the database's triggers, raised while the application runs. */
     private static final Set<String> TRIGGERS = Set.of("E-SGR-SQL-6", "E-SGR-SQL-7", "E-SGR-SQL-9");
 
