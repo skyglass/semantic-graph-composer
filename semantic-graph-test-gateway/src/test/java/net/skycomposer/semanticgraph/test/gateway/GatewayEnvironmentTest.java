@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
@@ -16,8 +17,23 @@ import net.skycomposer.semanticgraph.test.gateway.GatewayEnvironment.GatewayEnde
 
 // [utest -> dsn~tests-of-a-library-on-a-deployed-gateway~1]
 class GatewayEnvironmentTest {
+    /** The credential variables of the usual cloud SDK lookup; their names only, never a value. */
+    private static final List<String> CREDENTIAL_VARIABLES = List.of("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_PROFILE", "AWS_DEFAULT_PROFILE", "AWS_SDK_LOAD_CONFIG", "AWS_WEB_IDENTITY_TOKEN_FILE", "AWS_ROLE_ARN", "AWS_ROLE_SESSION_NAME", "AWS_CONTAINER_CREDENTIALS_FULL_URI", "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", "AWS_CONTAINER_AUTHORIZATION_TOKEN", "AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE");
+
     @TempDir
     Path directory;
+
+    // [utest -> dsn~tests-never-load-cloud-credentials~1]
+    @Test
+    void startsTheGatewayWithAnEnvironmentOfItsOwnThatHasNoCloudCredentials() {
+        final Path empty = this.directory.resolve("no-cloud-credentials");
+
+        assertThat(GatewayEnvironment.gatewayProcessEnvironment(empty)).containsExactlyInAnyOrderEntriesOf(Map.of(
+                "AWS_CONFIG_FILE", empty.toString(), "AWS_SHARED_CREDENTIALS_FILE", empty.toString(),
+                "AWS_EC2_METADATA_DISABLED", "true")).doesNotContainKeys(CREDENTIAL_VARIABLES.toArray(String[]::new));
+        assertThat(GatewayEnvironment.noCloudCredentialProperties(empty)).containsExactlyInAnyOrder(
+                "-Daws.configFile=" + empty, "-Daws.sharedCredentialsFile=" + empty, "-Daws.disableEc2Metadata=true");
+    }
 
     @Test
     void failsAGatewayThatEndsBeforeItIsReadyWithItsLastLogLinesAndItsLog() throws IOException {

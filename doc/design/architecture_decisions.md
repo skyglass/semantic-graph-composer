@@ -1039,3 +1039,22 @@ Status: proposed
 Covers:
 - `constr~spec-driven-development~1`
 - `constr~every-workspace-isolated-to-its-account~1`
+
+#### ADR-48: Tests never load a developer's cloud credentials
+`dsn~tests-never-load-cloud-credentials~1`
+
+No test of this project can load a developer's real cloud credentials. Every test JVM (Surefire and Failsafe, set once
+in the parent) runs with the cloud SDK's config and credential files pointing at the empty, tracked
+`parent/no-cloud-credentials`, instance metadata turned off, the same as system properties (`aws.configFile`,
+`aws.sharedCredentialsFile`, `aws.disableEc2Metadata`), and none of the credential variables of the usual SDK lookup
+(keys, session token, profiles, web identity, container credentials). The test kit starts the gateway with an
+environment built from nothing, so it inherits no variable of the developer's shell, and the same settings on its
+command line, pointing at an empty file of its own. The checks read only the build settings and the environment the
+test kit builds, never a running JVM's environment or a credential source (maintainer, 2026-12-23, GH-69).
+
+Status: draft
+
+Needs: impl, utest
+
+Covers:
+- `constr~no-secrets-in-the-repository-ci-or-agent-context~1`
