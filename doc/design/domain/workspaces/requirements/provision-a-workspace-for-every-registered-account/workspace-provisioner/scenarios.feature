@@ -27,14 +27,14 @@ Feature: workspace-provisioner
     When the workspace provisioner runs
     Then the schema "ws_ada" exists, owned by the role "ws_ada"
     And the namespace "ws-ada" has its resource quota, its limit range, and its network policy
-    And the namespace "ws-ada" keeps the login of the role "ws_ada"
+    And the namespace "ws-ada" keeps the client of the role "ws_ada"
 
   @id:scn~workspaces.workspace-provisioner-keep-a-workspace-to-its-own-schema~1
   # Covers: req~provision-a-workspace-for-every-registered-account~1
   # Needs: at
   Scenario: Keep a workspace to its own schema
     Given the workspaces "ada" and "bob" are provisioned
-    When "ada" logs in through the gateway with the login its namespace keeps
+    When "ada" logs in through the gateway with a token of the client its namespace keeps
     Then it creates, writes, and reads a table in its schema "ws_ada"
     And it is refused when it reads the schema "ws_bob"
 
@@ -44,7 +44,7 @@ Feature: workspace-provisioner
   Scenario: Finish a provisioning that stopped
     Given the provisioning of the workspace "cy" stopped after each of its steps in turn
     When the workspace provisioner runs again each time
-    Then the workspace "cy" is complete each time, and its login works through the gateway
+    Then the workspace "cy" is complete each time, and its token logs in through the gateway
 
   @id:scn~workspaces.workspace-provisioner-change-nothing-when-a-workspace-is-complete~1
   # Covers: req~provision-a-workspace-for-every-registered-account~1
@@ -53,7 +53,7 @@ Feature: workspace-provisioner
     Given the workspace "dan" is provisioned
     When the workspace provisioner runs again
     Then no object of the namespace "ws-dan" changed
-    And the login its namespace keeps still works through the gateway
+    And a token of the client its namespace keeps still logs in through the gateway
 
   @id:scn~workspaces.workspace-provisioner-refuse-a-workspace-name-that-breaks-the-rules~1
   # Covers: req~provision-a-workspace-for-every-registered-account~1
@@ -63,3 +63,20 @@ Feature: workspace-provisioner
     When the workspace provisioner runs
     Then it is refused with "E-SGR-WSP-1"
     And no schema, role, or namespace of it exists
+
+  @id:scn~workspaces.workspace-provisioner-refuse-a-token-of-another-workspaces-client~1
+  # Covers: req~provision-a-workspace-for-every-registered-account~1
+  # Needs: at
+  Scenario: Refuse a token of another workspace's client
+    Given the workspaces "ada" and "bob" are provisioned
+    When a token of the client "ws-bob-app" logs in through the gateway as the role "ws_ada"
+    Then the login is refused
+
+  @id:scn~workspaces.workspace-provisioner-convert-a-workspace-of-an-earlier-version~1
+  # Covers: req~provision-a-workspace-for-every-registered-account~1
+  # Needs: at
+  Scenario: Convert a workspace of an earlier version
+    Given the workspace "eve" was provisioned with a password by an earlier version
+    When the workspace provisioner runs
+    Then the role "ws_eve" has no password, and the namespace "ws-eve" keeps no Secret "workspace-login"
+    And a token of the client its namespace keeps logs in through the gateway

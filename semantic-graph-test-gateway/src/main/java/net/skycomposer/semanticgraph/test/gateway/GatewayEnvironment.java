@@ -87,6 +87,7 @@ public final class GatewayEnvironment {
     private final String applyLogin;
     private final Path authority;
     private final Path log;
+    private TokenLogins tokens;
 
     private GatewayEnvironment(final PostgreSQLContainer database, final Process gateway, final int webSocketPort,
             final int protocolPort, final String dbaUrl, final Path authority, final Path log) {
@@ -136,9 +137,29 @@ public final class GatewayEnvironment {
      */
     // [impl -> dsn~tests-of-a-library-on-a-deployed-gateway~1]
     public static synchronized GatewayEnvironment acquire(final Path gatewayJar, final String owner) {
+        return acquire(gatewayJar, owner, null);
+    }
+
+    /**
+     * Leases the environment of this test JVM with token logins, and starts it on the first lease. A JVM whose gateway
+     * started without them cannot switch: run such tests in a Failsafe execution of their own.
+     *
+     * @param gatewayJar the gateway's jar
+     * @param owner      the name of the test class that leases it
+     * @param tokens     the token logins, or null for none
+     * @return the environment
+     */
+    public static synchronized GatewayEnvironment acquire(final Path gatewayJar, final String owner,
+            final TokenLogins tokens) {
+        final GatewayEnvironment current = LEASE.current();
+        if (current != null && !java.util.Objects.equals(current.tokens, tokens)) {
+            throw new IllegalStateException("The gateway of this test JVM started " + (current.tokens == null
+                    ? "without token logins" : "with other token logins") + "; run " + owner + " in a Failsafe "
+                    + "execution of its own.");
+        }
         return LEASE.acquire(() -> {
-            final GatewayEnvironment started = start(gatewayJar, BUILD.resolve("gateway-" + ++starts + "-" + owner.replaceAll("[^A-Za-z0-9_-]",
-                    "_") + ".log"));
+            final GatewayEnvironment started = start(gatewayJar, tokens, BUILD.resolve("gateway-" + ++starts + "-"
+                    + owner.replaceAll("[^A-Za-z0-9_-]", "_") + ".log"));
             lastLog = started.log;
             return started;
         });
@@ -280,6 +301,15 @@ public final class GatewayEnvironment {
         return new DriverDataSource(new SgcDriver(), jdbcUrl(), user, password);
     }
 
+    /**
+     * @param user  the role to log in as
+     * @param token an access token whose claim maps to the role
+     * @return a data source through the gateway's own driver that logs in with the token
+     */
+    public DataSource tokenLogin(final String user, final String token) {
+        return new DriverDataSource(new SgcDriver(), jdbcUrl(), user, token, "accessToken");
+    }
+
     /** @return the `sgc-jdbc` URL of the gateway, which verifies the gateway's certificate and host */
     public String jdbcUrl() {
         return "jdbc:sgc://localhost:" + this.webSocketPort + "/" + DATABASE + "?sslrootcert=" + this.authority;
@@ -296,7 +326,7 @@ public final class GatewayEnvironment {
         return lastLog;
     }
 
-    private static GatewayEnvironment start(final Path gatewayJar, final Path log) {
+    private static GatewayEnvironment start(final Path gatewayJar, final TokenLogins tokens, final Path log) {
         try {
             Files.createDirectories(BUILD);
             final TestCertificateAuthority authority = TestCertificateAuthority.shared();
@@ -304,20 +334,32 @@ public final class GatewayEnvironment {
             final String configurationPassword = secret();
             final String catalogPassword = secret();
             final PostgreSQLContainer database = new PostgreSQLContainer(
-                    DockerImageName.parse(IMAGE).asCompatibleSubstituteFor("postgres"))
+                    DockerImageName.parse(tokens == null ? IMAGE : AgeWithTokenValidatorImage.name())
+                            .asCompatibleSubstituteFor("postgres"))
                     .withDatabaseName(DATABASE)
                     .withCopyToContainer(Transferable.of(Files.readAllBytes(authority.serverCertificate()), 0644),
                             "/certs/server.pem")
                     .withCopyToContainer(Transferable.of(Files.readAllBytes(authority.serverKey()), 0600),
                             "/certs/server.key")
-                    .withCopyToContainer(Transferable.of(PG_HBA, 0644), "/certs/pg_hba.conf")
+                    .withCopyToContainer(Transferable.of(tokens == null ? PG_HBA : tokens.hostBasedAuthentication(),
+                            0644), "/certs/pg_hba.conf")
+                    .withCopyToContainer(Transferable.of(tokens == null ? "" : tokens.identities(), 0644),
+                            "/certs/pg_ident.conf")
                     .withCreateContainerCmdModifier(command -> command.withEntrypoint("sh", "-c", ENTRYPOINT))
                     .withCommand("postgres", "-c", "fsync=off", "-c", "ssl=on", "-c",
                             "ssl_cert_file=/certs/server.pem", "-c", "ssl_key_file=/var/lib/postgresql/server.key",
-                            "-c", "hba_file=/certs/pg_hba.conf", "-c", "shared_preload_libraries=age")
+                            "-c", "hba_file=/certs/pg_hba.conf", "-c", "ident_file=/certs/pg_ident.conf", "-c",
+                            "shared_preload_libraries=age")
                     .withLabel("net.skycomposer.semanticgraph.test-gateway", "true")
-                    // Asked only where reuse is enabled, so a run without it is not warned.
-                    .withReuse(TestcontainersConfiguration.getInstance().environmentSupportsReuse());
+                    // Asked only where reuse is enabled, so a run without it is not warned; a database of token logins
+                    // shares a network with its identity provider and is never reused.
+                    .withReuse(tokens == null && TestcontainersConfiguration.getInstance().environmentSupportsReuse());
+            if (tokens != null) {
+                final List<String> command = new ArrayList<>(List.of(database.getCommandParts()));
+                command.addAll(List.of("-c", "oauth_validator_libraries=pg_oidc_validator", "-c",
+                        "pg_oidc_validator.authn_field=" + tokens.claim()));
+                database.withNetwork(tokens.network()).withCommand(command.toArray(String[]::new));
+            }
             BuildLock.whileHolding(Path.of(System.getProperty("java.io.tmpdir"), "semantic-graph-test-gateway.lock"),
                     database::start);
             final int port = database.getMappedPort(PostgreSQLContainer.POSTGRESQL_PORT);
@@ -330,10 +372,12 @@ public final class GatewayEnvironment {
                 final int webSocketPort = ports.next();
                 final int protocolPort = ports.next();
                 try {
-                    final Process gateway = startGateway(gatewayJar, port, webSocketPort, protocolPort, authority,
-                            applyPassword, catalogPassword, configurationPassword, log);
-                    return new GatewayEnvironment(database, gateway, webSocketPort, protocolPort, dbaUrl,
-                            TestCertificateAuthority.gateways().caCertificate(), log);
+                    final Process gateway = startGateway(gatewayJar, tokens, port, webSocketPort, protocolPort,
+                            authority, applyPassword, catalogPassword, configurationPassword, log);
+                    final GatewayEnvironment started = new GatewayEnvironment(database, gateway, webSocketPort,
+                            protocolPort, dbaUrl, TestCertificateAuthority.gateways().caCertificate(), log);
+                    started.tokens = tokens;
+                    return started;
                 } catch (final GatewayEnded ended) {
                     // A free port may be taken between freePort() and the gateway's bind: start once more.
                     if (attempt > 1 || !ended.portTaken()) {
@@ -404,7 +448,24 @@ public final class GatewayEnvironment {
         }
     }
 
-    private static Process startGateway(final Path gatewayJar, final int databasePort, final int webSocketPort, final int protocolPort,
+    /**
+     * The gateway starts from its jar; jars in a {@code lib} folder beside it join its class path through Spring Boot's
+     * {@code PropertiesLauncher}. GF-4, seen on gateway 0.1.2: the jar ships the Keycloak plugin without the JOSE
+     * library it needs, so the build copies that library there; remove the folder once the gateway packages it.
+     *
+     * @param gatewayJar the gateway's jar
+     * @return the arguments that start it
+     */
+    static List<String> launch(final Path gatewayJar) {
+        final Path lib = gatewayJar.resolveSibling("lib");
+        if (!Files.isDirectory(lib)) {
+            return List.of("-jar", gatewayJar.toString());
+        }
+        return List.of("-cp", gatewayJar.toString(), "-Dloader.path=" + lib,
+                "org.springframework.boot.loader.launch.PropertiesLauncher");
+    }
+
+    private static Process startGateway(final Path gatewayJar, final TokenLogins tokens, final int databasePort, final int webSocketPort, final int protocolPort,
             final TestCertificateAuthority authority, final String applyPassword, final String catalogPassword,
             final String configurationPassword, final Path log) throws IOException {
         final int serverPort = ports.next();
@@ -437,12 +498,16 @@ public final class GatewayEnvironment {
         properties.put("sgc.gateway.instance-group.instance-id", "semantic-graph-it");
         properties.put("sgc.gateway.instance-group.directory", ownerOnlyDirectory("instance-group").toString());
         properties.put("sgc.gateway.object-storage.directory", ownerOnlyDirectory("objects").toString());
+        if (tokens != null) {
+            properties.put("sgc.gateway.identity.issuer", tokens.issuer());
+            properties.put("sgc.gateway.identity.realm-url", tokens.realmUrl());
+        }
         final Path noCredentials = ownerOnly("no-cloud-credentials", "");
         final List<String> command = new ArrayList<>(List.of(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "--sun-misc-unsafe-memory-access=allow", "-Xmx768m"));
         command.addAll(noCloudCredentialProperties(noCredentials));
-        command.addAll(List.of("-jar", gatewayJar.toString()));
+        command.addAll(launch(gatewayJar));
         properties.forEach((name, value) -> command.add("--" + name + "=" + value));
         final ProcessBuilder gateway = new ProcessBuilder(command);
         // Built from nothing: the gateway inherits no variable of the developer's shell (ADR-48).

@@ -18,6 +18,10 @@ Prove that the core is ORM-neutral by adding a second adapter (EclipseLink or jO
   application instance and refuses its writes, `NextStep` gives that refusal `FIX_DEPLOYMENT`, never `RETRY` or
   `FIND_AGAIN` (today an unknown SQLException is `FIND_AGAIN`), once SQL Gateway Composer reports such a refusal and
   its SQLSTATE.
+* **Resends and refusals of a write under an idempotency key (H2, H3, (maintainer, 2026-12-23), from a handoff):** a resend
+  answered with the first transaction's ID is a success; `E-SGC-131` (another transaction under a logged key) is
+  `FIX_INPUT`, never retried; `08001` from an unreachable object storage under an exclusive schema is `RETRY` under the
+  same key; an outcome not known by its deadline is `FIND_AGAIN`: `SHOW GATEWAY OUTCOME` before any resend.
 
 ## Dependencies
 
@@ -38,6 +42,7 @@ The demo runs on a second ORM through the persistence port. The example is chose
 * The reading of outcomes (`SHOW GATEWAY OUTCOME`, the per-statement row-count expectations, the retry keys), the
   deadline of asynchronous transactions, and the unknown outcome of a cut synchronous commit (`E-SGR-SPR-16`) move into
   the ORM-neutral core with `GatewayAnswers`, so the second ORM adapter reports the same outcomes (plan review before merging GH-42, maintainer, 2026-12-19: "confirm all"); earlier: (plan review before merging GH-40, maintainer, 2026-12-19: "confirm all").
+* `NextStep` gives a resend answered with the first transaction's ID success, `E-SGC-131` `FIX_INPUT`, `08001` of an exclusive write `RETRY` under the same key, and an unknown outcome `FIND_AGAIN` through `SHOW GATEWAY OUTCOME`; a test covers each. (maintainer, 2026-12-23)
 
 ## Tasks
 

@@ -6,6 +6,18 @@
 
 ## Notes for SQL Gateway Composer
 
+* A semantic data mesh (`demonstrate-a-semantic-data-mesh-of-the-reusable-ontology-modules`, maintainer, 2026-12-23):
+  three data products, each written only through its own gateway service into an exclusive replicable virtual schema
+  over its own PostgreSQL, and read by the other products from subscriber replicas. It needs replication to
+  subscribers, a replicable virtual schema based on a PostgreSQL schema, reads routed to subscribers, several gateway
+  instances, a read-only login of a consumer on a replica, and a way to ask how far a replica is behind.
+
+* The Keycloak plugin's library in the gateway's jar (GF-4, 2026-12-23): `sgc-gateway` declares `nimbus-jose-jwt`
+  with test scope, which overrides the compile scope it has through `sgc-identity-keycloak`, so the packaged jar
+  0.1.2 has the plugin without the library and the gateway ends at start with `NoClassDefFoundError:
+  com/nimbusds/jose/JOSEException` once an issuer is configured. Drop the test-scoped declaration (or make it compile
+  scope) in `sgc-gateway` (`GatewayPackagingIT#theKeycloakPluginHasItsLibrary`, tagged `pending` until then).
+
 * Foreign keys through `sgc-jdbc` (GF-2, 2026-12-20): `getImportedKeys`, `getExportedKeys`, and `getCrossReference`
   answer no rows, so a client reading a schema through `DatabaseMetaData` sees no relationships; answer them as
   PostgreSQL's driver does (`CatalogThroughTheGatewayIT#metadataOfForeignKeys`, tagged `pending` until then).

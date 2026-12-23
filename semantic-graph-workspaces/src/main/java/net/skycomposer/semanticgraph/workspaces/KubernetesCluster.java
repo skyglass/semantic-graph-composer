@@ -23,8 +23,10 @@ import net.skycomposer.semanticgraph.model.SemanticGraphException;
  * changes nothing.
  */
 public final class KubernetesCluster implements Cluster {
-    /** The Secret of a workspace's namespace that keeps its login. */
-    public static final String LOGIN = "workspace-login";
+    /** The Secret of a workspace's namespace that keeps its client. */
+    public static final String CLIENT = "workspace-client";
+    /** The Secret of an earlier version, which kept a password. */
+    public static final String PASSWORD_LOGIN = "workspace-login";
     private static final String NAME = "kubernetes.io/metadata.name";
     private final KubernetesClient client;
     private final String gatewayNamespace;
@@ -93,15 +95,27 @@ public final class KubernetesCluster implements Cluster {
     }
 
     @Override
-    public boolean hasLogin(final WorkspaceName workspace) {
-        return this.client.secrets().inNamespace(workspace.namespace()).withName(LOGIN).get() != null;
+    public boolean hasClient(final WorkspaceName workspace) {
+        return this.client.secrets().inNamespace(workspace.namespace()).withName(CLIENT).get() != null;
     }
 
     @Override
-    public void keepLogin(final WorkspaceName workspace, final WorkspaceLogin login) {
+    public void keepClient(final WorkspaceName workspace, final WorkspaceClient kept) {
         create(workspace, () -> this.client.secrets().inNamespace(workspace.namespace()).resource(new SecretBuilder()
-                .withNewMetadata().withName(LOGIN).endMetadata().withType("Opaque").withStringData(Map.of("url",
-                        login.url(), "username", login.user(), "password", login.password())).build()).create());
+                .withNewMetadata().withName(CLIENT).endMetadata().withType("Opaque").withStringData(Map.of(
+                        "client-id", kept.clientId(), "client-secret", kept.clientSecret(), "token-endpoint",
+                        kept.tokenEndpoint(), "url", kept.gatewayUrl(), "username", kept.role())).build()).create());
+    }
+
+    @Override
+    public void removePasswordLogin(final WorkspaceName workspace) {
+        if (this.client.secrets().inNamespace(workspace.namespace()).withName(PASSWORD_LOGIN).get() != null) {
+            try {
+                this.client.secrets().inNamespace(workspace.namespace()).withName(PASSWORD_LOGIN).delete();
+            } catch (final KubernetesClientException exception) {
+                throw refused(workspace, exception);
+            }
+        }
     }
 
     private static NetworkPolicyPeer namespace(final String name) {
@@ -113,10 +127,15 @@ public final class KubernetesCluster implements Cluster {
         try {
             create.get();
         } catch (final KubernetesClientException exception) {
-            throw new SemanticGraphException(ErrorMessage.of("E-SGR-WSP-3", "The cluster refused an object of the "
-                    + "namespace " + workspace.namespace() + ": " + exception.getMessage(), "Check that the "
-                    + "provisioner's service account may manage namespaces, quotas, network policies, and secrets, "
-                    + "then run the provisioner again; it finishes what it started."), exception);
+            throw refused(workspace, exception);
         }
+    }
+
+    private static SemanticGraphException refused(final WorkspaceName workspace,
+            final KubernetesClientException exception) {
+        return new SemanticGraphException(ErrorMessage.of("E-SGR-WSP-3", "The cluster refused an object of the "
+                + "namespace " + workspace.namespace() + ": " + exception.getMessage(), "Check that the "
+                + "provisioner's service account may manage namespaces, quotas, network policies, and secrets, "
+                + "then run the provisioner again; it finishes what it started."), exception);
     }
 }

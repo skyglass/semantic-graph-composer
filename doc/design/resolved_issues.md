@@ -22,6 +22,15 @@
 
 ## Handed over to backlog issues
 
+* Ideas on the limits of ontologies reviewed (maintainer, 2026-12-23, "confirm all"): lasting concepts and roles, and
+  one term with several meanings linked by SKOS mappings (`compose-ontology-modules-that-reuse-each-others-concepts`);
+  definitions, scope notes, and change notes (`describe-concepts-with-synonyms-in-several-languages`); competency
+  questions decide the granularity, and no policy published as a cardinality restriction
+  (`check-the-ontologys-quality-in-the-build`, ADR-50); policy shapes with their owners, and facts stated, unknown, or
+  contradicting a rule (`validate-instance-data-with-shapes-from-the-ontology`, the Gene Course and Biology demos); a
+  module's scope and assumptions in its header (`publish-one-ontology-module-per-bounded-context`); the reusable
+  modules as data products of a semantic data mesh (`demonstrate-a-semantic-data-mesh-of-the-reusable-ontology-modules`).
+
 * Ideas on ontology practice reviewed (maintainer, 2026-12-22, "confirm all"): ordered enumerations
   (`compare-the-values-of-an-ordered-enumeration`); relations between periods (`relate-two-periods-in-time`); one
   rule over a relationship with its own facts, exhaustive tests of derived relationships, and comparing times by value

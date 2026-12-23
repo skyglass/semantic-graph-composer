@@ -11,15 +11,17 @@ import org.junit.platform.suite.api.SelectDirectories;
 import org.junit.platform.suite.api.Suite;
 
 /**
- * Runs the scenarios of {@code workspace-provisioner} and {@code account-registrar} on the real gateway, a local cluster,
- * and Keycloak (ADR-26, ADR-27).
+ * Runs the scenarios of the workspaces ({@code workspace-provisioner}, {@code account-registrar},
+ * {@code workspace-isolator}) on the real gateway with token logins, Keycloak, and a local cluster (ADR-26, ADR-27), in
+ * the Failsafe execution {@code token-logins}.
  */
 @Suite
 @IncludeEngines("cucumber")
-@SelectDirectories("../doc/design/domain/workspaces/requirements/provision-a-workspace-for-every-registered-account")
+@SelectDirectories({"../doc/design/domain/workspaces/requirements/provision-a-workspace-for-every-registered-account",
+        "../doc/design/domain/workspaces/requirements/keep-every-workspace-to-its-own-account"})
 @ExcludeTags("pending")
 @ConfigurationParameter(key = GLUE_PROPERTY_NAME, value = "net.skycomposer.semanticgraph.gateway.workspaces")
 @ConfigurationParameter(key = PLUGIN_PROPERTY_NAME, value = "pretty")
 @ConfigurationParameter(key = PLUGIN_PUBLISH_QUIET_PROPERTY_NAME, value = "true")
-class WorkspaceProvisionerCucumberIT {
+class WorkspacesCucumberIT {
 }

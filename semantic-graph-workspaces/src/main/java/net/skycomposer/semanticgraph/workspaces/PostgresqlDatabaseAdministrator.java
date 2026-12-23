@@ -18,22 +18,33 @@ import net.skycomposer.semanticgraph.model.SemanticGraphException;
 public final class PostgresqlDatabaseAdministrator implements DatabaseAdministrator {
     private final DataSource administrator;
     private final String applyLogin;
+    private final String tokenGroup;
 
     /**
      * @param administrator the database as its administrator
      * @param applyLogin    the gateway's login that applies asynchronous writes, which gets the use of every workspace's
      *                      schema
+     * @param tokenGroup    the group role whose members log in only with a token, as one line of the database's
+     *                      {@code pg_hba.conf} names it, such as {@code workspace_logins}
      */
-    public PostgresqlDatabaseAdministrator(final DataSource administrator, final String applyLogin) {
+    public PostgresqlDatabaseAdministrator(final DataSource administrator, final String applyLogin,
+            final String tokenGroup) {
+        if (!tokenGroup.matches("[a-z_][a-z0-9_]*")) {
+            throw new IllegalArgumentException("A token group is a plain lowercase role name.");
+        }
         this.administrator = administrator;
         this.applyLogin = applyLogin;
+        this.tokenGroup = tokenGroup;
     }
 
     @Override
     public void ensureRole(final WorkspaceName workspace) {
+        if (!exists("SELECT 1 FROM pg_roles WHERE rolname = ?", this.tokenGroup)) {
+            execute(workspace, "CREATE ROLE " + this.tokenGroup + " NOLOGIN");
+        }
         if (!exists("SELECT 1 FROM pg_roles WHERE rolname = ?", workspace.schema())) {
-            // NOLOGIN until setPassword: a role that stopped here cannot log in with no password kept anywhere.
-            execute(workspace, "CREATE ROLE " + workspace.schema() + " NOLOGIN");
+            // A login without a password: only a token of the workspace's client lets it in, through the token group.
+            execute(workspace, "CREATE ROLE " + workspace.schema() + " LOGIN IN ROLE " + this.tokenGroup);
         }
     }
 
@@ -53,14 +64,12 @@ public final class PostgresqlDatabaseAdministrator implements DatabaseAdministra
                 + " GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO " + this.applyLogin);
         // Every role may use the schema public of a database; a workspace keeps to its own schema.
         execute(workspace, "REVOKE ALL ON SCHEMA public FROM " + schema);
-    }
-
-    @Override
-    public void setPassword(final WorkspaceName workspace, final String password) {
-        if (!password.matches("[0-9a-f]{16,}")) {
-            throw new IllegalArgumentException("A workspace's password is a generated hexadecimal string.");
+        if (!exists("SELECT 1 FROM pg_auth_members m JOIN pg_roles g ON g.oid = m.roleid JOIN pg_roles r "
+                + "ON r.oid = m.member WHERE g.rolname = '" + this.tokenGroup + "' AND r.rolname = ?", schema)) {
+            execute(workspace, "GRANT " + this.tokenGroup + " TO " + schema);
         }
-        execute(workspace, "ALTER ROLE " + workspace.schema() + " LOGIN PASSWORD '" + password + "'");
+        // A role of an earlier version had a password, or no login until it got one: a token is its only login now.
+        execute(workspace, "ALTER ROLE " + schema + " LOGIN PASSWORD NULL");
     }
 
     private boolean exists(final String query, final String name) {
