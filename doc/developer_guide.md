@@ -30,7 +30,14 @@
 * The trace report is `target/tracing-report.html`.
 * `scripts/local-ci.sh` is the check of every change before its merge (ADR-37): `clean install -Psql-gateway-composer`
   and the demo through the real gateway, about 7 minutes, under `guarded-run` when it is installed; `--affected` runs
-  only the trace when nothing but documents or skills changed since `origin/main`. GitHub Actions runs no check on a
+  only the trace when nothing but documents or skills changed since `origin/main` (a changed scenario counts as code).
+  Otherwise `--affected` runs every unit test, and of the tests through the gateway and the demo only those that the
+  coverage map of the last full run links to the change (ADR-49): a full run records, per test class, the library
+  classes it ran in `.coverage-map/` (never committed); the report names the classes it runs and skips and the time
+  saved. Everything runs when the selection is unsure: no map, a map older than the merge base with `origin/main`, a
+  changed build file, script, or test kit, or a class no test through the gateway is known to run. Run
+  `scripts/local-ci.sh` without `--affected` for everything, as before a release; the daily build always runs
+  everything. The test kit starts the gateway once per test JVM and keeps it until the JVM ends. GitHub Actions runs no check on a
   pull request or a push: `daily-ci.yml` enables the disabled `ci-build.yml` and starts it on `main` once a day, and `daily-ci-result.yml` reports its result and disables it again (as the reference project does);
   start a build by hand by running `daily-ci.yml`.
 

@@ -350,10 +350,9 @@
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-failsafe-plugin</artifactId>
                         <configuration>
+                            <!-- The directory of the map reaches the test JVM as the user property
+                                 -Dsemanticgraph.coverage-map of scripts/local-ci.sh, which Failsafe passes on. -->
                             <argLine>@{coverageMapAgent}</argLine>
-                            <systemPropertyVariables>
-                                <semanticgraph.coverage-map>${semanticgraph.coverage-map}</semanticgraph.coverage-map>
-                            </systemPropertyVariables>
                         </configuration>
                     </plugin>
                 </plugins>
