@@ -53,6 +53,7 @@
 | Workspace studio | the software-as-a-service tool that runs the delivery pipeline for registered accounts, deployed with SQL Gateway Composer |
 | Workspace | an account's own database schema behind the gateway, container namespace, and address |
 | Workspace client | the Keycloak client a workspace's application logs in to the gateway with: its tokens name the workspace's database role, and its namespace keeps its ID and secret, the token endpoint, the gateway's URL, and the role in the Secret `workspace-client`; the role itself has no password |
+| Admin UI | the workspace studio's page where a logged-in person sees their own workspace: its schema, namespace, database role, client, the gateway's URL, and the application's address; never a secret |
 | Account registrar | gives a person a workspace of their own at their first login to the studio: the group they own, the workspace's client, and its schema and namespace |
 | Workspace provisioner | turns a workspace request into its schema and role behind the gateway and its namespace in the cluster, and finishes a provisioning that stopped |
 | Canonical specification | the repository layout and formats the studio reads: features, requirements, scenarios, models, decisions, processes, the model version |

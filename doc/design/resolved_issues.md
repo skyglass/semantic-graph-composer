@@ -22,6 +22,13 @@
 
 ## Handed over to backlog issues
 
+* Ideas on upper models reviewed (maintainer, 2026-12-23, "confirm all", U1 to U6): a lean upper module of metadata and
+  common concepts, without a philosophical upper model (ADR-51, `share-a-lean-upper-module-across-the-ontology-modules`);
+  one label and a definition by genus and difference per item (`check-the-ontologys-quality-in-the-build`, the Gene
+  Course and Biology demos); reused relations and kinds of parthood, and partial imports
+  (`compose-ontology-modules-that-reuse-each-others-concepts`); a plain scope, version IRIs, and terms that never change
+  their meaning (`publish-one-ontology-module-per-bounded-context`); a Chemistry demo after the Biology demo
+  (`demonstrate-a-chemistry-ontology-of-the-molecules-of-life`).
 * Ideas on the limits of ontologies reviewed (maintainer, 2026-12-23, "confirm all"): lasting concepts and roles, and
   one term with several meanings linked by SKOS mappings (`compose-ontology-modules-that-reuse-each-others-concepts`);
   definitions, scope notes, and change notes (`describe-concepts-with-synonyms-in-several-languages`); competency

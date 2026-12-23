@@ -1130,3 +1130,18 @@ Status: proposed
 
 Covers:
 - `constr~one-semantic-model-for-every-store~1`
+
+#### ADR-51: A lean upper module shared by every ontology module
+`dsn~a-lean-upper-module-shared-by-every-ontology-module~1`
+
+Every ontology module of an application imports one small upper module, or the part of it that it uses. The upper
+module standardizes metadata (one label, one definition, the source, the version) and defines only the few concepts
+nearly every module needs, in plain words. It imports no philosophical upper model, imposes no design constraint such
+as a ban on multiple inheritance, and holds no axiom without a use in a scenario, so it costs a reasoner nothing before
+a domain's first concept. A philosophical upper model's guidelines (definitions by genus and difference, kinds of
+parthood) are applied as modeling guidance, not imported (maintainer, 2026-12-23).
+
+Status: proposed
+
+Covers:
+- `constr~one-semantic-model-for-every-store~1`
