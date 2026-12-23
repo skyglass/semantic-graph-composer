@@ -34,6 +34,9 @@ Renamed on 2026-12-16 (maintainer): SG-1 became OS-1 (the first MVP) and OS-2, S
   ontologies (`demonstrate-a-biology-ontology-composed-of-the-people-and-gene-ontologies`), then **demo 2.5, Data
   Mesh**, the reusable ontology modules as data products behind gateway services of their own, read from replicas
   (`demonstrate-a-semantic-data-mesh-of-the-reusable-ontology-modules`, when the gateway has replicas),
+  then **demo 2.6, Chemistry Ontology**, the molecules of the course's genes and their products, composed with the
+  Gene Course and Biology ontologies on a lean upper module (`demonstrate-a-chemistry-ontology-of-the-molecules-of-life`,
+  `share-a-lean-upper-module-across-the-ontology-modules`; it needs no replicas and can come before demo 2.5),
   then **demo 3, Data Catalog**, the data products of a
   company and who depends on whom (`demonstrate-a-data-catalog-of-who-depends-on-whom`), then **demo 4, Fact Tracing**, facts
   split into chains of statements and traced to their original facts in a tamper-evident ledger
@@ -46,7 +49,7 @@ Renamed on 2026-12-16 (maintainer): SG-1 became OS-1 (the first MVP) and OS-2, S
   **The business model pattern gallery** (ADR-45) starts here and grows through OS-4: each pattern demo is placed in
   the earliest milestone whose features it needs, smallest first, with the reusable annotations it needs (ADR-46) just
   before it, and walks the pipeline from its scenarios to the rollout of a new model version (maintainer, 2026-12-20).
-  Issues: done GH-55, GH-57, GH-59, GH-61, GH-63, GH-65, GH-67, GH-69, GH-71, GH-73, GH-75, GH-77.
+  Issues: done GH-55, GH-57, GH-59, GH-61, GH-63, GH-65, GH-67, GH-69, GH-71, GH-73, GH-75, GH-77, GH-79.
 * **OS-3, every fact is kept and replayable.** Domain events recorded with every change (in OS-1 already, as the source of truth; their event tables partitioned by recording time), personal data forgotten by crypto-shredding, the analytical PostgreSQL
   database replicated from the gateway's transaction log, event-sourcing checkpoints, replay, and as-of queries.
 * **OS-4, the ontology reasons, evolves, and travels.** Shapes that validate instance data, a second ORM, publication of the library, and process triggers with connector plugins (`declare-process-triggers-and-connector-plugins`).
@@ -70,7 +73,8 @@ and who may see the pay?"), **demo 2.3, Gene Course**, OS-2, a learning course o
 and their annotations ("what does this gene do, where in the cell, and what must I learn first?"), **demo 2.4, Biology Ontology**, OS-2, the tree of
 life composed with the People and Gene Course ontologies ("which genes did each group gain, and what do they let it
 do?"), **demo 2.5, Data Mesh**, OS-2, the reusable ontology modules as data products ("whose data is this, and
-who may build on it?"), **demo 3, Data Catalog**, OS-2, data
+who may build on it?"), **demo 2.6, Chemistry Ontology**, OS-2, the molecules of life composed with the Gene Course
+and Biology ontologies ("what are a gene and its protein made of?"), **demo 3, Data Catalog**, OS-2, data
 products, their bounded contexts, contracts, and versions ("who depends on whom"), **demo 4, Fact Tracing**, OS-2, facts
 split into chains of statements with categories and weights, traced to their original facts, sealed in a tamper-evident
 ledger, and weighed by independent audits ("where does this fact come from, and how much does it weigh?"; maintainer,
