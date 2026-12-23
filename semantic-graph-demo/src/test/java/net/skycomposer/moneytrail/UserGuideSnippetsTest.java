@@ -25,6 +25,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import net.skycomposer.semanticgraph.model.NextStep;
+
 /**
  * The user guide's page on the aggregate repository cannot drift from the library: its Java snippets compile against
  * the library and Money Trail's classes, and its table of error codes lists every code of the repository and of the
@@ -37,7 +39,7 @@ class UserGuideSnippetsTest {
     private static final Pattern JAVA = Pattern.compile("```java\\n(.*?)```", Pattern.DOTALL);
     private static final Pattern TYPE = Pattern.compile("^(public )?(record|class|interface|enum) ", Pattern.MULTILINE);
     private static final Pattern CODE = Pattern.compile("E-SGR-(SPR|SQL)-\\d+");
-    private static final Pattern ROW = Pattern.compile("^\\| `(E-SGR-(?:SPR|SQL)-\\d+)` \\| [^|]* \\| ([^|]*) \\|$",
+    private static final Pattern ROW = Pattern.compile("^\\| `(E-SGR-(?:SPR|SQL)-\\d+)` \\| [^|]* \\| ([^|]*) \\| ([^|]*) \\|$",
             Pattern.MULTILINE);
     private static final String IMPORTS = """
             package snippets;
@@ -59,6 +61,7 @@ class UserGuideSnippetsTest {
             import net.skycomposer.moneytrail.*;
             import net.skycomposer.semanticgraph.annotation.DomainEvent;
             import net.skycomposer.semanticgraph.annotation.RecordedAt;
+            import net.skycomposer.semanticgraph.model.NextStep;
             import net.skycomposer.semanticgraph.model.SemanticModel;
             import net.skycomposer.semanticgraph.model.SemanticModels;
             import net.skycomposer.semanticgraph.spring.*;
@@ -102,6 +105,9 @@ class UserGuideSnippetsTest {
         final Matcher row = ROW.matcher(Files.readString(PAGE));
         while (row.find()) {
             rows.put(row.group(1), row.group(2).strip());
+            // The next step the page names is the library's own (NextStep).
+            assertThat(row.group(3).strip()).as(row.group(1)).isEqualTo(NextStep.of(row.group(1))
+                    .map(step -> "`" + step + "`").orElse("none (the build)"));
         }
         final TreeSet<String> codes = new TreeSet<>();
         CODE.matcher(sources).results().forEach(found -> codes.add(found.group()));

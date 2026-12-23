@@ -279,38 +279,61 @@ This page was checked against SQL Gateway Composer `7d816880cb068e43f4673c07b84a
 
 ## 9. Error codes
 
-| Code | What happened | Mitigation |
-|---|---|---|
-| `E-SGR-SPR-1` | The class path has no native query of that name. | Put the query into src/main/resources/<resource>, where the build checks it against the semantic model. |
-| `E-SGR-SPR-2` | Another instance changed the aggregate since it was loaded (synchronous writes). | Find it again, apply the change to what is stored, and save it again. |
-| `E-SGR-SPR-3` | One transaction saves aggregates with asynchronous and with synchronous writes. | Save aggregates with asynchronous writes and aggregates without them in separate transactions: the gateway writes a transaction one way only. |
-| `E-SGR-SPR-4` | The repository cannot map the class: a field is missing, it is no aggregate, or it has no constructor without parameters. | Annotate one field per attribute and relationship of the aggregate, as the generated base classes do. Ask for the repository of a class annotated with @Aggregate, or of a subclass of one. Give the class a constructor without parameters; it may be private. |
-| `E-SGR-SPR-5` | Finding, saving, or reading the outcome failed in the database or the connection. | Check the connection to the gateway and that the schema has the tables of the semantic model. Check the connection to the gateway; an aggregate with asynchronous writes can be saved again with the same version, and the gateway applies it once. Check the connection to the gateway; ask for the outcome outside a transaction, with the login that saved. |
-| `E-SGR-SPR-6` | The database is more than one release ahead of the client. | Deploy a client of release <release> or later. |
-| `E-SGR-SPR-7` | The gateway refused a stale asynchronous transaction and applied none of its writes. | Find the aggregates again, apply the change to what is stored, and save them again; never send the refused transaction again. |
-| `E-SGR-SPR-8` | The gateway refused an asynchronous transaction for another reason and applied none of its writes. | Correct what the database refused, then save the aggregates again with their next version. |
-| `E-SGR-SPR-9` | Giving a table its version guard failed. | Call guardVersions() once the migrations ran and before the first transaction, and let the application's login own the table, as it does when its migrations create it; without the guard a stale asynchronous save would be lost unnoticed. Run the generated migrations before the application starts, and let the application's login read the catalog. |
-| `E-SGR-SPR-10` | The aggregate registered an event that is no domain event of it. | Annotate the event with @DomainEvent(aggregate = ...) naming this aggregate, and register it only on that aggregate. |
-| `E-SGR-SPR-11` | The event has no recording time. | Annotate the event's time field (an Instant) with @RecordedAt and set it once per business operation, so that a resend repeats it. |
-| `E-SGR-SPR-12` | The gateway refused the transaction because another one holds its idempotency key, and applied none of it. | Find the aggregates again and save the change on the stored version; never resend the refused transaction, and set the time of an event once per business operation, so that a true resend stays the same. |
-| `E-SGR-SPR-13` | The gateway applied the transaction, but a statement that had to change a row changed none; the rest took effect. | Find the aggregates again and correct what the rest of the transaction changed, such as with a reversing booking. |
-| `E-SGR-SPR-14` | The aggregate has asynchronous writes but no version, as a model released before ADR-35 can have. | Give the aggregate a version (an attribute with the kind aggregate version in model.md) and release the model again; until then save it with a client of a release that has the version. |
-| `E-SGR-SPR-15` | The outcome was asked through the gateway's own driver. | Read outcomes through the gateway's PostgreSQL protocol: connect the data source with PostgreSQL's JDBC driver to the gateway's PostgreSQL port, as asynchronous writes need. |
-| `E-SGR-SPR-16` | A synchronous save lost its connection, or its commit was cancelled, before the database answered; the gateway may still apply it. | Find the aggregate again before saving it: save the change on the version you find; never send the same save again unread. |
-| `E-SGR-SPR-17` | The gateway did not start to apply an asynchronous transaction before its deadline, and applied none of it. | Find the aggregates again and save them again, which these repositories send under a new key; or give asynchronous transactions a longer deadline (semantic-graph.async.deadline). |
-| `E-SGR-SPR-18` | The deadline of asynchronous transactions is not at least a millisecond. | Give the deadline as a positive duration, such as semantic-graph.async.deadline=30s. |
-| `E-SGR-SPR-19` | The gateway refused the transaction when it applied it, and applied none of it: one of its aggregates was deleted meanwhile, or its identity is a deleted aggregate's. | Do not save the deleted aggregate again: find what is stored, and give a new aggregate a new identity. |
-| `E-SGR-SPR-20` | The aggregate is append-only: a save of one already stored, a delete, or a transaction the gateway refused when it applied it because it changed or deleted one. | Never change or delete an append-only aggregate, and never give two of them the same identity: record a new aggregate that names the one it corrects. |
-| `E-SGR-SPR-21` | Leaving a separate application login only inserts and reads of the append-only aggregates failed. | Let the migration login (spring.flyway.user) own the tables of the semantic model, as it does when its migrations create them, and give the application's login USAGE on their schema. |
-| `E-SGR-SPR-23` | An aggregate with asynchronous writes was deleted without a time: it registered no closing event and `delete` named no time; nothing was sent. | Register a closing event whose @RecordedAt field holds the time, or call delete(aggregate, at) with a time chosen once per business operation, so that a resend repeats it. |
-| `E-SGR-SPR-24` | A table of an aggregate with asynchronous writes has no version guard of this library's version; the repositories create none themselves. | Run the generated migration of this library's version (V<n>__semantic_graph_<major>_<minor>.sql) through Flyway before the application starts; rebuild the client so its build writes that migration when the library changed. |
-| `E-SGR-SPR-22` | The aggregate has a value that its attribute does not allow; nothing was sent. | Set <attribute> to one of <values>, or add the value to the attribute's allowed values in a new version of the semantic model. |
-| `E-SGR-SQL-1` | A native query cannot be read as SQL. | Write one SELECT statement in the SQL of PostgreSQL. |
-| `E-SGR-SQL-2` | A native query is not a SELECT. | Write the aggregates through the library; a native query only reads. |
-| `E-SGR-SQL-3` | A native query names a table the semantic model does not have. | Name a table of the model: <tables>. |
-| `E-SGR-SQL-4` | A native query names a column the semantic model does not have. | Name a column of the model, or add the attribute to the concept first. |
-| `E-SGR-SQL-5` | A native query has a value written into its SQL. | Pass the value as a named parameter, such as :kind, so it is bound and never part of the SQL. |
-| `E-SGR-SQL-6` | The version guard of the table refused a stale save when the gateway applied it; the client reads it in the message of `E-SGR-SPR-7`. | Find it again, apply the change to what is stored, and save it again. |
-| `E-SGR-SQL-7` | The version guard of the table refused a write of a deleted aggregate's tombstone, or an insert of its identity; the client reads it as `E-SGR-SPR-19`. | Find what is stored; give a new aggregate a new identity. |
-| `E-SGR-SQL-8` | A native query reads a table that keeps deleted aggregates as tombstones without leaving them out. | Add the condition deleted_at IS NULL for the table <table>, or name its column deleted_at where the query means deleted aggregates. |
-| `E-SGR-SQL-9` | The trigger of an append-only aggregate's table refused an update or delete; the client reads it as `E-SGR-SPR-20`. | Record a new aggregate that names the one it corrects. |
+Every error the library raises while the application runs carries its next step, so a caller can act without reading
+the text: `NextStep.of(exception)` reads the library's exception and a database error inside Spring's or JDBC's
+exceptions, and `SemanticGraphException.nextStep()` the library's own. `RETRY` sends the same call again, only for a
+read or a write under its idempotency key; `FIND_AGAIN` finds the aggregate again and applies the change to what is
+stored, also after a dropped connection or a database error the library does not know, since whether it took effect is
+unknown; `FIX_INPUT` changes the call or its data; `FIX_DEPLOYMENT` is for an operator. A build error has none.
+
+```java
+class SaveWithItsNextStep {
+    /** Saves once; when the error says so, finds the aggregate again and applies the change to what is stored. */
+    static void save(final Runnable save, final Runnable findAgainAndSave) {
+        try {
+            save.run();
+        } catch (final RuntimeException failure) {
+            if (NextStep.of(failure).filter(step -> step == NextStep.FIND_AGAIN).isEmpty()) {
+                throw failure;
+            }
+            findAgainAndSave.run();
+        }
+    }
+}
+```
+
+| Code | What happened | Mitigation | Next step |
+|---|---|---|---|
+| `E-SGR-SPR-1` | The class path has no native query of that name. | Put the query into src/main/resources/<resource>, where the build checks it against the semantic model. | `FIX_DEPLOYMENT` |
+| `E-SGR-SPR-2` | Another instance changed the aggregate since it was loaded (synchronous writes). | Find it again, apply the change to what is stored, and save it again. | `FIND_AGAIN` |
+| `E-SGR-SPR-3` | One transaction saves aggregates with asynchronous and with synchronous writes. | Save aggregates with asynchronous writes and aggregates without them in separate transactions: the gateway writes a transaction one way only. | `FIX_INPUT` |
+| `E-SGR-SPR-4` | The repository cannot map the class: a field is missing, it is no aggregate, or it has no constructor without parameters. | Annotate one field per attribute and relationship of the aggregate, as the generated base classes do. Ask for the repository of a class annotated with @Aggregate, or of a subclass of one. Give the class a constructor without parameters; it may be private. | `FIX_INPUT` |
+| `E-SGR-SPR-5` | Finding, saving, or reading the outcome failed in the database or the connection. | Check the connection to the gateway and that the schema has the tables of the semantic model. Check the connection to the gateway; an aggregate with asynchronous writes can be saved again with the same version, and the gateway applies it once. Check the connection to the gateway; ask for the outcome outside a transaction, with the login that saved. | `RETRY` |
+| `E-SGR-SPR-6` | The database is more than one release ahead of the client. | Deploy a client of release <release> or later. | `FIX_DEPLOYMENT` |
+| `E-SGR-SPR-7` | The gateway refused a stale asynchronous transaction and applied none of its writes. | Find the aggregates again, apply the change to what is stored, and save them again; never send the refused transaction again. | `FIND_AGAIN` |
+| `E-SGR-SPR-8` | The gateway refused an asynchronous transaction for another reason and applied none of its writes. | Correct what the database refused, then save the aggregates again with their next version. | `FIND_AGAIN` |
+| `E-SGR-SPR-9` | Giving a table its version guard failed. | Call guardVersions() once the migrations ran and before the first transaction, and let the application's login own the table, as it does when its migrations create it; without the guard a stale asynchronous save would be lost unnoticed. Run the generated migrations before the application starts, and let the application's login read the catalog. | `FIX_DEPLOYMENT` |
+| `E-SGR-SPR-10` | The aggregate registered an event that is no domain event of it. | Annotate the event with @DomainEvent(aggregate = ...) naming this aggregate, and register it only on that aggregate. | `FIX_INPUT` |
+| `E-SGR-SPR-11` | The event has no recording time. | Annotate the event's time field (an Instant) with @RecordedAt and set it once per business operation, so that a resend repeats it. | `FIX_INPUT` |
+| `E-SGR-SPR-12` | The gateway refused the transaction because another one holds its idempotency key, and applied none of it. | Find the aggregates again and save the change on the stored version; never resend the refused transaction, and set the time of an event once per business operation, so that a true resend stays the same. | `FIND_AGAIN` |
+| `E-SGR-SPR-13` | The gateway applied the transaction, but a statement that had to change a row changed none; the rest took effect. | Find the aggregates again and correct what the rest of the transaction changed, such as with a reversing booking. | `FIND_AGAIN` |
+| `E-SGR-SPR-14` | The aggregate has asynchronous writes but no version, as a model released before ADR-35 can have. | Give the aggregate a version (an attribute with the kind aggregate version in model.md) and release the model again; until then save it with a client of a release that has the version. | `FIX_INPUT` |
+| `E-SGR-SPR-15` | The outcome was asked through the gateway's own driver. | Read outcomes through the gateway's PostgreSQL protocol: connect the data source with PostgreSQL's JDBC driver to the gateway's PostgreSQL port, as asynchronous writes need. | `FIX_DEPLOYMENT` |
+| `E-SGR-SPR-16` | A synchronous save lost its connection, or its commit was cancelled, before the database answered; the gateway may still apply it. | Find the aggregate again before saving it: save the change on the version you find; never send the same save again unread. | `FIND_AGAIN` |
+| `E-SGR-SPR-17` | The gateway did not start to apply an asynchronous transaction before its deadline, and applied none of it. | Find the aggregates again and save them again, which these repositories send under a new key; or give asynchronous transactions a longer deadline (semantic-graph.async.deadline). | `FIND_AGAIN` |
+| `E-SGR-SPR-18` | The deadline of asynchronous transactions is not at least a millisecond. | Give the deadline as a positive duration, such as semantic-graph.async.deadline=30s. | `FIX_DEPLOYMENT` |
+| `E-SGR-SPR-19` | The gateway refused the transaction when it applied it, and applied none of it: one of its aggregates was deleted meanwhile, or its identity is a deleted aggregate's. | Do not save the deleted aggregate again: find what is stored, and give a new aggregate a new identity. | `FIND_AGAIN` |
+| `E-SGR-SPR-20` | The aggregate is append-only: a save of one already stored, a delete, or a transaction the gateway refused when it applied it because it changed or deleted one. | Never change or delete an append-only aggregate, and never give two of them the same identity: record a new aggregate that names the one it corrects. | `FIX_INPUT` |
+| `E-SGR-SPR-21` | Leaving a separate application login only inserts and reads of the append-only aggregates failed. | Let the migration login (spring.flyway.user) own the tables of the semantic model, as it does when its migrations create them, and give the application's login USAGE on their schema. | `FIX_DEPLOYMENT` |
+| `E-SGR-SPR-23` | An aggregate with asynchronous writes was deleted without a time: it registered no closing event and `delete` named no time; nothing was sent. | Register a closing event whose @RecordedAt field holds the time, or call delete(aggregate, at) with a time chosen once per business operation, so that a resend repeats it. | `FIX_INPUT` |
+| `E-SGR-SPR-24` | A table of an aggregate with asynchronous writes has no version guard of this library's version; the repositories create none themselves. | Run the generated migration of this library's version (V<n>__semantic_graph_<major>_<minor>.sql) through Flyway before the application starts; rebuild the client so its build writes that migration when the library changed. | `FIX_DEPLOYMENT` |
+| `E-SGR-SPR-22` | The aggregate has a value that its attribute does not allow; nothing was sent. | Set <attribute> to one of <values>, or add the value to the attribute's allowed values in a new version of the semantic model. | `FIX_INPUT` |
+| `E-SGR-SQL-1` | A native query cannot be read as SQL. | Write one SELECT statement in the SQL of PostgreSQL. | none (the build) |
+| `E-SGR-SQL-2` | A native query is not a SELECT. | Write the aggregates through the library; a native query only reads. | none (the build) |
+| `E-SGR-SQL-3` | A native query names a table the semantic model does not have. | Name a table of the model: <tables>. | none (the build) |
+| `E-SGR-SQL-4` | A native query names a column the semantic model does not have. | Name a column of the model, or add the attribute to the concept first. | none (the build) |
+| `E-SGR-SQL-5` | A native query has a value written into its SQL. | Pass the value as a named parameter, such as :kind, so it is bound and never part of the SQL. | none (the build) |
+| `E-SGR-SQL-6` | The version guard of the table refused a stale save when the gateway applied it; the client reads it in the message of `E-SGR-SPR-7`. | Find it again, apply the change to what is stored, and save it again. | `FIND_AGAIN` |
+| `E-SGR-SQL-7` | The version guard of the table refused a write of a deleted aggregate's tombstone, or an insert of its identity; the client reads it as `E-SGR-SPR-19`. | Find what is stored; give a new aggregate a new identity. | `FIND_AGAIN` |
+| `E-SGR-SQL-8` | A native query reads a table that keeps deleted aggregates as tombstones without leaving them out. | Add the condition deleted_at IS NULL for the table <table>, or name its column deleted_at where the query means deleted aggregates. | none (the build) |
+| `E-SGR-SQL-9` | The trigger of an append-only aggregate's table refused an update or delete; the client reads it as `E-SGR-SPR-20`. | Record a new aggregate that names the one it corrects. | `FIX_INPUT` |
