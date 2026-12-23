@@ -19,7 +19,7 @@ class MoneyTrailSchemaIT {
     @Test
     void appliesTheReleasedMigrationsOnceThroughTheGateway(final TestSchema schema) {
         final MoneyTrailBank bank = new MoneyTrailBank(schema);
-        assertThat(bank.open()).as("migrations of releases 1 and 2 applied on an empty schema").isEqualTo(2);
+        assertThat(bank.open()).as("migrations of releases 1 to 3 applied on an empty schema").isEqualTo(3);
         assertThat(bank.open()).as("migrations applied on a schema that has them").isZero();
         assertThat(bank.tables()).contains("customer", "account", "transfer", "customer_owns", "account_paid_to",
                 "customer_co_owner_of", "semantic_graph_schema_history");
@@ -44,7 +44,7 @@ class MoneyTrailSchemaIT {
     @Test
     void replaysEveryReleasedMigrationToTheNewestModel(final TestSchema schema) {
         assertThat(MigrationHistory.of(MoneyTrailBank.MODEL, MoneyTrailSchemaIT.class.getClassLoader())
-                .assertReplays(schema.environment())).containsExactly("0", "1");
+                .assertReplays(schema.environment())).containsExactly("0", "1", "2");
     }
 
     @Test

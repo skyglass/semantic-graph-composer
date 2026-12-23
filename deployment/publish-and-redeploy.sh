@@ -33,6 +33,7 @@ if [[ "$shown" != "$release" ]]; then
     exit 1
 fi
 log "gw-1 shows schema version $release."
+"$DEPLOYMENT/record-applied-migrations.sh" local gw-1
 roll money-trail-2
 "$DEPLOYMENT/smoke.sh" local "$release"
 log "Deployed release $release of Money Trail."

@@ -26,6 +26,11 @@ model translates the question into a `SemanticQuery` in the words of the ontolog
   for better answers is an explicit setting per workspace.
 * **Quality:** an evaluation set of questions with their expected semantic queries, per demo, run on every change of
   the prompt or the model; the share of exact matches is reported.
+* **Each question a trace (review of a hosted data platform's coding agent, maintainer, 2026-12-22):** every question is an OpenTelemetry trace with spans for the model call, the
+  validation, and the statement it ran, with token counts and the asking person's workspace, kept in the deployment's
+  own database and queryable with SQL; nothing leaves the deployment (no telemetry).
+* **The evaluation set without a person (review of a hosted data platform's coding agent, maintainer, 2026-12-22):** it runs headless in the scoped check, with no tool but the translator,
+  and reports only success or failure against its threshold.
 * **Where:** a library module `semantic-graph-ask` and a panel in the studio (`view-and-edit-the-canonical-specification`).
 * **Security:** a prompt injection in the question can only produce a `SemanticQuery`, which the model validates and
   which cannot write or leave the role's rights; keys never in the repository or on a command line.
@@ -47,6 +52,8 @@ rows that answer it.
 * A question naming nothing in the ontology is refused with an `E-SGR` error and the closest concept names.
 * No row leaves the application unless the workspace allows sample values.
 * The evaluation set reports its exact-match share for every change of prompt or model.
+* The evaluation set runs headless in the scoped check and fails the build below its exact-match threshold (review of a hosted data platform's coding agent, maintainer, 2026-12-22).
+* Every question can be found with SQL as a trace with its spans and token counts (review of a hosted data platform's coding agent, maintainer, 2026-12-22).
 * No question can write, or read beyond the role's rights.
 * A proposed query step that follows a relationship from the wrong end (Account owns Customer for Customer owns
   Account) is refused, naming the relationship's direction or its inverse, never answered empty (maintainer, 2026-12-18).

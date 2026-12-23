@@ -304,7 +304,9 @@ they are gets a model file but no migration. The files of the current release (`
 project's version without `-SNAPSHOT` by default) are written again on every build while the release is the same, so
 the development of a release ends in one migration (maintainer, 2026-12-17, confirmed after GH-15); the files of an earlier release are never written again, and the
 build fails (`E-SGR-MIG-6`) when they differ from what their models give, because Flyway refuses a migration that
-changed after it ran. The model version is computed, never written by the developer: `1.0` first, a new major
+changed after it ran. A migration of the current release that a deployment applied, recorded with Flyway's checksum in
+`applied-<release>.json` beside the released models by the deployment, is never changed or removed either
+(`E-SGR-MIG-10`, GH-65, maintainer, 2026-12-22). The model version is computed, never written by the developer: `1.0` first, a new major
 version for a change that removes something, otherwise a new minor version, so the version tells a client whether
 it can keep running.
 

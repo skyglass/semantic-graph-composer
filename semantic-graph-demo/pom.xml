@@ -22,7 +22,7 @@
         <demo.gateway.tests>net/skycomposer/moneytrail/gateway/**</demo.gateway.tests>
         <!-- Money Trail's release: the migration goal writes the semantic model and its migration of this release
              again while it is the same, and never touches the files of an earlier release (ADR-23). -->
-        <semanticGraph.release>2</semanticGraph.release>
+        <semanticGraph.release>3</semanticGraph.release>
     </properties>
     <dependencies>
         <dependency>

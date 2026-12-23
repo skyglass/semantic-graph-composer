@@ -192,7 +192,11 @@ A client application generates its annotated model from its `model.md` and check
   the last earlier release as the next migration, `src/main/resources/db/migration/semanticgraph/V<n>__semantic_graph_<major>_<minor>.sql`
   (`V1` is the whole relational schema); commit both. The files of the current release (`semanticGraph.release`,
   the project's version without `-SNAPSHOT` by default) are written again while the release is the same; the files
-  of an earlier release never, and the build fails (`E-SGR-MIG-6`) when one of them changed. The model version is
+  of an earlier release never, and the build fails (`E-SGR-MIG-6`) when one of them changed. A deployment records
+  the migrations it applied, with Flyway's checksums, in `releases/applied-<release>.json`
+  (`deployment/record-applied-migrations.sh`; commit it); the build then refuses to change or remove one of them
+  in the current release too (`E-SGR-MIG-10`: raise `semanticGraph.release`, or reset that development
+  deployment's database on purpose), and refuses a record it cannot read (`E-SGR-MIG-11`). The model version is
   computed: a release that removes something is a new major version, any other change a new minor one.
   * **Change a model safely:** add concepts and optional attributes or relationships freely. To remove or rename a
     member, deprecate it first with `@Deprecated(since = "<release>", forRemoval = true)` and name its successor
