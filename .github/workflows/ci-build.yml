@@ -47,7 +47,7 @@ jobs:
       - name: Download Maven by this project's wrapper
         # The download from Maven Central fails now and then on GitHub's runners: three tries, a minute apart.
         run: |
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5; do
             ./mvnw -B -ntp --version && exit 0
             echo "Attempt $attempt to download Maven failed." >&2
             sleep 60
@@ -82,7 +82,7 @@ jobs:
       - name: Download Maven by this project's wrapper
         # The download from Maven Central fails now and then on GitHub's runners: three tries, a minute apart.
         run: |
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5; do
             ./mvnw -B -ntp --version && exit 0
             echo "Attempt $attempt to download Maven failed." >&2
             sleep 60
@@ -137,8 +137,22 @@ jobs:
       - name: Build the pinned gateway
         if: steps.maven-repository.outputs.cache-hit != 'true'
         run: scripts/build-pinned-gateway.sh
-      - name: Install the library
-        run: ./mvnw -B -ntp install -DskipTests
+      - name: Download Maven by this project's wrapper
+        # The download from Maven Central fails now and then on GitHub's runners: five tries, a minute apart
+        # (three were not enough on 2026-12-23).
+        run: |
+          for attempt in 1 2 3 4 5; do
+            ./mvnw -B -ntp --version && exit 0
+            echo "Attempt $attempt to download Maven failed." >&2
+            sleep 60
+          done
+          exit 1
+      - name: Install the library, and fetch what the demo's build needs
+        # deployment/start.sh builds the demo offline; after a cache miss no other step of this job has fetched the
+        # demo's plugins (daily build of 2026-12-23: build-helper-maven-plugin missing).
+        run: |
+          ./mvnw -B -ntp install -DskipTests
+          ./mvnw -B -ntp -f semantic-graph-demo/pom.xml package -DskipTests
       - name: Install gitleaks
         run: scripts/install-gitleaks.sh
       - name: Run the rollout test on the local deployment

@@ -1067,9 +1067,13 @@ affect: every full run records, per test class through the gateway, the library 
 runs the classes that ran a changed class. The trace cannot select them, since production code's tags name design
 decisions and scenarios cover requirements. When the selection is unsure (no map, a stale one, a changed build file or
 test kit, a class the map does not know), everything runs; the skipped classes are named, and the daily build runs
-everything (maintainer, 2026-12-23, `run-only-the-scenarios-a-change-can-affect`).
+everything (maintainer, 2026-12-23, `run-only-the-scenarios-a-change-can-affect`). The map is recorded by the
+JaCoCo agent, read over JMX after each test class by `semantic-graph-coverage-map` (`CoverageMapListener`), in
+`.coverage-map/`, never committed; `AffectedTests` selects; `scripts/local-ci.sh --affected` runs the selection.
 
-Status: proposed
+Status: draft
+
+Needs: impl, utest
 
 Covers:
 - `constr~spec-driven-development~1`
