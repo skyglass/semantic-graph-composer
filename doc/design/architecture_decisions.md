@@ -938,7 +938,18 @@ authentication in one place). It starts as k3s on one EC2 host, deployed by the 
 `deploy-the-demo-and-its-gateways-through-a-safe-pipeline`, and moves to a managed cluster without changing the
 manifests.
 
-Status: proposed
+The first slice (GH-73, maintainer, 2026-12-23) creates the namespace, its resource quota (requests 1 CPU and 1 GiB,
+limits 2 CPU and 2 GiB, 10 pods, configurable), its limit range, a default-deny NetworkPolicy that admits only the
+ingress controller's namespace and lets the workspace reach only the gateway's namespace and DNS, and the Secret
+`workspace-login`; each object only when it is missing, so a run over a complete workspace changes nothing. The service
+account and the ingress come with `install-a-self-hosted-workspace-studio-with-its-helm-chart`, which also proves on a
+cluster with a node that the policy blocks traffic. Evidence: `WorkspaceProvisionerTest` (every step, a stop before
+each step finished by the next run, nothing changed by a second run) and the scenarios of `workspace-provisioner` on
+k3s's control plane (`WorkspaceProvisionerCucumberIT`).
+
+Status: draft
+
+Needs: impl, utest
 
 Covers:
 - `constr~every-workspace-isolated-to-its-account~1`
@@ -946,14 +957,26 @@ Covers:
 #### ADR-27: One schema per workspace behind SQL Gateway Composer
 `dsn~one-schema-per-workspace-behind-the-gateway~1`
 
-Every workspace gets the schema `ws_<slug>` in the databases behind SQL Gateway Composer, a gateway schema
-configuration that routes its statements, and a database role that owns that schema and nothing else. The application
-logs in to the gateway with an OpenID token of its workspace's Keycloak client, as SQL Gateway Composer's clients do,
-so the application holds no database password. Its Spring Boot Flyway migrates `ws_<slug>` at startup through the
-gateway, so the schema change is in the transaction log and reaches every replica (ADR-24). Registering a schema
-configuration and its login at run time is a proposal for the reference project (OI-10).
+Every workspace gets the schema `ws_<slug>` in the database behind SQL Gateway Composer and a database role of the same
+name that owns that schema and nothing else; the gateway needs no configuration for it: it admits the login, and
+PostgreSQL's grants decide what the login may do (maintainer, 2026-12-22, answering OI-10). The provisioner sends its
+`CREATE ROLE`, `CREATE SCHEMA`, and `GRANT` statements to PostgreSQL directly, as the database administrator, as the
+reference project's operators set up logins; the gateway's apply login gets the use of the schema, so asynchronous
+writes apply. Everything the workspace writes goes through the gateway: its Spring Boot Flyway migrates `ws_<slug>` at
+startup through the gateway, so the schema change is in the transaction log and reaches every replica (ADR-24). Until
+`register-an-account-and-keep-its-workspace-to-it`, the login has a generated password kept only in the Kubernetes
+Secret `workspace-login` of the workspace's namespace; then the application logs in with an OpenID token of its
+workspace's Keycloak client, as SQL Gateway Composer's clients do, and holds no database password (maintainer,
+2026-12-23, GH-73).
 
-Status: proposed
+Evidence (GH-73): `WorkspaceNameTest` (the names of the schema, the role, and the namespace; a refused name,
+`E-SGR-WSP-1`), `WorkspaceProvisionerTest`, and the scenarios of `workspace-provisioner` through the real gateway: a
+workspace's login creates, writes, and reads its own schema and is refused on another workspace's (`permission
+denied`).
+
+Status: draft
+
+Needs: impl, utest
 
 Covers:
 - `constr~sql-gateway-composer-as-the-database~1`

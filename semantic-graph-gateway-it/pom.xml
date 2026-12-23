@@ -154,6 +154,12 @@
                     <artifactId>awaitility</artifactId>
                     <scope>test</scope>
                 </dependency>
+                <dependency>
+                    <!-- The workspace provisioner's scenarios, on the gateway and a local cluster (ADR-26, ADR-27). -->
+                    <groupId>net.skycomposer.semanticgraph</groupId>
+                    <artifactId>semantic-graph-workspaces</artifactId>
+                    <scope>test</scope>
+                </dependency>
             </dependencies>
             <build>
                 <plugins>

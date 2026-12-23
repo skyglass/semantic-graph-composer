@@ -1,7 +1,7 @@
-@pending
 Feature: workspace-provisioner
   When a person registers with Keycloak in the workspace studio, they must receive a workspace account: a Keycloak group they own, a database schema of its own behind SQL Gateway Composer with a login role limited to that schema, a namespace of its own in the cluster for the application container, and an address of its own under the studio's domain that only the account's members can open.
 
+  @pending
   @id:scn~workspaces.workspace-provisioner-provision-a-workspace-on-registration~1
   # Covers: req~provision-a-workspace-for-every-registered-account~1
   Scenario: Provision a workspace on registration
@@ -10,6 +10,7 @@ Feature: workspace-provisioner
     Then the workspace "ada" has the schema "ws_ada" behind the gateway, the namespace "ws-ada", and the address "https://ada.apps.<studio-domain>"
     And "ada@example.com" is the owner of the workspace "ada"
 
+  @pending
   @id:scn~workspaces.workspace-provisioner-remove-everything-of-a-closed-workspace~1
   # Covers: req~provision-a-workspace-for-every-registered-account~1
   Scenario: Remove everything of a closed workspace
@@ -17,3 +18,48 @@ Feature: workspace-provisioner
     When the workspace provisioner runs
     Then its namespace, its address, and its gateway login are removed
     And its schema is kept for the retention period and then dropped
+
+  @id:scn~workspaces.workspace-provisioner-create-the-schema-the-role-and-the-namespace-of-a-workspace~1
+  # Covers: req~provision-a-workspace-for-every-registered-account~1
+  # Needs: at
+  Scenario: Create the schema, the role, and the namespace of a workspace
+    Given the workspace "ada" is requested
+    When the workspace provisioner runs
+    Then the schema "ws_ada" exists, owned by the role "ws_ada"
+    And the namespace "ws-ada" has its resource quota, its limit range, and its network policy
+    And the namespace "ws-ada" keeps the login of the role "ws_ada"
+
+  @id:scn~workspaces.workspace-provisioner-keep-a-workspace-to-its-own-schema~1
+  # Covers: req~provision-a-workspace-for-every-registered-account~1
+  # Needs: at
+  Scenario: Keep a workspace to its own schema
+    Given the workspaces "ada" and "bob" are provisioned
+    When "ada" logs in through the gateway with the login its namespace keeps
+    Then it creates, writes, and reads a table in its schema "ws_ada"
+    And it is refused when it reads the schema "ws_bob"
+
+  @id:scn~workspaces.workspace-provisioner-finish-a-provisioning-that-stopped~1
+  # Covers: req~provision-a-workspace-for-every-registered-account~1
+  # Needs: at
+  Scenario: Finish a provisioning that stopped
+    Given the provisioning of the workspace "cy" stopped after each of its steps in turn
+    When the workspace provisioner runs again each time
+    Then the workspace "cy" is complete each time, and its login works through the gateway
+
+  @id:scn~workspaces.workspace-provisioner-change-nothing-when-a-workspace-is-complete~1
+  # Covers: req~provision-a-workspace-for-every-registered-account~1
+  # Needs: at
+  Scenario: Change nothing when a workspace is complete
+    Given the workspace "dan" is provisioned
+    When the workspace provisioner runs again
+    Then no object of the namespace "ws-dan" changed
+    And the login its namespace keeps still works through the gateway
+
+  @id:scn~workspaces.workspace-provisioner-refuse-a-workspace-name-that-breaks-the-rules~1
+  # Covers: req~provision-a-workspace-for-every-registered-account~1
+  # Needs: at
+  Scenario: Refuse a workspace name that breaks the rules
+    Given the workspace "Ada_1" is requested
+    When the workspace provisioner runs
+    Then it is refused with "E-SGR-WSP-1"
+    And no schema, role, or namespace of it exists

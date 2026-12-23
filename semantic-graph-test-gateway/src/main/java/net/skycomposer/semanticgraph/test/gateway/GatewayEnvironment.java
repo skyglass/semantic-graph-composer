@@ -257,8 +257,31 @@ public final class GatewayEnvironment {
         }
     }
 
+    /**
+     * @return the database behind the gateway as its administrator, PostgreSQL directly: for a test that provisions
+     *         roles and schemas as the database administrator does (ADR-27)
+     */
+    public DataSource administrator() {
+        return new DriverDataSource(new org.postgresql.Driver(), this.dbaUrl, this.database.getUsername(),
+                this.database.getPassword());
+    }
+
+    /** @return the gateway's login that applies asynchronous writes */
+    public String applyLogin() {
+        return this.applyLogin;
+    }
+
+    /**
+     * @param user     a login of the database
+     * @param password its password
+     * @return its data source through the gateway: `sgc-jdbc` to the gateway's WebSocket protocol
+     */
+    public DataSource login(final String user, final String password) {
+        return new DriverDataSource(new SgcDriver(), jdbcUrl(), user, password);
+    }
+
     /** @return the `sgc-jdbc` URL of the gateway, which verifies the gateway's certificate and host */
-    String jdbcUrl() {
+    public String jdbcUrl() {
         return "jdbc:sgc://localhost:" + this.webSocketPort + "/" + DATABASE + "?sslrootcert=" + this.authority;
     }
 
