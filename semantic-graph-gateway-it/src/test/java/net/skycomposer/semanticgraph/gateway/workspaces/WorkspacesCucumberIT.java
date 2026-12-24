@@ -21,7 +21,7 @@ import org.junit.platform.suite.api.Suite;
         "../doc/design/domain/workspaces/requirements/keep-every-workspace-to-its-own-account",
         "../doc/design/domain/workspaces/requirements/show-a-person-their-workspace",
         "../doc/design/domain/workspaces/requirements/keep-a-workspace-applications-connections-alive"})
-@ExcludeTags("pending")
+@ExcludeTags({"pending", "installed-studio"})
 @ConfigurationParameter(key = GLUE_PROPERTY_NAME, value = "net.skycomposer.semanticgraph.gateway.workspaces")
 @ConfigurationParameter(key = PLUGIN_PROPERTY_NAME, value = "pretty")
 @ConfigurationParameter(key = PLUGIN_PUBLISH_QUIET_PROPERTY_NAME, value = "true")

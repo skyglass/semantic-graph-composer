@@ -1,4 +1,4 @@
-# Keep the Studio and Every Workspace to Their Allowed Traffic
+# GH-89 Keep the Studio and Every Workspace to Their Allowed Traffic
 
 **Milestone:** OS-2
 
@@ -48,8 +48,30 @@ and DNS and is reached only from the ingress controller, proven with pods.
 
 ## Tasks
 
-- [ ] The studio's NetworkPolicy in the chart; the scenarios with pods.
-- [ ] Run the scoped check; record the acceptance evidence.
+- [x] The studio's NetworkPolicy in the chart; the scenarios with pods.
+- [x] Run the scoped check; record the acceptance evidence.
+
+## Implementation Notes
+
+* **The whole namespace:** the studio's policy selects every pod of the release's namespace (`podSelector: {}`), so a
+  pod added beside the studio is kept to the same traffic.
+* **Scenarios with pods outside Cucumber:** the three scenarios are tagged `@installed-studio`; `WorkspacesCucumberIT`
+  leaves them out, and `WorkspaceStudioInstallationIT` proves them with probe pods (busybox, pinned), traced with
+  `[at -> ...]`.
+* **Stand-ins:** Keycloak and the database are containers on the test's network outside k3s, named by IP blocks; a
+  third container is the address outside the cluster; the gateway is an echo in the namespace
+  `sql-gateway-composer`; the workspace's policy is the provisioner's own (`KubernetesCluster.ensureNetworkPolicy`).
+* **Refusals with a control:** a namespace without a policy (`ws-hal`) reaches the outside address, so a refused
+  connection is the policy's doing; each check is asked again for up to a minute until the policy controller agrees.
+
+## Acceptance Evidence
+
+| Criterion | Evidence | Status |
+|---|---|---|
+| A pod in the studio's namespace reaches Keycloak, the gateway, and the database, and is refused at an address outside the cluster. | `scn~workspaces.workspace-isolator-keep-the-studio-to-its-allowed-traffic~1`: `WorkspaceStudioInstallationIT.theStudioReachesItsPeersAndTheApiServerAndNothingOutsideTheCluster`. | Pending the daily CI (needs a k3s node) |
+| A pod in a workspace's namespace reaches the gateway and DNS only, and a pod of another workspace cannot reach it. | `scn~workspaces.workspace-isolator-keep-a-workspace-to-the-gateway-and-dns~1`, `scn~workspaces.workspace-isolator-let-only-the-ingress-controller-reach-a-workspace-and-the-studio~1`: `aWorkspaceReachesTheGatewayAndDnsOnly`, `onlyTheIngressControllerReachesAWorkspaceAndTheStudio`. | Pending the daily CI |
+| The chart refuses to render the policy without `networkPolicy.egress`, and the studio still reaches the cluster's API with the policy on (T1, T2). | `WorkspaceStudioChartIT.refusesToRenderThePolicyWithoutItsPeersOrTheApiServer`, `keepsTheStudiosNamespaceToDnsTheApiServerAndItsNamedPeers` (run, 8/8); the API through the policy in `theStudioReachesItsPeersAndTheApiServerAndNothingOutsideTheCluster`. | Verified (chart), Pending the daily CI (pods) |
+| Traefik reaches a workspace's pod and the studio; a pod of another namespace reaches neither (T3, T4, T6). | `onlyTheIngressControllerReachesAWorkspaceAndTheStudio`; Traefik to the studio also in `theWorkspacesAddressSendsABrowserToTheLoginAndRefusesAnyOtherClient` (the gate's 302). | Pending the daily CI |
 
 ## Trace Targets
 

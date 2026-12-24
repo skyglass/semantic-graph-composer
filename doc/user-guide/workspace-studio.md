@@ -87,7 +87,11 @@ Secrets you create first. It has no default secret and refuses to install withou
 | `gate.studioUrl` | The studio's own address as the browser reaches it, where a person logs in for a workspace's address (required) |
 | `gate.scheme` | The scheme of the workspaces' addresses: `https` (with a wildcard certificate for `*.<applicationDomain>`), `http` only in tests |
 | `gate.middleware` | Renders Traefik's ForwardAuth middleware `<release>-gate` (default `true`) |
-| `cluster.gatewayNamespace`, `cluster.ingressNamespace` | The namespaces a workspace may reach and be reached from |
+| `cluster.gatewayNamespace`, `cluster.ingressNamespace` | The namespaces a workspace may reach and be reached from; `cluster.ingressNamespace` is the namespace of the cluster's ingress controller (`kube-system` in k3s), the only one that reaches the studio and a workspace |
+| `networkPolicy.enabled` | Renders the studio's NetworkPolicy (default `true`) |
+| `networkPolicy.egress` | The peers the studio reaches outside the chart, as NetworkPolicy egress rules: Keycloak, the gateway, and the database, each by a namespace selector or an IP block, with its ports (required when the policy is on) |
+| `networkPolicy.apiServer.cidr`, `networkPolicy.apiServer.port` | The cluster's API server as a policy sees it: the address and port of the `kubernetes` endpoint (`kubectl get endpoints kubernetes`), not the Service's address (required when the policy is on) |
+| `networkPolicy.nodeCidr` | The nodes' addresses, for the kubelet's probes, where the cluster's network policy controller does not admit them itself |
 | `hostAliases` | Entries of the pod's `/etc/hosts`, for addresses your cluster's DNS does not know |
 | `resources` | The studio's requests and limits |
 
@@ -109,8 +113,36 @@ the studio before every request:
   it asked for, with a cookie for that address only (`__Host-studio-gate` over HTTPS); any other client gets 401.
 
 The gate keeps its sessions in the studio's memory: a restart of the studio asks everybody to log in again at the
-address. The studio's network policy (`keep-the-studio-and-every-workspace-to-their-allowed-traffic`) comes with a
-later issue.
+address.
+
+**The allowed traffic** (`keep-the-studio-and-every-workspace-to-their-allowed-traffic`): with `networkPolicy.enabled`,
+every pod of the studio's namespace reaches only DNS, the cluster's API server, and the peers of
+`networkPolicy.egress`, and is reached only from the ingress controller's namespace (and `networkPolicy.nodeCidr`). Every
+workspace's namespace reaches only the gateway's namespace and DNS, and is reached only from the ingress controller's
+namespace. The cluster needs a network policy controller (k3s has one); without it, the policies are kept but nothing
+enforces them. For example:
+
+```yaml
+cluster:
+  ingressNamespace: kube-system
+networkPolicy:
+  apiServer:
+    cidr: 10.0.0.5/32
+    port: 6443
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: sql-gateway-composer
+      ports:
+        - port: 5433
+    - to:
+        - ipBlock:
+            cidr: 10.0.0.20/32
+      ports:
+        - port: 8443
+        - port: 5432
+```
 
 ### A.6 Check
 

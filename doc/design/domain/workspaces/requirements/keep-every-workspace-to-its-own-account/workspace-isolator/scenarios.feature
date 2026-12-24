@@ -34,3 +34,31 @@ Feature: workspace-isolator
     Given the application of the workspace "ada" is connected to the gateway
     When it reads the table "ws_bob.customer"
     Then the gateway refuses the statement with a permission error
+
+  # Run with pods in WorkspaceStudioInstallationIT (Failsafe execution installed-studio, the daily CI).
+  @installed-studio
+  @id:scn~workspaces.workspace-isolator-keep-the-studio-to-its-allowed-traffic~1
+  # Covers: req~keep-every-workspace-to-its-own-account~1
+  # Needs: at
+  Scenario: Keep the studio to its allowed traffic
+    Given the chart "workspace-studio" is installed with its network policy naming Keycloak, the gateway, and the database
+    When a pod in the studio's namespace connects to Keycloak, the gateway, the database, the cluster's API, and an address outside the cluster
+    Then it reaches each of them but the address outside the cluster
+
+  @installed-studio
+  @id:scn~workspaces.workspace-isolator-keep-a-workspace-to-the-gateway-and-dns~1
+  # Covers: req~keep-every-workspace-to-its-own-account~1
+  # Needs: at
+  Scenario: Keep a workspace to the gateway and DNS
+    Given the workspace "gil" has its network policy
+    When a pod in the namespace "ws-gil" connects to DNS, the gateway, the studio, the cluster's API, and an address outside the cluster
+    Then it reaches only DNS and the gateway
+
+  @installed-studio
+  @id:scn~workspaces.workspace-isolator-let-only-the-ingress-controller-reach-a-workspace-and-the-studio~1
+  # Covers: req~keep-every-workspace-to-its-own-account~1
+  # Needs: at
+  Scenario: Let only the ingress controller reach a workspace and the studio
+    Given the workspace "gil" has its network policy and the studio its own
+    When the ingress controller and a pod of another namespace connect to the workspace's application and the studio
+    Then the ingress controller reaches both, and the pod of the other namespace neither
