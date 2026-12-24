@@ -12,12 +12,13 @@
   subscribers, a replicable virtual schema based on a PostgreSQL schema, reads routed to subscribers, several gateway
   instances, a read-only login of a consumer on a replica, and a way to ask how far a replica is behind.
 
-* A Silver layer applied by the global apply
-  (`transform-replicated-writes-into-a-silver-layer-when-the-global-apply-applies-them`, maintainer, 2026-12-24): the
-  schema's triggers and functions transform what the apply writes, in log order, in every database. It needs the
-  hidden-non-determinism check to accept a deterministic transformation and refuse a non-deterministic one (SQ1), the
-  transaction's acceptance time readable inside a trigger (SQ2), and a checkpoint of the state with its log position
-  and the transformations' version (SQ3).
+* The six jobs of a Silver layer declared on a replicable virtual schema (`project-the-silver-layer-from-the-event-log`, E4,
+  maintainer, 2026-12-24): a declaration the gateway knows, such as `WITH SILVER (...)` of `CREATE EXCLUSIVE
+  REPLICABLE VIRTUAL SCHEMA` or `ALTER ... ADD PROJECTION`, as an entry of the log, so every replica and every replay
+  switches rules at the same position; checked deterministic when declared; its version recorded with every
+  checkpoint; a replica or a replay without it refused. Until then the rules are the schema's triggers and functions
+  from the client's migrations (E5), which the hidden-non-determinism check must accept when deterministic. It also
+  needs the transaction's acceptance time inside a rule (SQ2).
 
 * Bronze partitions of several instances (`demonstrate-parallel-bronze-ingestion-through-several-gateway-instances`,
   P5, maintainer, 2026-12-24): to show each instance's intake as a Bronze partition, the demo needs the gateway to report

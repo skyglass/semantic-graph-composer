@@ -48,8 +48,10 @@
   (`demonstrate-bronze-silver-and-gold-layers-on-the-streamforge-pipeline`); the parallel demo
   (`demonstrate-parallel-bronze-ingestion-through-several-gateway-instances`); the six Silver jobs as triggers and
   functions of the apply, custom SQL with defaults, replayed and checkpointed like event sourcing
-  (`transform-replicated-writes-into-a-silver-layer-when-the-global-apply-applies-them` and its slices 014.1.1 to
-  014.1.6, SQ1 to SQ3 open); issue 020 waits for the first green installation run, with a rendering check of the host's
+  (`project-the-silver-layer-from-the-event-log` and its slices 014.1.1 to
+  014.1.6; E1 to E5: the six jobs as patterns of event sourcing, the key link and the reference as aggregates,
+  where a user adjusts each job, the rules declared on the replicable virtual schema as a gateway proposal, triggers and
+  functions until then; SQ2 open); issue 020 waits for the first green installation run, with a rendering check of the host's
   values.
 * One quoting function for every name in generated SQL (maintainer, 2026-12-24, H1; gap review Q1 to Q5):
   `quote-every-name-the-library-writes-into-its-sql`, ADR-52: configured role names stay plain lowercase, the apply
