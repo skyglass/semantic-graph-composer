@@ -94,7 +94,7 @@ jobs:
       - name: Run the integration tests through the gateway
         run: |
           source scripts/testcontainers-env.sh
-          ./mvnw -B -ntp install -Psql-gateway-composer
+          ./mvnw -B -ntp install -Psql-gateway-composer,installed-studio
       - name: Run Money Trail's demo through the gateway
         # Every test of the demo, and the story of its steps in the run's summary.
         run: semantic-graph-demo/demo.sh --no-install | tee -a "$GITHUB_STEP_SUMMARY"

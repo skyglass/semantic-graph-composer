@@ -30,6 +30,11 @@
             <artifactId>spring-boot-starter-security-oauth2-client</artifactId>
         </dependency>
         <dependency>
+            <!-- Only the health of the studio, for the probes of its pod (install-the-workspace-studio-with-its-helm-chart). -->
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
             <!-- The database administrator's connection of the provisioner, built from the studio's settings. -->
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
@@ -45,4 +50,25 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+    <build>
+        <plugins>
+            <plugin>
+                <!-- The studio's executable jar beside the plain one, for its image: target/*-exec.jar. -->
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <version>${spring-boot.version}</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                        <configuration>
+                            <classifier>exec</classifier>
+                            <mainClass>net.skycomposer.semanticgraph.studio.StudioApplication</mainClass>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 </project>

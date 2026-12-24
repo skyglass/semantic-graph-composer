@@ -80,3 +80,12 @@ Feature: workspace-provisioner
     When the workspace provisioner runs
     Then the role "ws_eve" has no password, and the namespace "ws-eve" keeps no Secret "workspace-login"
     And a token of the client its namespace keeps logs in through the gateway
+
+  @id:scn~workspaces.workspace-provisioner-keep-the-studio-to-the-rights-of-its-chart~1
+  # Covers: req~provision-a-workspace-for-every-registered-account~1
+  # Needs: at
+  Scenario: Keep the studio to the rights of its chart
+    Given the cluster has the service account, the cluster role, and its binding of the chart "workspace-studio"
+    When the studio's service account creates a deployment in the namespace "sql-gateway-composer"
+    Then the cluster refuses it as forbidden
+    And the cluster refuses the studio's service account the list of the secrets of the namespace "kube-system"
