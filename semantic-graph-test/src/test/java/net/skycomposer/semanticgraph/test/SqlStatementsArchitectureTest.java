@@ -18,7 +18,8 @@ import org.junit.jupiter.api.Test;
 /**
  * No production class builds a statement by joining a variable into its SQL, except the builders that take every name
  * from the model and quote it through the dialect: a name joined into a statement goes through a quoting function
- * ({@code q}, {@code quote}, {@code literal}, {@code qualified}), and a value is bound (ADR-52). The test kits, which
+ * ({@code q}, {@code quote}, {@code literal}, {@code qualified}), and a value is bound (ADR-52); a statement is never
+ * completed by {@code formatted}, {@code String.format}, or an unquoted {@code append}. The test kits, which
  * build their fixtures from constants and generated values, are outside the rule.
  */
 class SqlStatementsArchitectureTest {
@@ -29,6 +30,9 @@ class SqlStatementsArchitectureTest {
     private static final String OPERAND = "[A-Za-z_][\\w.]*(?:\\((?:[^()]|\\([^()]*\\))*\\))?";
     private static final Pattern JOINED = Pattern.compile("(" + OPERAND + ")\\s*\\+(?![=+])|(?<![+])\\+\\s*(" + OPERAND
             + ")");
+    /** A statement completed by a format or a builder instead of a join. */
+    private static final Pattern FORMATTED = Pattern.compile("\\.formatted\\(|String\\.format\\(");
+    private static final Pattern APPENDED = Pattern.compile("\\.append\\(\\s*(" + OPERAND + ")\\s*\\)");
     private static final Pattern QUOTED = Pattern.compile("(?:[\\w.]*\\.)?(?:q|quote|literal|qualified)\\(.*");
     /** The builders, reviewed and tested for their quoting, and the dialect itself. */
     private static final Set<String> BUILDERS = Set.of("AggregateStatementTranslator.java",
@@ -62,6 +66,12 @@ class SqlStatementsArchitectureTest {
         assertThat(unquoted("Example.java", "// \"DROP TABLE \" + table is only a comment\nint a = b + c;"))
                 .isEmpty();
         assertThat(unquoted("Example.java", "removed += update(\"DELETE FROM \" + q(name.schema()));")).isEmpty();
+        assertThat(unquoted("Example.java", "run(\"DROP TABLE %s\".formatted(table));")).singleElement().asString()
+                .contains("formatted");
+        assertThat(unquoted("Example.java", "run(String.format(\"DROP TABLE %s\", table));")).hasSize(1);
+        assertThat(unquoted("Example.java", "sql.append(\"DELETE FROM \").append(table);")).singleElement()
+                .asString().contains("table");
+        assertThat(unquoted("Example.java", "sql.append(\"DELETE FROM \").append(q(table));")).isEmpty();
     }
 
     /** @return every operand joined into a statement without a quoting function, as {@code file:line operand} */
@@ -73,6 +83,17 @@ class SqlStatementsArchitectureTest {
             if (STATEMENT.matcher(statement).find()) {
                 // Blank every literal, so only the joined operands are left.
                 final String operands = statement.replaceAll("\"(?:[^\"\\\\]|\\\\.)*\"", "S");
+                if (FORMATTED.matcher(operands).find()) {
+                    found.add(file + ":" + (code.substring(0, start).chars().filter(c -> c == '\n').count() + 1)
+                            + " a formatted statement");
+                }
+                final Matcher appended = APPENDED.matcher(operands);
+                while (appended.find()) {
+                    if (!appended.group(1).equals("S") && !QUOTED.matcher(appended.group(1)).matches()) {
+                        found.add(file + ":" + (code.substring(0, start).chars().filter(c -> c == '\n').count() + 1)
+                                + " " + appended.group(1));
+                    }
+                }
                 final Matcher join = JOINED.matcher(operands);
                 while (join.find()) {
                     final String operand = join.group(1) != null ? join.group(1) : join.group(2);
