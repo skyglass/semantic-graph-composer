@@ -36,9 +36,12 @@ function show(view) {
     }
     return item;
   }));
+  // The settings of the library's data source, ready for application.properties (K9); the secret stays a placeholder.
   document.getElementById("copy").onclick = () => navigator.clipboard.writeText([
-    "url=" + view.gatewayUrl, "user=" + view.role, "client-id=" + view.clientId,
-    "token-endpoint=" + view.tokenEndpoint].join("\n"));
+    "semantic-graph.gateway.url=" + view.gatewayUrl, "semantic-graph.gateway.user=" + view.role,
+    "semantic-graph.gateway.client-id=" + view.clientId,
+    "semantic-graph.gateway.client-secret=${WORKSPACE_CLIENT_SECRET}",
+    "semantic-graph.gateway.token-endpoint=" + view.tokenEndpoint].join("\n"));
   document.getElementById("status").hidden = true;
   document.getElementById("refusal").hidden = true;
   document.getElementById("workspace").hidden = false;

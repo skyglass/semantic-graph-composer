@@ -120,6 +120,14 @@ write the golden files again and review their difference in the change:
 git diff semantic-graph-test/src/test/resources/golden
 ```
 
+### Trying the admin UI locally
+
+`scripts/run-studio-locally.sh` starts the test world of the workspace scenarios (Keycloak, PostgreSQL 18 with the
+token validator, the real gateway, a local cluster) and the studio's admin UI at `http://localhost:8081/`, and prints
+two people with passwords generated for that run; Ctrl+C stops everything. Keycloak names itself `keycloak:8080`, so
+the browser needs the line `127.0.0.1 keycloak` in `/etc/hosts`, and port 8080 must be free. Run it through
+`guarded-run --name studio --cap 6G --`. It is not part of any check.
+
 ## Testing a client application through the gateway
 
 A client application tests its aggregates against a real gateway with `@SemanticGraphTest` of
@@ -295,7 +303,7 @@ Highest number in use:
 | `E-SGR-PROC` | `semantic-graph-processor` | 12 |
 | `E-SGR-TRN` | `semantic-graph-model` and `semantic-graph-sql-postgresql` (semantic queries) | 5 |
 | `E-SGR-HIB` | `semantic-graph-hibernate` | 2 |
-| `E-SGR-SPR` | `semantic-graph-spring` (native queries, the aggregate repository, the migrations) | 9 |
+| `E-SGR-SPR` | `semantic-graph-spring` (native queries, the aggregate repository, the migrations, a workspace application's token logins) | 27 |
 | `E-SGR-TEST` | `semantic-graph-test-gateway` | 1 |
 | `E-SGR-SPEC` | `semantic-graph-test` (specification checks) | 10 |
 | `E-SGR-GEN` | `semantic-graph-maven-plugin` | 7 |

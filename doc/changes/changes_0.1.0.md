@@ -43,6 +43,7 @@ translated into SQL and into Apache AGE's property graph, with Hibernate and Spr
 * GH-75: Register an Account at the First Login
 * GH-77: Log a Workspace in with Its Client's Token
 * GH-79: Show the Workspace in the Admin UI
+* GH-81: Keep a Workspace Application's Connections Alive across Token Renewals
 * GH-71: Run Only the Scenarios a Change Can Affect (with the test gateway started once per test JVM)
 
 ## Refactoring

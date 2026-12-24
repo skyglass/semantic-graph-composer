@@ -34,9 +34,16 @@ public class AdminUiSteps {
 
     /** @return the studio's address, started once per JVM on the world's Keycloak, gateway, and cluster */
     static synchronized String studio() {
+        return studio(freePort());
+    }
+
+    /**
+     * @param port the studio's port, if it is not started yet
+     * @return the studio's address, started once per JVM on the world's Keycloak, gateway, and cluster
+     */
+    static synchronized String studio(final int port) {
         if (studio == null) {
             final WorkspaceWorld world = WorkspaceWorld.get();
-            final int port = freePort();
             address = "http://localhost:" + port;
             final String secret = world.keycloak.studioClient(STUDIO_CLIENT, address + "/login/oauth2/code/keycloak");
             final IdentityProvider identity = world.identity();

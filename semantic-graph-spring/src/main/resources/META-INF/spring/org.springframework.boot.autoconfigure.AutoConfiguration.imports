@@ -1,2 +1,3 @@
 net.skycomposer.semanticgraph.spring.SemanticGraphAutoConfiguration
 net.skycomposer.semanticgraph.spring.SemanticGraphTransactionManagerAutoConfiguration
+net.skycomposer.semanticgraph.spring.SemanticGraphGatewayAutoConfiguration

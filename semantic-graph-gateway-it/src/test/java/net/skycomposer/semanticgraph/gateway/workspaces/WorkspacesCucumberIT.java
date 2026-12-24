@@ -12,14 +12,15 @@ import org.junit.platform.suite.api.Suite;
 
 /**
  * Runs the scenarios of the workspaces ({@code workspace-provisioner}, {@code account-registrar},
- * {@code workspace-isolator}, {@code workspace-viewer}) on the real gateway with token logins, Keycloak, and a local cluster (ADR-26, ADR-27), in
+ * {@code workspace-isolator}, {@code workspace-viewer}, {@code workspace-application}) on the real gateway with token logins, Keycloak, and a local cluster (ADR-26, ADR-27), in
  * the Failsafe execution {@code token-logins}.
  */
 @Suite
 @IncludeEngines("cucumber")
 @SelectDirectories({"../doc/design/domain/workspaces/requirements/provision-a-workspace-for-every-registered-account",
         "../doc/design/domain/workspaces/requirements/keep-every-workspace-to-its-own-account",
-        "../doc/design/domain/workspaces/requirements/show-a-person-their-workspace"})
+        "../doc/design/domain/workspaces/requirements/show-a-person-their-workspace",
+        "../doc/design/domain/workspaces/requirements/keep-a-workspace-applications-connections-alive"})
 @ExcludeTags("pending")
 @ConfigurationParameter(key = GLUE_PROPERTY_NAME, value = "net.skycomposer.semanticgraph.gateway.workspaces")
 @ConfigurationParameter(key = PLUGIN_PROPERTY_NAME, value = "pretty")

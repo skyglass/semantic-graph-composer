@@ -161,6 +161,12 @@
                     <scope>test</scope>
                 </dependency>
                 <dependency>
+                    <!-- The pool of a workspace application's token logins (workspace-application). -->
+                    <groupId>com.zaxxer</groupId>
+                    <artifactId>HikariCP</artifactId>
+                    <scope>test</scope>
+                </dependency>
+                <dependency>
                     <!-- The admin UI's scenarios: the studio, started in the test JVM (workspace-viewer). -->
                     <groupId>net.skycomposer.semanticgraph</groupId>
                     <artifactId>semantic-graph-studio</artifactId>

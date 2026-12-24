@@ -42,6 +42,12 @@
                 <artifactId>spring-jdbc</artifactId>
             </dependency>
         <dependency>
+            <!-- Optional: the pool of a workspace application's token logins through the gateway (GH-81). -->
+            <groupId>com.zaxxer</groupId>
+            <artifactId>HikariCP</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
             <!-- Optional: the library's migrations run when the application uses Spring Boot's Flyway (ADR-23). -->
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-flyway</artifactId>
