@@ -1154,9 +1154,16 @@ workspace provisioner, goes through the quoting function of its database module:
 every double quote doubled, a literal in single quotes with every single quote doubled, and a value of the client
 always as a bound parameter. A configured name is read as the database reads it: a plain name folded to the database's
 case, a quoted name kept as written. A test of the sources refuses a statement built by joining a variable into SQL
-outside the allowed builders (maintainer, 2026-12-24).
+outside the allowed builders (maintainer, 2026-12-24). A configured role name (the token group, the gateway's apply
+login) is a plain lowercase name, refused otherwise at start with `E-SGR-WSP-6`, and quoted anyway.
 
-Status: proposed
+Evidence (GH-91): `PostgresqlDatabaseAdministratorTest` (every name quoted, every value bound, configured names
+refused), `SqlStatementsArchitectureTest` (no production class but the builders joins an unquoted name into its
+SQL), and `QuotedNamesThroughTheGatewayIT` (a quoted name reaches PostgreSQL exactly as written).
+
+Status: draft
+
+Needs: impl, utest
 
 Covers:
 - `constr~orm-neutral-core~1`

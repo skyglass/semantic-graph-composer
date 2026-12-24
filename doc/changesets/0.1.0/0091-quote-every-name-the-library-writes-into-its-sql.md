@@ -1,4 +1,4 @@
-# Quote Every Name the Library Writes into Its SQL
+# GH-91 Quote Every Name the Library Writes into Its SQL
 
 **Milestone:** OS-2
 
@@ -46,9 +46,30 @@ module, so a name with a quote or of mixed case never breaks a statement or chan
 
 ## Tasks
 
-- [ ] Route every name of the provisioner and the statement generator through the dialect; add the source check.
-- [ ] Promote ADR-52 to draft with its evidence.
-- [ ] Run `./mvnw verify`; record the acceptance evidence.
+- [x] Route every name of the provisioner and the statement generator through the dialect; add the source check.
+- [x] Promote ADR-52 to draft with its evidence.
+- [x] Run `./mvnw verify`; record the acceptance evidence.
+
+## Implementation Notes
+
+* **The source check found one more place:** the demo application joined its schema and table names into two
+  statements unquoted (`Bank`); they are quoted now. The test kits (`semantic-graph-test`,
+  `semantic-graph-test-gateway`) stay outside the rule: they build fixtures from constants and generated values.
+* **The builders the check trusts** (the statement, schema, query, and graph translators, and the dialect) take every
+  name from the model and quote it through the dialect; their own unit tests cover the quoting.
+* **The check reads code, not comments:** comments are removed first, literals blanked, and only the operands joined
+  into a statement's literal are checked; a name passes only through `q`, `quote`, `literal`, or `qualified`.
+* **The quoting changes nothing for the names in use:** every workspace's schema and role, the token group, and the
+  apply login are plain lowercase names, which PostgreSQL reads the same quoted or not.
+
+## Acceptance Evidence
+
+| Criterion | Evidence | Status |
+|---|---|---|
+| A configured token group or apply login that is not a plain lowercase name is refused at start with an error code naming the setting, and no statement runs. | `PostgresqlDatabaseAdministratorTest.refusesAConfiguredRoleNameThatIsNotPlainBeforeAnyStatement` (an injection, upper case, a double quote, a leading digit, empty; no connection taken), `refusesAMissingRoleName`. | Verified |
+| Every name the provisioner writes is quoted by the dialect, and the membership check binds its values, proven by unit tests and by provisioning against PostgreSQL through the gateway. | `quotesEveryNameItWritesAndBindsEveryValue` (every statement exactly); the workspace-provisioner scenarios of `WorkspacesCucumberIT` provision through the gateway with the quoted statements. | Verified |
+| The dialect quotes a name with a double quote and upper-case letters so that PostgreSQL creates exactly that name. | `QuotedNamesThroughTheGatewayIT.aQuotedNameIsCreatedExactlyAsWritten`. | Verified |
+| The source check fails on a concatenated statement outside the allowed builders, naming its file and line, and passes on the main sources. | `SqlStatementsArchitectureTest` (the rule on every module's main sources; its own example of a joined and a quoted name). | Verified |
 
 ## Trace Targets
 

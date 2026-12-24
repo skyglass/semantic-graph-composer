@@ -163,7 +163,7 @@ public class Bank {
      * @return how many transfers with that identity are stored: 1 once booked, never more
      */
     public int stored(final UUID transferId) {
-        final Integer count = this.rows.queryForObject("SELECT count(*) FROM " + table("transfer")
+        final Integer count = this.rows.queryForObject("SELECT count(*) FROM " + qualified("transfer")
                 + " WHERE transfer_id = ?", Integer.class, transferId);
         return count == null ? 0 : count;
     }
@@ -194,9 +194,9 @@ public class Bank {
         int removed = 0;
         for (final String name : DATA_TABLES) {
             final Boolean exists = this.rows.queryForObject("SELECT to_regclass(?) IS NOT NULL", Boolean.class,
-                    table(name));
+                    qualified(name));
             if (Boolean.TRUE.equals(exists)) {
-                removed += onceMoreAfterABrokenConnection(() -> this.rows.update("DELETE FROM " + table(name)));
+                removed += onceMoreAfterABrokenConnection(() -> this.rows.update("DELETE FROM " + qualified(name)));
             }
         }
         return removed;
@@ -303,7 +303,12 @@ public class Bank {
         return accounts;
     }
 
-    private String table(final String name) {
-        return this.schema.map(value -> value + "." + name).orElse(name);
+    /** A table's name, quoted, in the bank's schema when it has one (ADR-52). */
+    private String qualified(final String name) {
+        return this.schema.map(value -> quote(value) + "." + quote(name)).orElse(quote(name));
+    }
+
+    private static String quote(final String identifier) {
+        return '"' + identifier.replace("\"", "\"\"") + '"';
     }
 }

@@ -21,6 +21,11 @@
             <artifactId>semantic-graph-model</artifactId>
         </dependency>
         <dependency>
+            <!-- The provisioner writes PostgreSQL's statements, every name quoted by its dialect (ADR-52). -->
+            <groupId>net.skycomposer.semanticgraph</groupId>
+            <artifactId>semantic-graph-sql-postgresql</artifactId>
+        </dependency>
+        <dependency>
             <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>
