@@ -18,7 +18,8 @@
   switches rules at the same position; checked deterministic when declared; its version recorded with every
   checkpoint; a replica or a replay without it refused. Until then the rules are the schema's triggers and functions
   from the client's migrations (E5), which the hidden-non-determinism check must accept when deterministic. It also
-  needs the transaction's acceptance time inside a rule (SQ2).
+  needs the transaction's acceptance time inside a rule (SQ2), and an answer whether its intake accepts `MERGE` (SQ4). A
+  rule change applies from its log position on (R1); rebuilding history under new rules is out of scope for now.
 
 * Bronze partitions of several instances (`demonstrate-parallel-bronze-ingestion-through-several-gateway-instances`,
   P5, maintainer, 2026-12-24): to show each instance's intake as a Bronze partition, the demo needs the gateway to report

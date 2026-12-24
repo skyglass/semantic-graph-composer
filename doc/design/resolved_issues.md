@@ -52,7 +52,10 @@
   014.1.6; E1 to E5: the six jobs as patterns of event sourcing, the key link and the reference as aggregates,
   where a user adjusts each job, the rules declared on the replicable virtual schema as a gateway proposal, triggers and
   functions until then; SQ2 open); the six jobs as annotations translated into the Flyway migration with the
-  other annotations (`annotate-the-six-jobs-of-the-silver-layer-and-generate-their-migration`, 014.1.0); issue 020 waits for the first green installation run, with a rendering check of the host's
+  other annotations (`annotate-the-six-jobs-of-the-silver-layer-and-generate-their-migration`, 014.1.0); R1 and R2 (maintainer,
+  2026-12-24): a rule change applies from its log position on, and every projected row records its rules version;
+  rebuilding history under new rules discarded for now (R3, R4); upserts by `INSERT ... ON CONFLICT`, `MERGE` a question
+  for the gateway (SQ4); issue 020 waits for the first green installation run, with a rendering check of the host's
   values.
 * One quoting function for every name in generated SQL (maintainer, 2026-12-24, H1; gap review Q1 to Q5):
   `quote-every-name-the-library-writes-into-its-sql`, ADR-52: configured role names stay plain lowercase, the apply
