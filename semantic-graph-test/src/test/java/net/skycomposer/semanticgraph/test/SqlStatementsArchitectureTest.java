@@ -35,9 +35,11 @@ class SqlStatementsArchitectureTest {
     private static final Pattern APPENDED = Pattern.compile("\\.append\\(\\s*(" + OPERAND + ")\\s*\\)");
     private static final Pattern QUOTED = Pattern.compile("(?:[\\w.]*\\.)?(?:q|quote|literal|qualified)\\(.*");
     /** The builders, reviewed and tested for their quoting, and the dialect itself. */
-    private static final Set<String> BUILDERS = Set.of("AggregateStatementTranslator.java",
-            "RelationalSchemaTranslator.java", "SqlQueryTranslator.java", "AgeQueryTranslator.java",
-            "GraphSchemaTranslator.java", "PostgresqlDialect.java");
+    private static final String POSTGRESQL = "semantic-graph-sql-postgresql/src/main/java/net/skycomposer/semanticgraph/sql/postgresql/";
+    private static final Set<String> BUILDERS = Set.of(POSTGRESQL + "AggregateStatementTranslator.java",
+            POSTGRESQL + "RelationalSchemaTranslator.java", POSTGRESQL + "SqlQueryTranslator.java",
+            POSTGRESQL + "AgeQueryTranslator.java", POSTGRESQL + "PostgresqlDialect.java",
+            "semantic-graph-translator/src/main/java/net/skycomposer/semanticgraph/translator/graph/GraphSchemaTranslator.java");
     private static final Set<String> TEST_KITS = Set.of("semantic-graph-test", "semantic-graph-test-gateway");
 
     // [utest -> dsn~every-name-in-generated-sql-quoted-by-the-dialect~1]
@@ -50,8 +52,8 @@ class SqlStatementsArchitectureTest {
                     "semantic-graph-") && !TEST_KITS.contains(module.getFileName().toString())).map(module -> module
                             .resolve("src/main/java")).filter(Files::isDirectory).toList();
             assertThat(sources).as("the production sources of the modules").isNotEmpty();
-            sources.stream().flatMap(SqlStatementsArchitectureTest::javaFiles).filter(file -> !BUILDERS.contains(file
-                    .getFileName().toString())).forEach(file -> joined.addAll(unquoted(root.relativize(file)
+            sources.stream().flatMap(SqlStatementsArchitectureTest::javaFiles).filter(file -> !BUILDERS.contains(root
+                    .relativize(file).toString().replace('\\', '/'))).forEach(file -> joined.addAll(unquoted(root.relativize(file)
                             .toString(), read(file))));
         }
         assertThat(joined).as("statements with a joined name that no quoting function wrote").isEmpty();
