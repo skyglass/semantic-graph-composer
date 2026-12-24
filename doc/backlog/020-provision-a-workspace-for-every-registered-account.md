@@ -28,6 +28,8 @@ Start the workspace studio (milestone OS-2 since 2026-12-16, for the OS-2 demo; 
 * `deploy-the-demo-and-its-gateways-through-a-safe-pipeline`
 * `switch-a-client-application-to-a-new-model-version-through-the-gateway`
 * `install-a-self-hosted-workspace-studio-with-its-helm-chart`
+* The first green daily run of `WorkspaceStudioInstallationIT`, which no run has passed yet (N1, maintainer,
+  2026-12-24)
 
 ## Demo Slice (the workspace studio)
 
@@ -42,7 +44,12 @@ The studio is its own driving example: it is specified in the canonical format a
 ## Tasks
 
 - [x] OI-10 answered without a change of the gateway (pre-merge check of PR #64, maintainer, 2026-12-22).
+- [ ] Render the chart once with the host's values (`helm template`) before installing: the role names are plain
+  lowercase (otherwise `E-SGR-WSP-6`), and the network policy has its egress list and the API server's address
+  (otherwise the chart refuses to render) (N3, maintainer, 2026-12-24).
 - [ ] The maintainer installs the chart on the k3s host and runs the scenarios; record the acceptance evidence.
+- [ ] While the maintainer runs this issue, the agent starts the next issue that does not need it
+  (`connect-a-github-repository-to-a-workspace` when its dependencies allow) (N4, maintainer, 2026-12-24).
 
 ## Trace Targets
 
@@ -53,7 +60,7 @@ The studio is its own driving example: it is specified in the canonical format a
 
 ## Planning Audit
 
-Overall: PASS
+Overall: FAIL
 
 Sources read: this changeset, the blueprint's sections 3, 4, and 7, ADR-25 to ADR-31, `open_issues.md` (the note on
 multi-tenant administration), the reference project's user guide ("Schema configurations and routes") and its
@@ -64,7 +71,7 @@ changeset 060 (Keycloak admits, PostgreSQL grants), the rule of one gateway inst
 |---|---|---|---|---|
 | acceptance-criteria-traced | REQUIRED | PASS | Each criterion names its scenarios or a check. | |
 | trace-targets-exist | REQUIRED | PASS | The two requirements and two decisions exist. | |
-| dependencies-done | REQUIRED | PASS | Both dependencies are done. | |
+| dependencies-done | REQUIRED | FAIL | The three issues are done (the umbrella closed with PR #90, N2); the first green daily run of the installation tests is still to come (N1). | the next daily run |
 | open-questions-resolved | REQUIRED | PASS | W1: OI-10 answered: the provisioner grants as the database administrator; no gateway change. | |
 | scope-stays-in-bounds | FLAG | PASS | W2: split into 020.0.1 to 020.0.3; this issue only runs the studio on the host. | |
 | failure-paths-tested | FLAG | PASS | W3: an interrupted or repeated provisioning is a criterion of 020.0.1. | |

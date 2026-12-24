@@ -43,6 +43,14 @@
   layers inside each data product (`demonstrate-a-semantic-data-mesh-of-the-reusable-ontology-modules`), and the
   movie demo's row-hash comparison at the Bronze-Silver boundary
   (`demonstrate-the-ingestion-pipeline-on-dated-versions-of-a-full-movie-dataset`).
+* Two medallions and the Silver layer of the global apply (maintainer, 2026-12-24, P1 to P5, N1 to N4): the
+  gateway's intake, log, and views as Bronze, Silver, and Gold, Gold as views, the Silver schema first replicable
+  (`demonstrate-bronze-silver-and-gold-layers-on-the-streamforge-pipeline`); the parallel demo
+  (`demonstrate-parallel-bronze-ingestion-through-several-gateway-instances`); the six Silver jobs as triggers and
+  functions of the apply, custom SQL with defaults, replayed and checkpointed like event sourcing
+  (`transform-replicated-writes-into-a-silver-layer-when-the-global-apply-applies-them` and its slices 014.1.1 to
+  014.1.6, SQ1 to SQ3 open); issue 020 waits for the first green installation run, with a rendering check of the host's
+  values.
 * One quoting function for every name in generated SQL (maintainer, 2026-12-24, H1; gap review Q1 to Q5):
   `quote-every-name-the-library-writes-into-its-sql`, ADR-52: configured role names stay plain lowercase, the apply
   login is checked, values are bound, the workspaces module uses PostgreSQL's dialect, and a source check.

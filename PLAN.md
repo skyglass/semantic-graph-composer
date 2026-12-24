@@ -36,7 +36,9 @@ Renamed on 2026-12-16 (maintainer): SG-1 became OS-1 (the first MVP) and OS-2, S
   the ontology (`demonstrate-a-data-ingestion-pipeline-on-a-video-streaming-platform`; it needs no replicas and comes
   before demo 2.5), then **demo 2.7.1, StreamForge Medallion**, the same platform's dirty exports of three source
   systems through Bronze, Silver, and Gold layers, the six jobs of Silver shown one by one
-  (`demonstrate-bronze-silver-and-gold-layers-on-the-streamforge-pipeline`), then **demo 2.8, MovieStreamForge**, the same pipeline on dated snapshots of a full public
+  (`demonstrate-bronze-silver-and-gold-layers-on-the-streamforge-pipeline`; its parallel run through several gateway
+  instances is demo 2.7.2 in OS-3, `demonstrate-parallel-bronze-ingestion-through-several-gateway-instances`), then
+  **demo 2.8, MovieStreamForge**, the same pipeline on dated snapshots of a full public
   movie dataset, each run merging the latest version with the previous ones
   (`demonstrate-the-ingestion-pipeline-on-dated-versions-of-a-full-movie-dataset`), then **demo 2.5, Data
   Mesh**, the reusable ontology modules as data products behind gateway services of their own, read from replicas
@@ -58,7 +60,10 @@ Renamed on 2026-12-16 (maintainer): SG-1 became OS-1 (the first MVP) and OS-2, S
   before it, and walks the pipeline from its scenarios to the rollout of a new model version (maintainer, 2026-12-20).
   Issues: done GH-55, GH-57, GH-59, GH-61, GH-63, GH-65, GH-67, GH-69, GH-71, GH-73, GH-75, GH-77, GH-79, GH-81, GH-83, GH-85, GH-87, GH-89, GH-91.
 * **OS-3, every fact is kept and replayable.** Domain events recorded with every change (in OS-1 already, as the source of truth; their event tables partitioned by recording time), personal data forgotten by crypto-shredding, the analytical PostgreSQL
-  database replicated from the gateway's transaction log, event-sourcing checkpoints, replay, and as-of queries.
+  database replicated from the gateway's transaction log, event-sourcing checkpoints, replay, and as-of queries; a
+  Silver layer of the global apply, whose six jobs (deduplication, conformance, type casting, change history, key
+  mapping, reference joins) are triggers and functions of the schema with defaults and custom SQL
+  (`transform-replicated-writes-into-a-silver-layer-when-the-global-apply-applies-them`).
 * **OS-4, the ontology reasons, evolves, and travels.** Shapes that validate instance data, a second ORM, publication of the library, and process triggers with connector plugins (`declare-process-triggers-and-connector-plugins`).
 * **OS-5, the specification studio and its agent.** The workspace studio of OS-2 grows a viewer and editor of the
   canonical specification (processes read-only, ADR-34) with a live preview of a local folder

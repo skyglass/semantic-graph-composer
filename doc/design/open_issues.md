@@ -12,6 +12,17 @@
   subscribers, a replicable virtual schema based on a PostgreSQL schema, reads routed to subscribers, several gateway
   instances, a read-only login of a consumer on a replica, and a way to ask how far a replica is behind.
 
+* A Silver layer applied by the global apply
+  (`transform-replicated-writes-into-a-silver-layer-when-the-global-apply-applies-them`, maintainer, 2026-12-24): the
+  schema's triggers and functions transform what the apply writes, in log order, in every database. It needs the
+  hidden-non-determinism check to accept a deterministic transformation and refuse a non-deterministic one (SQ1), the
+  transaction's acceptance time readable inside a trigger (SQ2), and a checkpoint of the state with its log position
+  and the transformations' version (SQ3).
+
+* Bronze partitions of several instances (`demonstrate-parallel-bronze-ingestion-through-several-gateway-instances`,
+  P5, maintainer, 2026-12-24): to show each instance's intake as a Bronze partition, the demo needs the gateway to report
+  which instance and intake batch a transaction came through, and the log position it was given.
+
 * The Keycloak plugin's library in the gateway's jar (GF-4, 2026-12-23): `sgc-gateway` declares `nimbus-jose-jwt`
   with test scope, which overrides the compile scope it has through `sgc-identity-keycloak`, so the packaged jar
   0.1.2 has the plugin without the library and the gateway ends at start with `NoClassDefFoundError:
