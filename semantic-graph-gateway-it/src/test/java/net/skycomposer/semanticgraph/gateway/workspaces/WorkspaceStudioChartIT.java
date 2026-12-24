@@ -44,7 +44,8 @@ class WorkspaceStudioChartIT {
     void rendersNoSecretAndReadsEverySecretFromTheNamedSecrets() {
         final List<HasMetadata> objects = chart.render(StudioChart.values());
         assertThat(objects).extracting(HasMetadata::getKind).containsExactlyInAnyOrder("ServiceAccount",
-                "ClusterRole", "ClusterRoleBinding", "Service", "Deployment");
+                "ClusterRole", "ClusterRoleBinding", "Service", "Deployment", "ValidatingAdmissionPolicy",
+                "ValidatingAdmissionPolicyBinding");
         final Deployment deployment = (Deployment) objects.stream().filter(Deployment.class::isInstance).findFirst()
                 .orElseThrow();
         final Map<String, String> secrets = deployment.getSpec().getTemplate().getSpec().getContainers().get(0)
@@ -57,6 +58,15 @@ class WorkspaceStudioChartIT {
         assertThat(deployment.getSpec().getTemplate().getSpec().getContainers().get(0).getEnv()).filteredOn(
                 variable -> variable.getName().contains("SECRET") || variable.getName().contains("PASSWORD"))
                 .hasSize(3).allSatisfy(variable -> assertThat(variable.getValue()).isNull());
+    }
+
+    @Test
+    void keepsTheStudiosSecretsToTheNamespacesOfWorkspaces() {
+        final HasMetadata policy = chart.render(StudioChart.values()).stream().filter(object -> object.getKind()
+                .equals("ValidatingAdmissionPolicy")).findFirst().orElseThrow();
+        final String rendered = io.fabric8.kubernetes.client.utils.Serialization.asYaml(policy);
+        assertThat(rendered).contains("system:serviceaccount:workspace-studio:workspace-studio",
+                "semanticgraph.skycomposer.net/workspace", "CREATE", "DELETE", "secrets");
     }
 
     @Test
@@ -76,10 +86,12 @@ class WorkspaceStudioChartIT {
                 ClusterRole.class::isInstance).findFirst().orElseThrow();
         assertThat(role.getRules()).extracting(rule -> String.join(",", rule.getApiGroups()) + ":" + String.join(",",
                 rule.getResources()) + ":" + String.join(",", rule.getVerbs())).containsExactlyInAnyOrder(
-                        ":namespaces,resourcequotas,limitranges:get,create", ":secrets:get,create,delete",
+                        ":namespaces,resourcequotas,limitranges:get,create", ":secrets:create,delete",
                         "networking.k8s.io:networkpolicies:get,create");
         assertThat(role.getRules()).flatExtracting(PolicyRule::getVerbs).doesNotContain("list", "watch", "update",
                 "patch", "*");
+        assertThat(role.getRules()).filteredOn(rule -> rule.getResources().contains("secrets")).flatExtracting(
+                PolicyRule::getVerbs).doesNotContain("get");
         assertThat(role.getRules()).flatExtracting(PolicyRule::getResources).doesNotContainAnyElementsOf(Set.of(
                 "deployments", "pods", "roles", "rolebindings", "*"));
     }

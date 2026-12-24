@@ -1,0 +1,36 @@
+# The studio's service account creates and deletes Secrets only in the namespaces of workspaces, which the provisioner
+# labels; a Secret of any other namespace, the gateway's too, is refused (narrow-the-studios-rights-on-secrets).
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ include "workspace-studio.name" . }}-workspace-secrets
+  labels:
+    {{- include "workspace-studio.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "DELETE"]
+        resources: ["secrets"]
+  matchConditions:
+    - name: the-studios-service-account
+      expression: >-
+        request.userInfo.username == "system:serviceaccount:{{ .Release.Namespace }}:{{ include "workspace-studio.name" . }}"
+  validations:
+    - expression: >-
+        namespaceObject != null && has(namespaceObject.metadata.labels) &&
+        'semanticgraph.skycomposer.net/workspace' in namespaceObject.metadata.labels
+      message: The workspace studio changes Secrets only in the namespaces of workspaces.
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ include "workspace-studio.name" . }}-workspace-secrets
+  labels:
+    {{- include "workspace-studio.labels" . | nindent 4 }}
+spec:
+  policyName: {{ include "workspace-studio.name" . }}-workspace-secrets
+  validationActions: ["Deny"]

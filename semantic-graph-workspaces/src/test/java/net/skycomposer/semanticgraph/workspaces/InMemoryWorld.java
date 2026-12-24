@@ -105,14 +105,9 @@ final class InMemoryWorld implements IdentityProvider, DatabaseAdministrator, Cl
     }
 
     @Override
-    public boolean hasClient(final WorkspaceName workspace) {
-        return this.keptClients.containsKey(workspace.namespace());
-    }
-
-    @Override
     public void keepClient(final WorkspaceName workspace, final WorkspaceClient client) {
         step("kept client", workspace);
-        this.keptClients.put(workspace.namespace(), client);
+        this.keptClients.putIfAbsent(workspace.namespace(), client);
     }
 
     @Override

@@ -89,8 +89,11 @@ Secrets you create first. It has no default secret and refuses to install withou
 | `resources` | The studio's requests and limits |
 
 The studio's ServiceAccount may only get and create namespaces, resource quotas, limit ranges, and network policies,
-and get, create, and delete Secrets: what the provisioner creates in a workspace's namespace. It cannot list Secrets,
-or create Deployments or Pods. Its pod runs as a user without rights, on a read-only file system.
+and create and delete Secrets: what the provisioner creates in a workspace's namespace. It never reads a Secret, and
+the chart's admission policy refuses it every Secret outside a namespace labelled
+`semanticgraph.skycomposer.net/workspace`, which the provisioner sets on every workspace's namespace; it cannot
+create Deployments or Pods. Its pod runs as a user without rights, on a read-only file system. The admission policy
+needs Kubernetes 1.30 or later.
 
 The refusal of other accounts at a workspace's address (`refuse-other-accounts-at-a-workspaces-address`) and the
 studio's network policy (`keep-the-studio-and-every-workspace-to-their-allowed-traffic`) come with later issues.
