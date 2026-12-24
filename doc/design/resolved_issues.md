@@ -22,6 +22,9 @@
 
 ## Handed over to backlog issues
 
+* Gap review of `refuse-other-accounts-at-a-workspaces-address` (maintainer, 2026-12-24, "confirm all", R1 to R6):
+  a login per workspace address with a host-only cookie, no credential reaching the application, 401 without a
+  browser, most scenarios without pods, a pinned echo stand-in, and the cookie prefix only with HTTPS.
 * Subgraphs as design boundaries (maintainer, 2026-12-24): named graphs by concern and by ownership, each fact in one
   subgraph, and ownership subgraphs placed on the gateway's shards
   (`research-subgraphs-as-design-boundaries-of-the-semantic-graph`); then (same day) each fact naming its subgraph,
