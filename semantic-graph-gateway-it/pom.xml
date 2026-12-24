@@ -272,5 +272,34 @@
                 </plugins>
             </build>
         </profile>
+        <profile>
+            <!-- The chart workspace-studio installed on a k3s cluster with a node: in the daily CI, and locally where
+                 the user's cgroups are delegated (install-the-workspace-studio-with-its-helm-chart, G1):
+                 ./mvnw verify -Psql-gateway-composer,installed-studio -pl semantic-graph-gateway-it. -->
+            <id>installed-studio</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>installed-studio</id>
+                                <goals>
+                                    <goal>integration-test</goal>
+                                    <goal>verify</goal>
+                                </goals>
+                                <configuration>
+                                    <includes>
+                                        <include>**/workspaces/installation/*IT.java</include>
+                                    </includes>
+                                    <summaryFile>${project.build.directory}/failsafe-reports/failsafe-summary-installed-studio.xml</summaryFile>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
     </profiles>
 </project>

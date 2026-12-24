@@ -49,17 +49,51 @@ done
 The External Secrets operator copies them into Kubernetes Secrets of the namespaces that need them; nothing else
 reads them.
 
-### A.5 Install
+### A.5 Install (`install-the-workspace-studio-with-its-helm-chart`)
 
-```bash
-helm upgrade --install workspace-studio ./deployment/helm/workspace-studio \
-  --namespace studio-system --create-namespace -f deployment/helm/values-prod.yaml
-```
+The chart `workspace-studio` (`semantic-graph-studio/src/main/helm/workspace-studio`) installs the studio backend,
+its provisioner, and the admin UI: a Deployment, a Service, a ServiceAccount, and a ClusterRole with its binding.
+Keycloak, the gateway, and its database run outside it; the chart names their addresses and reads every secret from
+Secrets you create first. It has no default secret and refuses to install without the names of the Secrets.
 
-`values-prod.yaml` holds names only: the domain, the GitHub App ID and name, the parameter paths, the quotas per
-workspace, the build limits. It installs Keycloak (realm `studio`, self-registration on, e-mail verification on),
-the gateway cluster, PostgreSQL, the registry, the ingress controller with a wildcard certificate for
-`*.apps.<studio-domain>`, the admission policy, the studio, and the provisioner.
+1. Build the image from `semantic-graph-studio/src/main/docker/Dockerfile` with the studio's `*-exec.jar` beside it as
+   `workspace-studio.jar`, and push it to your registry.
+2. Create the namespace and the two Secrets, with values your secret store generates:
+
+   | Secret | Keys |
+   |---|---|
+   | `keycloak.existingSecret` | `client-secret` (the client `workspace-studio`), `provisioner-secret` (the client `workspace-provisioner`) |
+   | `database.existingSecret` | `password` (the provisioner's database administrator) |
+
+3. Install:
+
+   ```bash
+   helm install workspace-studio semantic-graph-studio/src/main/helm/workspace-studio --namespace workspace-studio -f my-values.yaml
+   ```
+
+| Value | What it is |
+|---|---|
+| `image.repository`, `image.tag` | The studio's image; the tag is required |
+| `gatewayUrl` | The gateway's JDBC URL a workspace's application connects to (required) |
+| `applicationDomain` | The domain of the workspaces' addresses, such as `apps.studio.example` (required) |
+| `keycloak.issuer` | The realm's issuer, as the browser reaches it (required) |
+| `keycloak.realmUrl` | The realm's address as the studio reaches it; the issuer when empty |
+| `keycloak.server` | Keycloak's address as the studio reaches it, for the provisioner (required) |
+| `keycloak.realm`, `keycloak.clientId`, `keycloak.provisionerClientId` | `workspaces`, `workspace-studio`, `workspace-provisioner` |
+| `keycloak.existingSecret` | The Secret of the two clients' secrets (required) |
+| `database.url`, `database.user`, `database.applyLogin` | The database behind the gateway, its administrator, and the gateway's apply login (required) |
+| `database.tokenGroup` | The group role whose members log in only with a token: `workspace_logins` |
+| `database.existingSecret` | The Secret of the administrator's password (required) |
+| `cluster.gatewayNamespace`, `cluster.ingressNamespace` | The namespaces a workspace may reach and be reached from |
+| `hostAliases` | Entries of the pod's `/etc/hosts`, for addresses your cluster's DNS does not know |
+| `resources` | The studio's requests and limits |
+
+The studio's ServiceAccount may only get and create namespaces, resource quotas, limit ranges, and network policies,
+and get, create, and delete Secrets: what the provisioner creates in a workspace's namespace. It cannot list Secrets,
+or create Deployments or Pods. Its pod runs as a user without rights, on a read-only file system.
+
+The refusal of other accounts at a workspace's address (`refuse-other-accounts-at-a-workspaces-address`) and the
+studio's network policy (`keep-the-studio-and-every-workspace-to-their-allowed-traffic`) come with later issues.
 
 ### A.6 Check
 

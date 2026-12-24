@@ -20,6 +20,7 @@ final class LocalCluster implements AutoCloseable {
     private static final DockerImageName K3S = DockerImageName.parse("docker.io/rancher/k3s:v1.31.4-k3s1");
     private static final int API = 6443;
     private final GenericContainer<?> container;
+    private final Config config;
     private final KubernetesClient client;
 
     @SuppressWarnings("resource")
@@ -28,13 +29,27 @@ final class LocalCluster implements AutoCloseable {
                 "server", "--disable-agent", "--disable=traefik,metrics-server,servicelb,local-storage,coredns",
                 "--tls-san=localhost");
         this.container.start();
-        this.client = new KubernetesClientBuilder().withConfig(Config.fromKubeconfig(kubeconfig())).build();
+        this.config = Config.fromKubeconfig(kubeconfig());
+        this.client = new KubernetesClientBuilder().withConfig(this.config).build();
         awaitReady();
     }
 
     /** @return the cluster's client, as its administrator */
     KubernetesClient client() {
         return this.client;
+    }
+
+    /**
+     * @param namespace      the service account's namespace
+     * @param serviceAccount its name
+     * @return a client of the cluster that acts as the service account, with only the rights bound to it
+     */
+    KubernetesClient as(final String namespace, final String serviceAccount) {
+        final Config impersonating = Config.fromKubeconfig(kubeconfig());
+        impersonating.setImpersonateUsername("system:serviceaccount:" + namespace + ":" + serviceAccount);
+        impersonating.setImpersonateGroups("system:serviceaccounts", "system:serviceaccounts:" + namespace,
+                "system:authenticated");
+        return new KubernetesClientBuilder().withConfig(impersonating).build();
     }
 
     private String kubeconfig() {

@@ -1,0 +1,52 @@
+# The workspace studio's values (doc/user-guide/workspace-studio.md, section A.5). Keycloak, the gateway, and its
+# database run outside the chart; their addresses are values, their secrets are Secrets of the namespace, named here.
+image:
+  # The studio's image, built from semantic-graph-studio/src/main/docker/Dockerfile.
+  repository: workspace-studio
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# The gateway's JDBC URL a workspace's application connects to.
+gatewayUrl: ""
+# The domain under which a workspace's application gets its address, such as apps.studio.example.
+applicationDomain: ""
+
+keycloak:
+  # The realm's issuer, as the browser reaches it and as its tokens name it.
+  issuer: ""
+  # The realm's address as the studio reaches it; the issuer when empty.
+  realmUrl: ""
+  # Keycloak's address as the studio reaches it, for the provisioner's admin calls.
+  server: ""
+  realm: workspaces
+  clientId: workspace-studio
+  provisionerClientId: workspace-provisioner
+  # The Secret with the keys client-secret (the studio's client) and provisioner-secret (the provisioner's client).
+  existingSecret: ""
+
+database:
+  # The JDBC URL of the database behind the gateway.
+  url: ""
+  # The database administrator of the provisioner.
+  user: ""
+  # The gateway's apply login.
+  applyLogin: ""
+  # The group role whose members log in only with a token.
+  tokenGroup: workspace_logins
+  # The Secret with the key password (the database administrator's).
+  existingSecret: ""
+
+cluster:
+  gatewayNamespace: sql-gateway-composer
+  ingressNamespace: ingress
+
+# Extra entries of the pod's /etc/hosts, for addresses the cluster's DNS does not know.
+hostAliases: []
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 384Mi
+  limits:
+    cpu: "1"
+    memory: 768Mi

@@ -1,0 +1,109 @@
+{{- $keycloakSecret := required "keycloak.existingSecret names the Secret with client-secret and provisioner-secret" .Values.keycloak.existingSecret -}}
+{{- $databaseSecret := required "database.existingSecret names the Secret with the database administrator's password" .Values.database.existingSecret -}}
+{{- $issuer := required "keycloak.issuer is the realm's issuer" .Values.keycloak.issuer -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "workspace-studio.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "workspace-studio.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "workspace-studio.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "workspace-studio.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "workspace-studio.name" . }}
+      {{- with .Values.hostAliases }}
+      hostAliases:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: studio
+          image: "{{ .Values.image.repository }}:{{ required "image.tag is the studio's version" .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            # Spring Boot binds STUDIO_KEYCLOAK_REALMURL to studio.keycloak.realmUrl (StudioSettings).
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=75 -Djava.io.tmpdir=/tmp"
+            - name: STUDIO_GATEWAYURL
+              value: {{ required "gatewayUrl is the gateway's JDBC URL" .Values.gatewayUrl | quote }}
+            - name: STUDIO_APPLICATIONDOMAIN
+              value: {{ required "applicationDomain is the domain of the workspaces' addresses" .Values.applicationDomain | quote }}
+            - name: STUDIO_KEYCLOAK_ISSUER
+              value: {{ $issuer | quote }}
+            - name: STUDIO_KEYCLOAK_REALMURL
+              value: {{ default $issuer .Values.keycloak.realmUrl | quote }}
+            - name: STUDIO_KEYCLOAK_SERVER
+              value: {{ required "keycloak.server is Keycloak's address as the studio reaches it" .Values.keycloak.server | quote }}
+            - name: STUDIO_KEYCLOAK_REALM
+              value: {{ .Values.keycloak.realm | quote }}
+            - name: STUDIO_KEYCLOAK_CLIENTID
+              value: {{ .Values.keycloak.clientId | quote }}
+            - name: STUDIO_KEYCLOAK_CLIENTSECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $keycloakSecret }}
+                  key: client-secret
+            - name: STUDIO_KEYCLOAK_PROVISIONERCLIENTID
+              value: {{ .Values.keycloak.provisionerClientId | quote }}
+            - name: STUDIO_KEYCLOAK_PROVISIONERSECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $keycloakSecret }}
+                  key: provisioner-secret
+            - name: STUDIO_DATABASE_URL
+              value: {{ required "database.url is the JDBC URL of the database behind the gateway" .Values.database.url | quote }}
+            - name: STUDIO_DATABASE_USER
+              value: {{ required "database.user is the provisioner's database administrator" .Values.database.user | quote }}
+            - name: STUDIO_DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $databaseSecret }}
+                  key: password
+            - name: STUDIO_DATABASE_APPLYLOGIN
+              value: {{ required "database.applyLogin is the gateway's apply login" .Values.database.applyLogin | quote }}
+            - name: STUDIO_DATABASE_TOKENGROUP
+              value: {{ .Values.database.tokenGroup | quote }}
+            - name: STUDIO_CLUSTER_GATEWAYNAMESPACE
+              value: {{ .Values.cluster.gatewayNamespace | quote }}
+            - name: STUDIO_CLUSTER_INGRESSNAMESPACE
+              value: {{ .Values.cluster.ingressNamespace | quote }}
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}

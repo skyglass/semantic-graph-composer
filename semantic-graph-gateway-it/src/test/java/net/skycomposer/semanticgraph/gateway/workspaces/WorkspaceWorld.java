@@ -1,10 +1,15 @@
 package net.skycomposer.semanticgraph.gateway.workspaces;
 
+import java.util.Set;
+
 import javax.sql.DataSource;
 
 import org.testcontainers.containers.Network;
 
 import io.cucumber.java.AfterAll;
+import io.fabric8.kubernetes.api.model.HasMetadata;
+import io.fabric8.kubernetes.api.model.NamespaceBuilder;
+import io.fabric8.kubernetes.client.KubernetesClient;
 import net.skycomposer.semanticgraph.test.gateway.GatewayEnvironment;
 import net.skycomposer.semanticgraph.test.gateway.SemanticGraphExtension;
 import net.skycomposer.semanticgraph.test.gateway.TokenLogins;
@@ -19,7 +24,9 @@ import net.skycomposer.semanticgraph.workspaces.WorkspaceQuota;
 
 /**
  * The world of the workspaces' scenarios, started once per JVM in this order: Keycloak, the gateway with token logins
- * on Keycloak's network, and the local cluster.
+ * on Keycloak's network, and the local cluster with the service account, the cluster role, and its binding of the
+ * chart {@code workspace-studio}, under which the provisioner works (install-the-workspace-studio-with-its-helm-chart,
+ * G8).
  */
 public final class WorkspaceWorld {
     /** The group role whose members log in only with a token. */
@@ -32,6 +39,8 @@ public final class WorkspaceWorld {
     final LocalKeycloak keycloak;
     final GatewayEnvironment gateway;
     final LocalCluster cluster;
+    /** The cluster as the studio's service account sees it. */
+    final KubernetesClient studio;
 
     private WorkspaceWorld() {
         final Network network = Network.newNetwork();
@@ -46,6 +55,24 @@ public final class WorkspaceWorld {
             throw failed;
         }
         this.cluster = new LocalCluster();
+        this.studio = installTheStudiosRights(this.cluster);
+    }
+
+    /**
+     * @param cluster the local cluster, which runs no pod
+     * @return a client that acts as the studio's service account, with the rights the chart binds to it
+     */
+    private static KubernetesClient installTheStudiosRights(final LocalCluster cluster) {
+        try (StudioChart chart = new StudioChart()) {
+            cluster.client().namespaces().resource(new NamespaceBuilder().withNewMetadata().withName(
+                    StudioChart.RELEASE).endMetadata().build()).create();
+            for (final HasMetadata object : chart.render(StudioChart.values())) {
+                if (Set.of("ServiceAccount", "ClusterRole", "ClusterRoleBinding").contains(object.getKind())) {
+                    cluster.client().resource(object).create();
+                }
+            }
+        }
+        return cluster.as(StudioChart.RELEASE, StudioChart.RELEASE);
     }
 
     /** @return the world, started on the first call */
@@ -68,6 +95,7 @@ public final class WorkspaceWorld {
     @AfterAll
     public static synchronized void stopTheWorld() {
         if (world != null) {
+            world.studio.close();
             world.cluster.close();
             world.keycloak.close();
             GatewayEnvironment.release();
@@ -86,7 +114,7 @@ public final class WorkspaceWorld {
     }
 
     Cluster workspaces() {
-        return new KubernetesCluster(this.cluster.client(), GATEWAY_NAMESPACE, INGRESS_NAMESPACE);
+        return new KubernetesCluster(this.studio, GATEWAY_NAMESPACE, INGRESS_NAMESPACE);
     }
 
     WorkspaceProvisioner provisioner(final DatabaseAdministrator database, final Cluster workspaces,

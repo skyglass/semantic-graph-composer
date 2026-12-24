@@ -1,4 +1,4 @@
-# Register an Account and Keep Its Workspace to It
+# GH-75, GH-77, GH-79 Register an Account and Keep Its Workspace to It
 
 **Milestone:** OS-2
 
@@ -33,7 +33,9 @@ issue is done when all three are. The refusal at the workspace's address moves t
 
 * **The workspace's login (GH-73, maintainer, 2026-12-23):** `provision-one-workspace-on-a-local-cluster` gives the
   workspace's role a generated password in the Secret `workspace-login`; this issue replaces it with the gateway's token
-  login of the workspace's Keycloak client and removes the password and the Secret.
+  login of the workspace's Keycloak client and removes the password and the Secret (done by GH-77).
+* **Closed without a pull request of its own (maintainer, 2026-12-24, G0):** an umbrella of three slices, each with its
+  own GitHub issue; its changeset carries the number of its last slice.
 
 ## Dependencies
 
@@ -45,8 +47,14 @@ issue is done when all three are. The refusal at the workspace's address moves t
 
 ## Tasks
 
-- [ ] Deliver 020.0.2.1, 020.0.2.2, and 020.0.2.3.
-- [ ] Run the scoped check; record the acceptance evidence.
+- [x] Deliver 020.0.2.1, 020.0.2.2, and 020.0.2.3.
+- [x] Run the scoped check; record the acceptance evidence.
+
+## Acceptance Evidence
+
+| Criterion | Evidence | Status |
+|---|---|---|
+| The acceptance criteria of its three slices. | 020.0.2.1 as GH-75 (`0075-register-an-account-at-the-first-login.md`), 020.0.2.2 as GH-77 (`0077-log-a-workspace-in-with-its-clients-token.md`), 020.0.2.3 as GH-79 (`0079-show-the-workspace-in-the-admin-ui.md`), each with its own evidence; the refusal at the workspace's address moved to `install-a-self-hosted-workspace-studio-with-its-helm-chart` (R7). | Verified |
 
 ## Trace Targets
 

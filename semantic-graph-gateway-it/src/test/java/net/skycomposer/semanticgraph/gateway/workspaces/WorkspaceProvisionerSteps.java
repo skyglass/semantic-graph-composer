@@ -25,7 +25,9 @@ import io.fabric8.kubernetes.api.model.NamespaceBuilder;
 import io.fabric8.kubernetes.api.model.Secret;
 import io.fabric8.kubernetes.api.model.SecretBuilder;
 import io.fabric8.kubernetes.api.model.networking.v1.NetworkPolicy;
+import io.fabric8.kubernetes.api.model.apps.DeploymentBuilder;
 import io.fabric8.kubernetes.client.KubernetesClient;
+import io.fabric8.kubernetes.client.KubernetesClientException;
 import net.skycomposer.semanticgraph.workspaces.Cluster;
 import net.skycomposer.semanticgraph.workspaces.DatabaseAdministrator;
 import net.skycomposer.semanticgraph.workspaces.IdentityProvider;
@@ -69,6 +71,39 @@ public class WorkspaceProvisionerSteps {
         } catch (final RuntimeException refused) {
             this.refusal = refused;
         }
+    }
+
+    @Given("the cluster has the service account, the cluster role, and its binding of the chart {string}")
+    public void theChartsRights(final String chart) {
+        assertThat(kubernetes().serviceAccounts().inNamespace(chart).withName(chart).get()).isNotNull();
+        assertThat(kubernetes().rbac().clusterRoleBindings().withName(chart + "-provisioner").get().getSubjects())
+                .singleElement().satisfies(subject -> assertThat(subject.getName()).isEqualTo(chart));
+    }
+
+    @When("the studio's service account creates a deployment in the namespace {string}")
+    public void theStudioCreatesADeployment(final String namespace) {
+        try {
+            world().studio.apps().deployments().inNamespace(namespace).resource(new DeploymentBuilder()
+                    .withNewMetadata().withName("not-the-studios").endMetadata().withNewSpec().withNewSelector()
+                    .addToMatchLabels("app", "x").endSelector().withNewTemplate().withNewMetadata().addToLabels("app",
+                            "x").endMetadata().withNewSpec().addNewContainer().withName("x").withImage("x")
+                    .endContainer().endSpec().endTemplate().endSpec().build()).create();
+        } catch (final KubernetesClientException refused) {
+            this.refusal = refused;
+        }
+    }
+
+    // [at -> scn~workspaces.workspace-provisioner-keep-the-studio-to-the-rights-of-its-chart~1]
+    @Then("the cluster refuses it as forbidden")
+    public void refusedAsForbidden() {
+        assertThat(this.refusal).isInstanceOfSatisfying(KubernetesClientException.class,
+                refused -> assertThat(refused.getCode()).isEqualTo(403));
+    }
+
+    @Then("the cluster refuses the studio's service account the list of the secrets of the namespace {string}")
+    public void refusedTheSecrets(final String namespace) {
+        assertThatThrownBy(() -> world().studio.secrets().inNamespace(namespace).list()).isInstanceOfSatisfying(
+                KubernetesClientException.class, refused -> assertThat(refused.getCode()).isEqualTo(403));
     }
 
     // [at -> scn~workspaces.workspace-provisioner-create-the-schema-the-role-and-the-namespace-of-a-workspace~1]

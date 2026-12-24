@@ -128,6 +128,15 @@ two people with passwords generated for that run; Ctrl+C stops everything. Keycl
 the browser needs the line `127.0.0.1 keycloak` in `/etc/hosts`, and port 8080 must be free. Run it through
 `guarded-run --name studio --cap 6G --`. It is not part of any check.
 
+The chart `workspace-studio` is linted and rendered by `WorkspaceStudioChartIT` (Helm in a container of its own), and
+the workspace scenarios run under its ServiceAccount and ClusterRole on the control-plane-only local cluster. Installing
+it with a running pod needs a k3s node, which needs the cpuset cgroup; rootless Podman does not delegate it by default.
+`WorkspaceStudioInstallationIT` runs in the Maven profile `installed-studio`, which the daily CI enables
+(`./mvnw verify -Psql-gateway-composer,installed-studio -pl semantic-graph-gateway-it`); where the cgroup is missing,
+it is skipped with that reason. To run it locally with rootless Podman, delegate the controllers to your user once
+(as root: a drop-in `/etc/systemd/system/user@.service.d/delegate.conf` with `[Service]` and
+`Delegate=cpu cpuset io memory pids`, then `systemctl daemon-reload` and a new login).
+
 ## Testing a client application through the gateway
 
 A client application tests its aggregates against a real gateway with `@SemanticGraphTest` of

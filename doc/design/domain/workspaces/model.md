@@ -54,6 +54,7 @@ flowchart LR
 | Workspace (its slug, schema, and namespace) | `WorkspaceName` | `semantic-graph-workspaces` | IMPLEMENTED (GH-73) |
 | Workspace provisioner | `WorkspaceProvisioner`, `DatabaseAdministrator` (`PostgresqlDatabaseAdministrator`), `Cluster` (`KubernetesCluster`), `WorkspaceQuota`, `WorkspaceClient` | `semantic-graph-workspaces` | IMPLEMENTED (GH-73, token login GH-77) |
 | Account, Member (registration at the first login) | `AccountRegistrar`, `Person`, `IdentityProvider` (`KeycloakIdentityProvider`) | `semantic-graph-workspaces` | IMPLEMENTED (GH-75) |
+| The studio's installation (its chart, image, and rights) | `semantic-graph-studio/src/main/helm/workspace-studio`, `semantic-graph-studio/src/main/docker/Dockerfile`; tests `StudioChart`, `WorkspaceStudioChartIT`, `WorkspaceStudioInstallationIT` | `semantic-graph-studio`, `semantic-graph-gateway-it` | IMPLEMENTED (GH-83) |
 | Admin UI (a person's own workspace) | `StudioApplication`, `StudioSecurity`, `StudioConfiguration`, `StudioSettings`, `WorkspaceController`, `AccountRegistration` | `semantic-graph-studio` | IMPLEMENTED (GH-79) |
 | Workspace application (token logins across renewals) | `GatewayClientProperties`, `WorkspaceTokenSupplier`, `GatewayTokenDataSource`, `SemanticGraphGatewayAutoConfiguration` | `semantic-graph-spring` | IMPLEMENTED (GH-81) |
 | Every other concept above | none yet | planned (`provision-a-workspace-for-every-registered-account`) | PLANNED |

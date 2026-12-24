@@ -23,13 +23,15 @@ public class StudioSecurity {
 
     /**
      * @param http the security of the studio's web endpoints
-     * @return the filter chain: every page and endpoint needs a login; the JSON answers 401 without one
+     * @return the filter chain: every page and endpoint needs a login, except the health the probes of its pod ask
+     *         for; the JSON answers 401 without one
      * @throws Exception when the chain cannot be built
      */
     @Bean
     SecurityFilterChain studioFilterChain(final HttpSecurity http) throws Exception {
         final PathPatternRequestMatcher api = PathPatternRequestMatcher.withDefaults().matcher("/api/**");
-        return http.authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
+        return http.authorizeHttpRequests(requests -> requests.requestMatchers("/actuator/health",
+                "/actuator/health/liveness", "/actuator/health/readiness").permitAll().anyRequest().authenticated())
                 .oauth2Login(Customizer.withDefaults())
                 .logout(logout -> logout.logoutSuccessUrl("/"))
                 .exceptionHandling(exceptions -> exceptions.defaultAuthenticationEntryPointFor(
