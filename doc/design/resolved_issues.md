@@ -35,6 +35,10 @@
   graph in bulk, at most twice the direct load, in chunks of 1 to 8 MB that resume and give way.
 * Batch, scheduled, and streaming ingestion workflows in the StreamForge demo (maintainer, 2026-12-24):
   `demonstrate-a-data-ingestion-pipeline-on-a-video-streaming-platform`, steps 10 to 12.
+* Bronze, Silver, and Gold layers on the StreamForge pipeline (maintainer, 2026-12-24): demo 2.7.1,
+  `demonstrate-bronze-silver-and-gold-layers-on-the-streamforge-pipeline`, the six jobs of the Silver layer
+  (deduplication, conformance, type casting, change history, key mapping, reference joins) on dirty data of three
+  sources, Gold reconciled with Silver, reprocessing proved by content hash.
 * One quoting function for every name in generated SQL (maintainer, 2026-12-24, H1; gap review Q1 to Q5):
   `quote-every-name-the-library-writes-into-its-sql`, ADR-52: configured role names stay plain lowercase, the apply
   login is checked, values are bound, the workspaces module uses PostgreSQL's dialect, and a source check.
