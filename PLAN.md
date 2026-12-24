@@ -34,7 +34,9 @@ Renamed on 2026-12-16 (maintainer): SG-1 became OS-1 (the first MVP) and OS-2, S
   ontologies (`demonstrate-a-biology-ontology-composed-of-the-people-and-gene-ontologies`), then **demo 2.7, StreamForge**,
   a data ingestion pipeline of a made-up video streaming platform: raw rows kept, provenance of every run, shapes from
   the ontology (`demonstrate-a-data-ingestion-pipeline-on-a-video-streaming-platform`; it needs no replicas and comes
-  before demo 2.5), then **demo 2.5, Data
+  before demo 2.5), then **demo 2.8, MovieStreamForge**, the same pipeline on dated versions of the full IMDb
+  dataset, each run merging the latest version with the previous ones
+  (`demonstrate-the-ingestion-pipeline-on-dated-versions-of-a-full-movie-dataset`), then **demo 2.5, Data
   Mesh**, the reusable ontology modules as data products behind gateway services of their own, read from replicas
   (`demonstrate-a-semantic-data-mesh-of-the-reusable-ontology-modules`, when the gateway has replicas),
   then **demo 2.6, Chemistry Ontology**, the molecules of the course's genes and their products, composed with the
@@ -76,7 +78,8 @@ and who may see the pay?"), **demo 2.3, Gene Course**, OS-2, a learning course o
 and their annotations ("what does this gene do, where in the cell, and what must I learn first?"), **demo 2.4, Biology Ontology**, OS-2, the tree of
 life composed with the People and Gene Course ontologies ("which genes did each group gain, and what do they let it
 do?"), **demo 2.7, StreamForge**, OS-2, an ingestion pipeline of trending videos ("where did this fact come from, and
-what did the raw data say?"), **demo 2.5, Data Mesh**, OS-2, the reusable ontology modules as data products ("whose data is this, and
+what did the raw data say?"), **demo 2.8, MovieStreamForge**, OS-2, dated versions of the full IMDb dataset merged
+run by run ("what changed since the last version, and where did it come from?"), **demo 2.5, Data Mesh**, OS-2, the reusable ontology modules as data products ("whose data is this, and
 who may build on it?"), **demo 2.6, Chemistry Ontology**, OS-2, the molecules of life composed with the Gene Course
 and Biology ontologies ("what are a gene and its protein made of?"), **demo 3, Data Catalog**, OS-2, data
 products, their bounded contexts, contracts, and versions ("who depends on whom"), **demo 4, Fact Tracing**, OS-2, facts
