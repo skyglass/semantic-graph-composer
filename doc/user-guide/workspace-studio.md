@@ -81,8 +81,8 @@ Secrets you create first. It has no default secret and refuses to install withou
 | `keycloak.server` | Keycloak's address as the studio reaches it, for the provisioner (required) |
 | `keycloak.realm`, `keycloak.clientId`, `keycloak.provisionerClientId` | `workspaces`, `workspace-studio`, `workspace-provisioner` |
 | `keycloak.existingSecret` | The Secret of the two clients' secrets (required) |
-| `database.url`, `database.user`, `database.applyLogin` | The database behind the gateway, its administrator, and the gateway's apply login (required) |
-| `database.tokenGroup` | The group role whose members log in only with a token: `workspace_logins` |
+| `database.url`, `database.user`, `database.applyLogin` | The database behind the gateway, its administrator, and the gateway's apply login (required; a plain lowercase role name, or the studio refuses to start with `E-SGR-WSP-6`) |
+| `database.tokenGroup` | The group role whose members log in only with a token: `workspace_logins` (a plain lowercase role name, as the database's access configuration names it; otherwise `E-SGR-WSP-6`) |
 | `database.existingSecret` | The Secret of the administrator's password (required) |
 | `gate.studioUrl` | The studio's own address as the browser reaches it, where a person logs in for a workspace's address (required) |
 | `gate.scheme` | The scheme of the workspaces' addresses: `https` (with a wildcard certificate for `*.<applicationDomain>`), `http` only in tests |
