@@ -12,14 +12,22 @@ module, so a name with a quote or of mixed case never breaks a statement or chan
 
 * **One function per database (ADR-52):** the statement generator already quotes its names through
   `PostgresqlDialect.quote`; the workspace provisioner (`PostgresqlDatabaseAdministrator`) still joins the names of
-  its roles, schemas, and grants into `CREATE ROLE`, `CREATE SCHEMA`, and `GRANT` unquoted, among them the
-  configured token group. Both use the dialect's function: an identifier in double quotes with every double quote
-  doubled, a literal in single quotes with every single quote doubled, or a bound parameter where the statement takes
-  one.
-* **How a configured name is read:** as the database reads it: a plain name folded to the database's case (lower case
-  in PostgreSQL), a quoted name kept as written, the same in every store and migration.
-* **A source check:** a test reads the main sources and fails on a statement built by joining a variable into SQL
-  outside the allowed builders, naming the file and line.
+  its roles, schemas, and grants into `CREATE ROLE`, `CREATE SCHEMA`, `ALTER ROLE`, `GRANT`, and `REVOKE` unquoted.
+  Both use the dialect's function: an identifier in double quotes with every double quote doubled, a literal in single
+  quotes with every single quote doubled, or a bound parameter where the statement takes one.
+* **Configured role names stay plain (Q1, maintainer, 2026-12-24):** the token group must match a line of the
+  database's access configuration, so a configured role name (the token group, the gateway's apply login) is a plain
+  lowercase name, refused otherwise at start with an error code naming the setting (ADR-15; today the token group's
+  check throws a bare `IllegalArgumentException`); the names are quoted anyway, as a second defence.
+* **The apply login (Q2):** `database.applyLogin` is checked nowhere today and is joined into five `GRANT` statements
+  run as the database administrator; it gets the same check and the quoting.
+* **No literal joined into a query (Q3):** the membership check binds the token group as a parameter, as the other
+  queries of the provisioner do.
+* **Where the function lives (Q4):** the provisioner is PostgreSQL's, so `semantic-graph-workspaces` depends on
+  `semantic-graph-sql-postgresql` and uses its dialect; no copy of the function.
+* **A source check (Q5):** a test reads the main sources of every module and fails on a statement built by joining a
+  variable into SQL outside the allowed builders (the dialect, and the translators that quote through it), naming the
+  file and line.
 * **Security:** closes an injection through a configured name; no new input.
 
 ## Dependencies
@@ -28,9 +36,11 @@ module, so a name with a quote or of mixed case never breaks a statement or chan
 
 ## Acceptance Criteria
 
-* A configured token group, schema, and role whose names contain a double quote and upper-case letters are created,
-  granted, and dropped correctly against PostgreSQL through the gateway.
-* A plain configured name and the same name in lower case reach the same role; a quoted mixed-case name keeps its case.
+* A configured token group or apply login that is not a plain lowercase name (such as `x; DROP SCHEMA ws_ada CASCADE`
+  or a name with a double quote) is refused at start with an error code naming the setting, and no statement runs.
+* Every name the provisioner writes is quoted by the dialect, and the membership check binds its values: proven by
+  unit tests of the statements and by provisioning a workspace against PostgreSQL through the gateway.
+* The dialect quotes a name with a double quote and upper-case letters so that PostgreSQL creates exactly that name.
 * The source check fails on a concatenated statement outside the allowed builders, naming its file and line, and passes
   on the main sources.
 
