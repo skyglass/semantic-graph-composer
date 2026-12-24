@@ -36,6 +36,14 @@ database:
   # The Secret with the key password (the database administrator's).
   existingSecret: ""
 
+gate:
+  # The studio's own address as the browser reaches it, where a person logs in for a workspace's address (required).
+  studioUrl: ""
+  # The scheme of the workspaces' addresses: https, with a wildcard certificate for *.<applicationDomain>.
+  scheme: https
+  # Renders the Traefik ForwardAuth middleware <release>-gate, which every workspace's Ingress names.
+  middleware: true
+
 cluster:
   gatewayNamespace: sql-gateway-composer
   ingressNamespace: ingress

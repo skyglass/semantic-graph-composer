@@ -64,6 +64,7 @@ public final class StudioChart implements AutoCloseable {
         values.put("image.tag", "test");
         values.put("gatewayUrl", "jdbc:sgc://gateway.sql-gateway-composer:5433/workspaces");
         values.put("applicationDomain", "apps.studio.example");
+        values.put("gate.studioUrl", "http://studio.example");
         values.put("keycloak.issuer", "http://keycloak:8080/realms/workspaces");
         values.put("keycloak.server", "http://keycloak:8080");
         values.put("keycloak.existingSecret", "studio-keycloak");

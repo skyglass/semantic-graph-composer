@@ -23,7 +23,7 @@ import net.skycomposer.semanticgraph.workspaces.WorkspaceName;
 
 class WorkspaceControllerTest {
     private static final StudioSettings SETTINGS = new StudioSettings("jdbc:sgc://gateway.example:8443/semantic_graph",
-            "apps.studio.example", null, null, null);
+            "apps.studio.example", null, null, null, null);
 
     // [utest -> dsn~one-schema-per-workspace-behind-the-gateway~1]
     @Test

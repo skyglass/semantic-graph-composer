@@ -31,7 +31,8 @@ public class StudioSecurity {
     SecurityFilterChain studioFilterChain(final HttpSecurity http) throws Exception {
         final PathPatternRequestMatcher api = PathPatternRequestMatcher.withDefaults().matcher("/api/**");
         return http.authorizeHttpRequests(requests -> requests.requestMatchers("/actuator/health",
-                "/actuator/health/liveness", "/actuator/health/readiness").permitAll().anyRequest().authenticated())
+                "/actuator/health/liveness", "/actuator/health/readiness", "/_studio/gate").permitAll().anyRequest()
+                .authenticated())
                 .oauth2Login(Customizer.withDefaults())
                 .logout(logout -> logout.logoutSuccessUrl("/"))
                 .exceptionHandling(exceptions -> exceptions.defaultAuthenticationEntryPointFor(

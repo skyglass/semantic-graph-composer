@@ -48,6 +48,13 @@ public class StudioConfiguration {
                 settings.gatewayUrl()));
     }
 
+    /** @return the gate of the workspaces' addresses */
+    @Bean
+    @ConditionalOnMissingBean
+    AddressGate addressGate() {
+        return new AddressGate(java.time.Clock.systemUTC());
+    }
+
     /**
      * @param registrar the account registrar
      * @return the registration the admin UI runs at a person's login

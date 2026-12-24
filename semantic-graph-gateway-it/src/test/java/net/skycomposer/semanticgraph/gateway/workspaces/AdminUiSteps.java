@@ -29,6 +29,8 @@ public class AdminUiSteps {
     private static ConfigurableApplicationContext studio;
     private static String address;
     private final Map<String, String> passwords = new HashMap<>();
+    /** The browser of each person who logged in, with their session. */
+    static final Map<String, AdminUiBrowser> BROWSERS = new java.util.concurrent.ConcurrentHashMap<>();
     private HttpResponse<String> answer;
     private HttpResponse<String> page;
 
@@ -54,7 +56,8 @@ public class AdminUiSteps {
             }).properties(Map.of("server.port", String.valueOf(port), "studio.gateway-url", world.gateway.jdbcUrl(),
                     "studio.keycloak.issuer", LocalKeycloak.ISSUER, "studio.keycloak.realm-url", world.keycloak
                             .realm(), "studio.keycloak.client-id", STUDIO_CLIENT, "studio.keycloak.client-secret",
-                    secret, "spring.main.banner-mode", "off")).run();
+                    secret, "spring.main.banner-mode", "off", "studio.gate.studio-url", address, "studio.gate.scheme",
+                    "http")).run();
         }
         return address;
     }
@@ -76,7 +79,7 @@ public class AdminUiSteps {
         }
     }
 
-    private static AdminUiBrowser browser() {
+    static AdminUiBrowser browser() {
         return new AdminUiBrowser(WorkspaceWorld.get().keycloak.server());
     }
 
@@ -90,7 +93,9 @@ public class AdminUiSteps {
     @When("{string} logs in to the admin UI")
     public void logsIn(final String email) {
         final String password = this.passwords.computeIfAbsent(email, WorkspaceWorld.get().keycloak::password);
-        this.answer = browser().logInAndOpenTheWorkspace(studio(), email, password);
+        final AdminUiBrowser browser = browser();
+        this.answer = browser.logInAndOpenTheWorkspace(studio(), email, password);
+        BROWSERS.put(email, browser);
     }
 
     // [at -> scn~workspaces.workspace-viewer-show-a-person-their-workspace-at-the-first-login~1]

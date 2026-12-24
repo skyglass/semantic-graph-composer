@@ -84,6 +84,9 @@ Secrets you create first. It has no default secret and refuses to install withou
 | `database.url`, `database.user`, `database.applyLogin` | The database behind the gateway, its administrator, and the gateway's apply login (required) |
 | `database.tokenGroup` | The group role whose members log in only with a token: `workspace_logins` |
 | `database.existingSecret` | The Secret of the administrator's password (required) |
+| `gate.studioUrl` | The studio's own address as the browser reaches it, where a person logs in for a workspace's address (required) |
+| `gate.scheme` | The scheme of the workspaces' addresses: `https` (with a wildcard certificate for `*.<applicationDomain>`), `http` only in tests |
+| `gate.middleware` | Renders Traefik's ForwardAuth middleware `<release>-gate` (default `true`) |
 | `cluster.gatewayNamespace`, `cluster.ingressNamespace` | The namespaces a workspace may reach and be reached from |
 | `hostAliases` | Entries of the pod's `/etc/hosts`, for addresses your cluster's DNS does not know |
 | `resources` | The studio's requests and limits |
@@ -95,8 +98,19 @@ the chart's admission policy refuses it every Secret outside a namespace labelle
 create Deployments or Pods. Its pod runs as a user without rights, on a read-only file system. The admission policy
 needs Kubernetes 1.30 or later.
 
-The refusal of other accounts at a workspace's address (`refuse-other-accounts-at-a-workspaces-address`) and the
-studio's network policy (`keep-the-studio-and-every-workspace-to-their-allowed-traffic`) come with later issues.
+**A workspace's address for its members only** (`refuse-other-accounts-at-a-workspaces-address`): a workspace's
+Ingress names the chart's middleware with the annotation
+`traefik.ingress.kubernetes.io/router.middlewares: <studio-namespace>-<release>-gate@kubernetescrd`. Traefik then asks
+the studio before every request:
+
+* a member of the workspace's account passes; the application receives the request without the gate's cookie;
+* another account is refused with 403;
+* a browser without a login goes to the studio's login (`<gate.studioUrl>/address-login`) and comes back to the page
+  it asked for, with a cookie for that address only (`__Host-studio-gate` over HTTPS); any other client gets 401.
+
+The gate keeps its sessions in the studio's memory: a restart of the studio asks everybody to log in again at the
+address. The studio's network policy (`keep-the-studio-and-every-workspace-to-their-allowed-traffic`) comes with a
+later issue.
 
 ### A.6 Check
 

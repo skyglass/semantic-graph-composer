@@ -1,4 +1,4 @@
-# Refuse Other Accounts at a Workspace's Address
+# GH-87 Refuse Other Accounts at a Workspace's Address
 
 **Milestone:** OS-2
 
@@ -50,8 +50,32 @@ are refused before the workspace's application sees them (moved from
 
 ## Tasks
 
-- [ ] The studio's endpoint, the middleware in the chart, and the scenarios.
-- [ ] Run the scoped check; record the acceptance evidence.
+- [x] The studio's endpoint, the middleware in the chart, and the scenarios.
+- [x] Run the scoped check; record the acceptance evidence.
+
+## Implementation Notes
+
+* **No route of its own for the login's end:** every request to a workspace's address passes the gate first, so the
+  gate itself answers `/_studio/claim` (the ticket from the studio's host) with a redirect to the page asked for and
+  the host's cookie; the chart needs only the ForwardAuth middleware, and Keycloak needs no redirect address per
+  workspace.
+* **Only the gate's cookie is removed:** the studio's session cookie is host-only on the studio's host, so a browser
+  never sends it to a workspace's address; an application's own cookies, `JSESSIONID` too, pass unchanged.
+* **The admin UI still shows the address as not served:** the gate serves it, but no application is deployed there
+  until `migrate-and-redeploy-every-verified-version`; the flag `applicationServed` stays false until then.
+* **Members are the owner for now:** the gate admits the workspace's owner (`workspaceOwnedBy`); invited members come
+  with the issue that invites them.
+* The gate's tickets (60 seconds, used once) and sessions (8 hours) live in the studio's memory.
+
+## Acceptance Evidence
+
+| Criterion | Evidence | Status |
+|---|---|---|
+| A member of the workspace's account reaches the stand-in application at the workspace's address. | `scn~workspaces.workspace-isolator-let-a-member-in-at-the-workspace-s-address~1` against the real Keycloak and the studio (the gate answers 200 after the login at the address); through Traefik only in the daily CI's `WorkspaceStudioInstallationIT`, which proves the middleware's refusals; a member through Traefik needs a login there and is not run. | Verified (gate), Pending the daily CI (Traefik) |
+| Another account is refused with 403, and a request without a login is sent to Keycloak's login, at the workspace's address; the stand-in application sees neither request. | `scn~workspaces.workspace-isolator-refuse-another-account-at-the-application-s-address~1` (403 at the studio's login and at the gate), `scn~workspaces.workspace-isolator-send-a-request-without-a-login-at-the-workspace-s-address-to-the-login~1`; `WorkspaceStudioInstallationIT.theWorkspacesAddressSendsABrowserToTheLoginAndRefusesAnyOtherClient` (the echo never answers). | Verified (gate), Pending the daily CI (Traefik) |
+| A request without a login and without `Accept: text/html` is answered 401 (R3). | The scenario above; `AddressGateControllerTest.sendsABrowserToTheLoginAndAnswersAnyOtherClient401`. | Verified |
+| The application never receives the host's login cookie, nor the studio's session cookie (R2). | `letsAMemberThroughWithoutTheGatesCookie`; the member scenario checks the gate's replacing `Cookie` header and that the studio's session cookie has no `Domain`. | Verified |
+| The gate's answers, the host cookie, and the per-host login pass locally; Traefik's middleware passes in the installation test (R4). | 3 scenarios, 10 unit tests of the gate; `WorkspaceStudioChartIT` (6) renders the middleware; the installation test is skipped here (no cpuset cgroup). | Verified (local), Pending the daily CI |
 
 ## Trace Targets
 
