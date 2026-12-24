@@ -24,7 +24,9 @@
 
 * Subgraphs as design boundaries (maintainer, 2026-12-24): named graphs by concern and by ownership, each fact in one
   subgraph, and ownership subgraphs placed on the gateway's shards
-  (`research-subgraphs-as-design-boundaries-of-the-semantic-graph`).
+  (`research-subgraphs-as-design-boundaries-of-the-semantic-graph`); then (same day) each fact naming its subgraph,
+  subgraphs declared and never created by a first write, moves between stages as changes of the aggregates, and a
+  subgraph as the encapsulation boundary for access, validation, and monitoring.
 * Gap review of `narrow-the-studios-rights-on-secrets` (maintainer, 2026-12-24, "confirm all", N1 to N4): an
   admission policy on the workspace label instead of a RoleBinding per workspace; delete-or-gone and create-or-kept;
   the upgrade from the chart of GH-83.
