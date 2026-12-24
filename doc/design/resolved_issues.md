@@ -29,7 +29,8 @@
   unrelated patterns refused (`query-the-semantic-graph-from-spring-data-repositories`).
 * MovieStreamForge, the StreamForge pipeline on dated versions of the full IMDb dataset (maintainer, 2026-12-24):
   `demonstrate-the-ingestion-pipeline-on-dated-versions-of-a-full-movie-dataset`; MQ2 (maintainer, 2026-12-24): a demo
-  only, never in CI; MQ1, MQ3, and MQ4 open.
+  only, never in CI; MQ1 (maintainer, 2026-12-24): no archive, changed rows only into the event sourcing, and a first
+  load that takes no days through one gateway instance; MQ3, MQ4, and MQ5 open.
 * Batch, scheduled, and streaming ingestion workflows in the StreamForge demo (maintainer, 2026-12-24):
   `demonstrate-a-data-ingestion-pipeline-on-a-video-streaming-platform`, steps 10 to 12.
 * One quoting function for every name in generated SQL (maintainer, 2026-12-24, H1; gap review Q1 to Q5):
