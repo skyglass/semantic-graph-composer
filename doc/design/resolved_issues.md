@@ -30,7 +30,9 @@
 * MovieStreamForge, the StreamForge pipeline on dated snapshots of a full public movie dataset (maintainer, 2026-12-24):
   `demonstrate-the-ingestion-pipeline-on-dated-versions-of-a-full-movie-dataset`; MQ2 (maintainer, 2026-12-24): a demo
   only, never in CI; MQ1 (maintainer, 2026-12-24): no archive, changed rows only into the event sourcing, and a first
-  load that takes no days through one gateway instance; MQ3 and MQ4 (maintainer, 2026-12-24): public data of public persons, the source named nowhere; MQ5 open.
+  load that takes no days through one gateway instance; MQ3 and MQ4 (maintainer, 2026-12-24): public data of public persons, the source named nowhere; MQ5 and the first load
+  (maintainer, 2026-12-24): a checkpoint of the first snapshot, changed rows only as events, provenance per run, the
+  graph in bulk, at most twice the direct load, in chunks of 1 to 8 MB that resume and give way.
 * Batch, scheduled, and streaming ingestion workflows in the StreamForge demo (maintainer, 2026-12-24):
   `demonstrate-a-data-ingestion-pipeline-on-a-video-streaming-platform`, steps 10 to 12.
 * One quoting function for every name in generated SQL (maintainer, 2026-12-24, H1; gap review Q1 to Q5):
