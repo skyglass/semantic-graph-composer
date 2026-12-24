@@ -35,28 +35,12 @@
   graph in bulk, at most twice the direct load, in chunks of 1 to 8 MB that resume and give way.
 * Batch, scheduled, and streaming ingestion workflows in the StreamForge demo (maintainer, 2026-12-24):
   `demonstrate-a-data-ingestion-pipeline-on-a-video-streaming-platform`, steps 10 to 12.
-* Bronze, Silver, and Gold layers on the StreamForge pipeline (maintainer, 2026-12-24): demo 2.7.1,
-  `demonstrate-bronze-silver-and-gold-layers-on-the-streamforge-pipeline`, the six jobs of the Silver layer
-  (deduplication, conformance, type casting, change history, key mapping, reference joins) on dirty data of three
-  sources, Gold reconciled with Silver, reprocessing proved by content hash; M1 to M4 (maintainer, 2026-12-24): a
-  schema per layer with its own grants, later each an exclusive replicable virtual schema with Gold on replicas, the
-  layers inside each data product (`demonstrate-a-semantic-data-mesh-of-the-reusable-ontology-modules`), and the
-  movie demo's row-hash comparison at the Bronze-Silver boundary
-  (`demonstrate-the-ingestion-pipeline-on-dated-versions-of-a-full-movie-dataset`).
-* Two medallions and the Silver layer of the global apply (maintainer, 2026-12-24, P1 to P5, N1 to N4): the
-  gateway's intake, log, and views as Bronze, Silver, and Gold, Gold as views, the Silver schema first replicable
-  (`demonstrate-bronze-silver-and-gold-layers-on-the-streamforge-pipeline`); the parallel demo
-  (`demonstrate-parallel-bronze-ingestion-through-several-gateway-instances`); the six Silver jobs as triggers and
-  functions of the apply, custom SQL with defaults, replayed and checkpointed like event sourcing
-  (`project-the-silver-layer-from-the-event-log` and its slices 014.1.1 to
-  014.1.6; E1 to E5: the six jobs as patterns of event sourcing, the key link and the reference as aggregates,
-  where a user adjusts each job, the rules declared on the replicable virtual schema as a gateway proposal, triggers and
-  functions until then; SQ2 open); the six jobs as annotations translated into the Flyway migration with the
-  other annotations (`annotate-the-six-jobs-of-the-silver-layer-and-generate-their-migration`, 014.1.0); R1 and R2 (maintainer,
-  2026-12-24): a rule change applies from its log position on, and every projected row records its rules version;
-  rebuilding history under new rules discarded for now (R3, R4); upserts by `INSERT ... ON CONFLICT`, `MERGE` a question
-  for the gateway (SQ4); issue 020 waits for the first green installation run, with a rendering check of the host's
-  values.
+* The medallion architecture discarded (maintainer, 2026-12-25): Bronze, Silver, and Gold layers are out of the
+  product's scope, which is the correct representation of lower-level transactions without moving business logic into
+  the database; the medallion demos, the Silver layer and its six jobs, and their annotations are removed from the
+  backlog, and the sections the earlier reviews added to the movie and data mesh demos are removed with them.
+* Issue 020 waits for the first green installation run, with a rendering check of the host's values (maintainer,
+  2026-12-24, N1 to N4): `provision-a-workspace-for-every-registered-account`.
 * One quoting function for every name in generated SQL (maintainer, 2026-12-24, H1; gap review Q1 to Q5):
   `quote-every-name-the-library-writes-into-its-sql`, ADR-52: configured role names stay plain lowercase, the apply
   login is checked, values are bound, the workspaces module uses PostgreSQL's dialect, and a source check.

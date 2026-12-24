@@ -25,8 +25,7 @@ Fail the build when the domain model of a context and the semantic model the bui
   written without backticks; the column Module names the modules of the row; the status is `IMPLEMENTED`,
   `PLANNED`, or `DEPRECATED`, optionally with its issues in parentheses.
 * **Scenarios (T5):** a passing case, the concept missing in the code, an annotated member the domain model lacks, and
-  an implemented row whose type is missing. The "Silver" tables of
-  `annotate-the-six-jobs-of-the-silver-layer-and-generate-their-migration` join the check when that issue lands.
+  an implemented row whose type is missing.
 * **Security:** none beyond the data source's own login.
 
 ## Dependencies
@@ -91,7 +90,7 @@ six contexts' `model.md`, the `check` and `generate` goals, the gap review T1 to
 | trace-targets-exist | REQUIRED | PASS | The requirement and ADR-14 exist. | |
 | dependencies-done | REQUIRED | PASS | `generate-the-semantic-model-from-the-specification` is done (GH-11). | |
 | open-questions-resolved | REQUIRED | PASS | T1 to T5 confirmed. | |
-| scope-stays-in-bounds | FLAG | PASS | The Silver tables join later, in their own issue. | |
+| scope-stays-in-bounds | FLAG | PASS | The check covers the tables of `model.md` the generator reads, and the Code Mappings. | |
 | failure-paths-tested | FLAG | PASS | Every error code has its test. | |
 | one-semantic-model-for-every-store | FLAG | PASS | The check compares the specification with the one compiled model. | |
 | through-the-gateway | FLAG | PASS | A build check; no statement is sent. | |
