@@ -22,6 +22,10 @@
 
 ## Handed over to backlog issues
 
+* Ideas from a handoff of the gateway reviewed (maintainer, 2026-12-24, "confirm all"): the packaging workaround of
+  GF-4 removed with the gateway's next release (`drop-the-gateway-packaging-workaround-with-the-next-gateway-release`);
+  replica lag read from the gateway's gauge, and read-only roles on replicas
+  (`demonstrate-a-semantic-data-mesh-of-the-reusable-ontology-modules`).
 * Ideas on upper models reviewed (maintainer, 2026-12-23, "confirm all", U1 to U6): a lean upper module of metadata and
   common concepts, without a philosophical upper model (ADR-51, `share-a-lean-upper-module-across-the-ontology-modules`);
   one label and a definition by genus and difference per item (`check-the-ontologys-quality-in-the-build`, the Gene
