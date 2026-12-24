@@ -1145,3 +1145,18 @@ Status: proposed
 
 Covers:
 - `constr~one-semantic-model-for-every-store~1`
+
+#### ADR-52: Every name in generated SQL quoted by the dialect
+`dsn~every-name-in-generated-sql-quoted-by-the-dialect~1`
+
+Every identifier and literal the library writes into a statement, in the statement generator, the migrations, and the
+workspace provisioner, goes through the quoting function of its database module: an identifier in double quotes with
+every double quote doubled, a literal in single quotes with every single quote doubled, and a value of the client
+always as a bound parameter. A configured name is read as the database reads it: a plain name folded to the database's
+case, a quoted name kept as written. A test of the sources refuses a statement built by joining a variable into SQL
+outside the allowed builders (maintainer, 2026-12-24).
+
+Status: proposed
+
+Covers:
+- `constr~orm-neutral-core~1`

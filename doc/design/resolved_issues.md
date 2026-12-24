@@ -22,6 +22,13 @@
 
 ## Handed over to backlog issues
 
+* Data ingestion as a design activity (maintainer, 2026-12-24, "confirm all", S1 to S5, GC1 to GC3): the StreamForge
+  demo of an ingestion pipeline (`demonstrate-a-data-ingestion-pipeline-on-a-video-streaming-platform`); a run's
+  provenance with distinct times, its program's version, and no local path (`separate-schema-instances-and-provenance-into-named-graphs`);
+  placeholders kept raw, never a default (`validate-instance-data-with-shapes-from-the-ontology`); a question of
+  unrelated patterns refused (`query-the-semantic-graph-from-spring-data-repositories`).
+* One quoting function for every name in generated SQL (maintainer, 2026-12-24, H1): `quote-every-name-the-library-writes-into-its-sql`, ADR-52.
+* Gap review of `keep-the-studio-and-every-workspace-to-their-allowed-traffic` (maintainer, 2026-12-24, T1 to T6).
 * Gap review of `refuse-other-accounts-at-a-workspaces-address` (maintainer, 2026-12-24, "confirm all", R1 to R6):
   a login per workspace address with a host-only cookie, no credential reaching the application, 401 without a
   browser, most scenarios without pods, a pinned echo stand-in, and the cookie prefix only with HTTPS.

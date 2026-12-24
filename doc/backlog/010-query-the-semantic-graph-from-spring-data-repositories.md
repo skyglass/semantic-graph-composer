@@ -36,6 +36,9 @@ A Spring Data repository of the demo answers one of its competency questions. Th
 * Every competency question of the demo is answered by a repository method against its test data, in SQL and in the graph alike.
 * A question with neither a starting instance nor a limit is answered page by page, and an optional relationship never
   repeats a row (maintainer, 2026-12-18).
+* A question whose patterns share no variable, so that every row of one would pair with every row of the other, is
+  refused with an error code naming both patterns; independent patterns are asked as alternatives instead (GC3,
+  maintainer, 2026-12-24).
 
 ## Tasks
 
