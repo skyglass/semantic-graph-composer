@@ -46,6 +46,8 @@ public class WorkspaceProvisionerSteps {
     private Map<String, String> versionsBefore;
     private DataSource login;
     private SQLException loginRefusal;
+    private String keptSecret;
+    private final List<Integer> secretAnswers = new ArrayList<>();
 
     private static WorkspaceWorld world() {
         return WorkspaceWorld.get();
@@ -91,6 +93,59 @@ public class WorkspaceProvisionerSteps {
         } catch (final KubernetesClientException refused) {
             this.refusal = refused;
         }
+    }
+
+    @Given("the namespace {string} keeps the Secret {string}")
+    public void theNamespaceKeepsTheSecret(final String namespace, final String secret) {
+        if (kubernetes().namespaces().withName(namespace).get() == null) {
+            kubernetes().namespaces().resource(new NamespaceBuilder().withNewMetadata().withName(namespace)
+                    .endMetadata().build()).create();
+        }
+        if (kubernetes().secrets().inNamespace(namespace).withName(secret).get() == null) {
+            kubernetes().secrets().inNamespace(namespace).resource(new SecretBuilder().withNewMetadata()
+                    .withName(secret).endMetadata().withStringData(Map.of("password", "generated")).build())
+                    .create();
+        }
+        this.keptSecret = kubernetes().secrets().inNamespace(namespace).withName(secret).get().getMetadata()
+                .getResourceVersion();
+    }
+
+    @When("the studio's service account reads, creates, and deletes a Secret in the namespaces {string} and {string}")
+    public void theStudioTouchesSecrets(final String gateway, final String system) {
+        final KubernetesClient studio = world().studio;
+        if (kubernetes().secrets().inNamespace(system).withName("gateway-login").get() == null) {
+            kubernetes().secrets().inNamespace(system).resource(new SecretBuilder().withNewMetadata().withName(
+                    "gateway-login").endMetadata().withStringData(Map.of("password", "generated")).build()).create();
+        }
+        for (final String namespace : List.of(gateway, system)) {
+            this.secretAnswers.add(answer(() -> studio.secrets().inNamespace(namespace).withName("gateway-login")
+                    .get()));
+            this.secretAnswers.add(answer(() -> studio.secrets().inNamespace(namespace).resource(new SecretBuilder()
+                    .withNewMetadata().withName("not-the-studios").endMetadata().build()).create()));
+            this.secretAnswers.add(answer(() -> studio.secrets().inNamespace(namespace).withName("gateway-login")
+                    .delete()));
+        }
+    }
+
+    private static Integer answer(final Runnable call) {
+        try {
+            call.run();
+            return 200;
+        } catch (final KubernetesClientException refused) {
+            return refused.getCode();
+        }
+    }
+
+    // [at -> scn~workspaces.workspace-provisioner-keep-the-studios-secrets-to-the-namespaces-of-workspaces~1]
+    @Then("the cluster refuses each of them as forbidden")
+    public void eachRefused() {
+        assertThat(this.secretAnswers).hasSize(6).containsOnly(403);
+    }
+
+    @Then("the Secret {string} of the namespace {string} is unchanged")
+    public void theSecretIsUnchanged(final String secret, final String namespace) {
+        assertThat(kubernetes().secrets().inNamespace(namespace).withName(secret).get().getMetadata()
+                .getResourceVersion()).isEqualTo(this.keptSecret);
     }
 
     // [at -> scn~workspaces.workspace-provisioner-keep-the-studio-to-the-rights-of-its-chart~1]
@@ -204,8 +259,9 @@ public class WorkspaceProvisionerSteps {
             statement.execute("CREATE ROLE " + name.schema() + " LOGIN PASSWORD 'an-earlier-generated-password'");
             statement.execute("CREATE SCHEMA " + name.schema() + " AUTHORIZATION " + name.schema());
         }
+        // Labelled as every version since GH-73 labels the namespaces it creates.
         kubernetes().namespaces().resource(new NamespaceBuilder().withNewMetadata().withName(name.namespace())
-                .endMetadata().build()).create();
+                .addToLabels("semanticgraph.skycomposer.net/workspace", name.slug()).endMetadata().build()).create();
         kubernetes().secrets().inNamespace(name.namespace()).resource(new SecretBuilder().withNewMetadata()
                 .withName(KubernetesCluster.PASSWORD_LOGIN).endMetadata().withStringData(Map.of("username",
                         name.schema(), "password", "an-earlier-generated-password")).build()).create();
@@ -268,6 +324,16 @@ public class WorkspaceProvisionerSteps {
         provision(this.slug);
     }
 
+    @Given("the workspace {string} was provisioned with the rights of the earlier studio, which read Secrets")
+    public void provisionedByTheEarlierStudio(final String workspace) {
+        this.slug = workspace;
+        // The cluster's administrator has every right the studio of GH-83 had, reading Secrets included.
+        world().provisioner(world().database(), new KubernetesCluster(kubernetes(), WorkspaceWorld.GATEWAY_NAMESPACE,
+                WorkspaceWorld.INGRESS_NAMESPACE), world().identity()).provision(workspace);
+        this.versionsBefore = versions(new WorkspaceName(workspace).namespace());
+    }
+
+    // [at -> scn~workspaces.workspace-provisioner-finish-a-workspace-an-earlier-studio-provisioned~1]
     // [at -> scn~workspaces.workspace-provisioner-change-nothing-when-a-workspace-is-complete~1]
     @Then("no object of the namespace {string} changed")
     public void nothingChanged(final String namespace) {
@@ -425,11 +491,6 @@ public class WorkspaceProvisionerSteps {
         @Override
         public void ensureNetworkPolicy(final WorkspaceName workspace) {
             next(() -> this.workspaces.ensureNetworkPolicy(workspace));
-        }
-
-        @Override
-        public boolean hasClient(final WorkspaceName workspace) {
-            return this.workspaces.hasClient(workspace);
         }
 
         @Override

@@ -47,11 +47,10 @@ public final class WorkspaceProvisioner {
         this.cluster.ensureNamespace(workspace);
         this.cluster.ensureQuota(workspace, this.quota);
         this.cluster.ensureNetworkPolicy(workspace);
-        if (!this.cluster.hasClient(workspace)) {
-            final WorkspaceClient client = this.identity.client(workspace);
-            this.cluster.keepClient(workspace, new WorkspaceClient(client.clientId(), client.clientSecret(),
-                    client.tokenEndpoint(), this.gatewayUrl, workspace.schema()));
-        }
+        // Without reading the namespace's Secrets first (narrow-the-studios-rights-on-secrets): a kept client stays.
+        final WorkspaceClient client = this.identity.client(workspace);
+        this.cluster.keepClient(workspace, new WorkspaceClient(client.clientId(), client.clientSecret(),
+                client.tokenEndpoint(), this.gatewayUrl, workspace.schema()));
         this.cluster.removePasswordLogin(workspace);
         return workspace;
     }

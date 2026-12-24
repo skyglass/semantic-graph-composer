@@ -95,13 +95,9 @@ public final class KubernetesCluster implements Cluster {
     }
 
     @Override
-    public boolean hasClient(final WorkspaceName workspace) {
-        return this.client.secrets().inNamespace(workspace.namespace()).withName(CLIENT).get() != null;
-    }
-
-    @Override
     public void keepClient(final WorkspaceName workspace, final WorkspaceClient kept) {
-        create(workspace, () -> this.client.secrets().inNamespace(workspace.namespace()).resource(new SecretBuilder()
+        // Created without reading first: the studio may not read Secrets; an answer 409 means the client is kept.
+        createUnlessKept(workspace, () -> this.client.secrets().inNamespace(workspace.namespace()).resource(new SecretBuilder()
                 .withNewMetadata().withName(CLIENT).endMetadata().withType("Opaque").withStringData(Map.of(
                         "client-id", kept.clientId(), "client-secret", kept.clientSecret(), "token-endpoint",
                         kept.tokenEndpoint(), "url", kept.gatewayUrl(), "username", kept.role())).build()).create());
@@ -109,10 +105,11 @@ public final class KubernetesCluster implements Cluster {
 
     @Override
     public void removePasswordLogin(final WorkspaceName workspace) {
-        if (this.client.secrets().inNamespace(workspace.namespace()).withName(PASSWORD_LOGIN).get() != null) {
-            try {
-                this.client.secrets().inNamespace(workspace.namespace()).withName(PASSWORD_LOGIN).delete();
-            } catch (final KubernetesClientException exception) {
+        // Deleted without reading first; a Secret that is gone already is no error.
+        try {
+            this.client.secrets().inNamespace(workspace.namespace()).withName(PASSWORD_LOGIN).delete();
+        } catch (final KubernetesClientException exception) {
+            if (exception.getCode() != 404) {
                 throw refused(workspace, exception);
             }
         }
@@ -128,6 +125,16 @@ public final class KubernetesCluster implements Cluster {
             create.get();
         } catch (final KubernetesClientException exception) {
             throw refused(workspace, exception);
+        }
+    }
+
+    private static void createUnlessKept(final WorkspaceName workspace, final Supplier<HasMetadata> create) {
+        try {
+            create.get();
+        } catch (final KubernetesClientException exception) {
+            if (exception.getCode() != 409) {
+                throw refused(workspace, exception);
+            }
         }
     }
 

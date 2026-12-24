@@ -89,3 +89,21 @@ Feature: workspace-provisioner
     When the studio's service account creates a deployment in the namespace "sql-gateway-composer"
     Then the cluster refuses it as forbidden
     And the cluster refuses the studio's service account the list of the secrets of the namespace "kube-system"
+
+  @id:scn~workspaces.workspace-provisioner-keep-the-studios-secrets-to-the-namespaces-of-workspaces~1
+  # Covers: req~provision-a-workspace-for-every-registered-account~1
+  # Needs: at
+  Scenario: Keep the studio's Secrets to the namespaces of workspaces
+    Given the namespace "sql-gateway-composer" keeps the Secret "gateway-login"
+    When the studio's service account reads, creates, and deletes a Secret in the namespaces "sql-gateway-composer" and "kube-system"
+    Then the cluster refuses each of them as forbidden
+    And the Secret "gateway-login" of the namespace "sql-gateway-composer" is unchanged
+
+  @id:scn~workspaces.workspace-provisioner-finish-a-workspace-an-earlier-studio-provisioned~1
+  # Covers: req~provision-a-workspace-for-every-registered-account~1
+  # Needs: at
+  Scenario: Finish a workspace an earlier studio provisioned
+    Given the workspace "fay" was provisioned with the rights of the earlier studio, which read Secrets
+    When the workspace provisioner runs again
+    Then no object of the namespace "ws-fay" changed
+    And a token of the client its namespace keeps still logs in through the gateway

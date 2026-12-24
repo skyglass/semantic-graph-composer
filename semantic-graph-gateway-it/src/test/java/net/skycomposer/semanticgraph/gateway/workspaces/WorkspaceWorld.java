@@ -67,7 +67,8 @@ public final class WorkspaceWorld {
             cluster.client().namespaces().resource(new NamespaceBuilder().withNewMetadata().withName(
                     StudioChart.RELEASE).endMetadata().build()).create();
             for (final HasMetadata object : chart.render(StudioChart.values())) {
-                if (Set.of("ServiceAccount", "ClusterRole", "ClusterRoleBinding").contains(object.getKind())) {
+                if (Set.of("ServiceAccount", "ClusterRole", "ClusterRoleBinding", "ValidatingAdmissionPolicy",
+                        "ValidatingAdmissionPolicyBinding").contains(object.getKind())) {
                     cluster.client().resource(object).create();
                 }
             }

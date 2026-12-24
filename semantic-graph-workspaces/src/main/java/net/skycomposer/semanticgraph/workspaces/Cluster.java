@@ -15,12 +15,8 @@ public interface Cluster {
     void ensureNetworkPolicy(WorkspaceName workspace);
 
     /**
-     * @param workspace the workspace
-     * @return whether its namespace keeps its client
-     */
-    boolean hasClient(WorkspaceName workspace);
-
-    /**
+     * Keeps the client in the workspace's namespace, unless the namespace keeps one already; that one stays as it is.
+     *
      * @param workspace the workspace
      * @param client    the client its namespace keeps
      */
