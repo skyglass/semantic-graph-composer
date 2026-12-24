@@ -47,6 +47,7 @@ translated into SQL and into Apache AGE's property graph, with Hibernate and Spr
 * GH-75, GH-77, GH-79: Register an Account and Keep Its Workspace to It (its three slices)
 * GH-83: Install the Workspace Studio with Its Helm Chart
 * GH-85: Narrow the Studio's Rights on Secrets
+* GH-87: Refuse Other Accounts at a Workspace's Address
 * GH-71: Run Only the Scenarios a Change Can Affect (with the test gateway started once per test JVM)
 
 ## Refactoring

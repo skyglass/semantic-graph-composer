@@ -83,6 +83,10 @@ spec:
               value: {{ required "database.applyLogin is the gateway's apply login" .Values.database.applyLogin | quote }}
             - name: STUDIO_DATABASE_TOKENGROUP
               value: {{ .Values.database.tokenGroup | quote }}
+            - name: STUDIO_GATE_STUDIOURL
+              value: {{ required "gate.studioUrl is the studio's own address as the browser reaches it" .Values.gate.studioUrl | quote }}
+            - name: STUDIO_GATE_SCHEME
+              value: {{ .Values.gate.scheme | quote }}
             - name: STUDIO_CLUSTER_GATEWAYNAMESPACE
               value: {{ .Values.cluster.gatewayNamespace | quote }}
             - name: STUDIO_CLUSTER_INGRESSNAMESPACE

@@ -1,0 +1,18 @@
+{{- if .Values.gate.middleware }}
+# The gate of the workspaces' addresses (refuse-other-accounts-at-a-workspaces-address): Traefik asks the studio before
+# it passes a request to a workspace's address; on 200 the gate's Cookie header replaces the request's, so the
+# application never receives the gate's cookie. A workspace's Ingress names it with the annotation
+# traefik.ingress.kubernetes.io/router.middlewares: <namespace>-<release>-gate@kubernetescrd.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include "workspace-studio.name" . }}-gate
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "workspace-studio.labels" . | nindent 4 }}
+spec:
+  forwardAuth:
+    address: http://{{ include "workspace-studio.name" . }}.{{ .Release.Namespace }}.svc.cluster.local/_studio/gate
+    authResponseHeaders:
+      - Cookie
+{{- end }}

@@ -45,7 +45,7 @@ class WorkspaceStudioChartIT {
         final List<HasMetadata> objects = chart.render(StudioChart.values());
         assertThat(objects).extracting(HasMetadata::getKind).containsExactlyInAnyOrder("ServiceAccount",
                 "ClusterRole", "ClusterRoleBinding", "Service", "Deployment", "ValidatingAdmissionPolicy",
-                "ValidatingAdmissionPolicyBinding");
+                "ValidatingAdmissionPolicyBinding", "Middleware");
         final Deployment deployment = (Deployment) objects.stream().filter(Deployment.class::isInstance).findFirst()
                 .orElseThrow();
         final Map<String, String> secrets = deployment.getSpec().getTemplate().getSpec().getContainers().get(0)
@@ -67,6 +67,17 @@ class WorkspaceStudioChartIT {
         final String rendered = io.fabric8.kubernetes.client.utils.Serialization.asYaml(policy);
         assertThat(rendered).contains("system:serviceaccount:workspace-studio:workspace-studio",
                 "semanticgraph.skycomposer.net/workspace", "CREATE", "DELETE", "secrets");
+    }
+
+    @Test
+    void asksTheStudiosGateBeforeAWorkspacesAddressAndReplacesTheCookies() {
+        final HasMetadata middleware = chart.render(StudioChart.values()).stream().filter(object -> object.getKind()
+                .equals("Middleware")).findFirst().orElseThrow();
+        assertThat(io.fabric8.kubernetes.client.utils.Serialization.asYaml(middleware)).contains(
+                "address: \"http://workspace-studio.workspace-studio.svc.cluster.local/_studio/gate\"", "- \"Cookie\"");
+        final Map<String, String> values = StudioChart.values();
+        values.remove("gate.studioUrl");
+        assertThat(chart.template(values).getStderr()).contains("gate.studioUrl is the studio's own address");
     }
 
     @Test

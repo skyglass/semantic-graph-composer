@@ -59,7 +59,7 @@ class WorkspaceStudioInstallationIT {
         network = Network.newNetwork();
         k3s = new GenericContainer<>(K3S).withPrivilegedMode(true).withNetwork(network).withNetworkAliases("k3s")
                 .withTmpFs(Map.of("/run", "", "/var/run", "")).withExposedPorts(6443).withCommand("server",
-                        "--disable=traefik,metrics-server,servicelb", "--tls-san=k3s", "--tls-san=localhost")
+                        "--disable=metrics-server,servicelb", "--tls-san=k3s", "--tls-san=localhost")
                 .waitingFor(Wait.forLogMessage(".*(Node controller sync successful|cpuset).*", 1)
                         .withStartupTimeout(Duration.ofMinutes(3)));
         k3s.start();
@@ -79,12 +79,91 @@ class WorkspaceStudioInstallationIT {
             cluster.secrets().inNamespace(StudioChart.RELEASE).resource(new SecretBuilder().withNewMetadata()
                     .withName(secret.getKey()).endMetadata().withStringData(secret.getValue()).build()).create();
         }
+        awaitTraefik();
         chart = new StudioChart(network, kubeconfig.replace("https://127.0.0.1:6443", "https://k3s:6443"));
         final Map<String, String> values = StudioChart.values();
         values.put("image.repository", IMAGE);
         values.put("keycloak.issuer", ISSUER);
         installed = chart.install(values);
+        if (installed.getExitCode() == 0) {
+            deployTheStandIn();
+        }
     }
+
+    /** k3s installs Traefik with its CRDs a while after the node is ready. */
+    private static void awaitTraefik() throws InterruptedException {
+        final long deadline = System.nanoTime() + Duration.ofMinutes(4).toNanos();
+        while (cluster.apiextensions().v1().customResourceDefinitions().withName("middlewares.traefik.io").get() == null
+                || cluster.pods().inNamespace("kube-system").withLabel("app.kubernetes.io/name", "traefik").list()
+                        .getItems().stream().noneMatch(pod -> pod.getStatus().getConditions().stream().anyMatch(
+                                condition -> condition.getType().equals("Ready") && condition.getStatus().equals(
+                                        "True")))) {
+            if (System.nanoTime() > deadline) {
+                throw new IllegalStateException("Traefik did not become ready in k3s");
+            }
+            Thread.sleep(2000);
+        }
+    }
+
+    /** An echo application at the workspace's address, until a workspace's own application is deployed. */
+    private static void deployTheStandIn() {
+        cluster.load(new java.io.ByteArrayInputStream(STAND_IN.getBytes(StandardCharsets.UTF_8))).serverSideApply();
+        cluster.apps().deployments().inNamespace("ws-gil").withName("stand-in").waitUntilReady(3,
+                java.util.concurrent.TimeUnit.MINUTES);
+    }
+
+    private static final String STAND_IN = """
+            apiVersion: v1
+            kind: Namespace
+            metadata:
+              name: ws-gil
+              labels:
+                semanticgraph.skycomposer.net/workspace: gil
+            ---
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata:
+              name: stand-in
+              namespace: ws-gil
+            spec:
+              selector:
+                matchLabels: {app: stand-in}
+              template:
+                metadata:
+                  labels: {app: stand-in}
+                spec:
+                  containers:
+                    - name: echo
+                      # traefik/whoami v1.11.0, pinned by its digest: it answers with the headers it received.
+                      image: docker.io/traefik/whoami@sha256:4f90b33ddca9c4d4f06527070d6e503b16d71016edea036842be2a84e60c91cb
+                      ports: [{containerPort: 80}]
+            ---
+            apiVersion: v1
+            kind: Service
+            metadata:
+              name: stand-in
+              namespace: ws-gil
+            spec:
+              selector: {app: stand-in}
+              ports: [{port: 80, targetPort: 80}]
+            ---
+            apiVersion: networking.k8s.io/v1
+            kind: Ingress
+            metadata:
+              name: stand-in
+              namespace: ws-gil
+              annotations:
+                traefik.ingress.kubernetes.io/router.middlewares: workspace-studio-workspace-studio-gate@kubernetescrd
+            spec:
+              rules:
+                - host: gil.apps.studio.example
+                  http:
+                    paths:
+                      - path: /
+                        pathType: Prefix
+                        backend:
+                          service: {name: stand-in, port: {number: 80}}
+            """;
 
     private static void importTheStudiosImage() throws IOException, InterruptedException {
         final Path jar;
@@ -127,6 +206,40 @@ class WorkspaceStudioInstallationIT {
         assertThat(installed.getExitCode()).as(installed.getStdout() + installed.getStderr()).isZero();
         assertThat(cluster.apps().deployments().inNamespace(StudioChart.RELEASE).withName(StudioChart.RELEASE).get()
                 .getStatus().getReadyReplicas()).isEqualTo(1);
+    }
+
+    @Test
+    void theWorkspacesAddressSendsABrowserToTheLoginAndRefusesAnyOtherClient() throws IOException,
+            InterruptedException {
+        assertThat(installed.getExitCode()).isZero();
+        final io.fabric8.kubernetes.api.model.Pod traefik = cluster.pods().inNamespace("kube-system").withLabel(
+                "app.kubernetes.io/name", "traefik").list().getItems().get(0);
+        try (LocalPortForward web = cluster.pods().inNamespace("kube-system").withName(traefik.getMetadata()
+                .getName()).portForward(8000)) {
+            String browser = "";
+            final long deadline = System.nanoTime() + Duration.ofMinutes(2).toNanos();
+            while (System.nanoTime() < deadline) {
+                browser = request(web.getLocalPort(), "text/html");
+                if (!browser.startsWith("HTTP/1.1 404")) {
+                    break;
+                }
+                Thread.sleep(2000);
+            }
+            assertThat(browser).startsWith("HTTP/1.1 302").containsIgnoringCase(
+                    "Location: http://studio.example/address-login?host=gil.apps.studio.example").doesNotContain(
+                            "Hostname:");
+            assertThat(request(web.getLocalPort(), "application/json")).startsWith("HTTP/1.1 401").doesNotContain(
+                    "Hostname:");
+        }
+    }
+
+    /** A request to the workspace's address through Traefik, by its host name, as a browser or another client. */
+    private static String request(final int port, final String accept) throws IOException {
+        try (java.net.Socket socket = new java.net.Socket("localhost", port)) {
+            socket.getOutputStream().write(("GET /orders HTTP/1.1\r\nHost: gil.apps.studio.example\r\nAccept: "
+                    + accept + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+            return new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        }
     }
 
     @Test

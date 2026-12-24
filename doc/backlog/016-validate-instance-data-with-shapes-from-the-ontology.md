@@ -39,6 +39,10 @@ Invalid demo instance data is refused by a shape derived from its ontology. The 
 * A policy shape (such as exactly one employee number or a pass mark of 70) belongs to the module that consumes the concept and names its owner, its date, and the condition to revisit it; the published ontology states no policy as an axiom (ADR-50). (maintainer, 2026-12-23)
 * The shape report and every answer mark a fact as stated, unknown (not recorded), or contradicting a rule; a missing fact is never reported as false or as a violation unless a shape requires it. (maintainer, 2026-12-23)
 
+* A placeholder (`N/A`, `None`, an empty field) in a typed attribute of raw data is kept as raw text with the shape's
+  message; it never becomes a typed default such as 0, and the validated graph has no value for it, answered as
+  unknown (GC2, maintainer, 2026-12-24).
+
 ## Tasks
 
 - [ ] Promote ADR-50 to draft with its evidence (policy shapes with their owners).

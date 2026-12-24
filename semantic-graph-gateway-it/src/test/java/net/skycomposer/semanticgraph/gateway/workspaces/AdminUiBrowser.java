@@ -22,6 +22,8 @@ final class AdminUiBrowser {
     private static final Pattern FORM = Pattern.compile("<form[^>]*id=\"kc-form-login\"[^>]*action=\"([^\"]+)\"");
     private final HttpClient http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
     private final Map<String, String> cookies = new LinkedHashMap<>();
+    /** Every {@code Set-Cookie} the browser received, with its attributes. */
+    final java.util.List<String> received = new java.util.ArrayList<>();
     private final String keycloak;
 
     /**
@@ -85,6 +87,7 @@ final class AdminUiBrowser {
             }
             final HttpResponse<String> answer = this.http.send(request.build(), HttpResponse.BodyHandlers.ofString());
             for (final String set : answer.headers().allValues("Set-Cookie")) {
+                this.received.add(set);
                 final String pair = set.split(";", 2)[0];
                 final int equals = pair.indexOf('=');
                 final String name = pair.substring(0, equals).strip();
