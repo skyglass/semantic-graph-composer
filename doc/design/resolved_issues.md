@@ -38,7 +38,11 @@
 * Bronze, Silver, and Gold layers on the StreamForge pipeline (maintainer, 2026-12-24): demo 2.7.1,
   `demonstrate-bronze-silver-and-gold-layers-on-the-streamforge-pipeline`, the six jobs of the Silver layer
   (deduplication, conformance, type casting, change history, key mapping, reference joins) on dirty data of three
-  sources, Gold reconciled with Silver, reprocessing proved by content hash.
+  sources, Gold reconciled with Silver, reprocessing proved by content hash; M1 to M4 (maintainer, 2026-12-24): a
+  schema per layer with its own grants, later each an exclusive replicable virtual schema with Gold on replicas, the
+  layers inside each data product (`demonstrate-a-semantic-data-mesh-of-the-reusable-ontology-modules`), and the
+  movie demo's row-hash comparison at the Bronze-Silver boundary
+  (`demonstrate-the-ingestion-pipeline-on-dated-versions-of-a-full-movie-dataset`).
 * One quoting function for every name in generated SQL (maintainer, 2026-12-24, H1; gap review Q1 to Q5):
   `quote-every-name-the-library-writes-into-its-sql`, ADR-52: configured role names stay plain lowercase, the apply
   login is checked, values are bound, the workspaces module uses PostgreSQL's dialect, and a source check.
