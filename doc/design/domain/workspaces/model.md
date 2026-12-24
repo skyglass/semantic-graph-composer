@@ -55,6 +55,7 @@ flowchart LR
 | Workspace provisioner | `WorkspaceProvisioner`, `DatabaseAdministrator` (`PostgresqlDatabaseAdministrator`), `Cluster` (`KubernetesCluster`), `WorkspaceQuota`, `WorkspaceClient` | `semantic-graph-workspaces` | IMPLEMENTED (GH-73, token login GH-77) |
 | Account, Member (registration at the first login) | `AccountRegistrar`, `Person`, `IdentityProvider` (`KeycloakIdentityProvider`) | `semantic-graph-workspaces` | IMPLEMENTED (GH-75) |
 | Admin UI (a person's own workspace) | `StudioApplication`, `StudioSecurity`, `StudioConfiguration`, `StudioSettings`, `WorkspaceController`, `AccountRegistration` | `semantic-graph-studio` | IMPLEMENTED (GH-79) |
+| Workspace application (token logins across renewals) | `GatewayClientProperties`, `WorkspaceTokenSupplier`, `GatewayTokenDataSource`, `SemanticGraphGatewayAutoConfiguration` | `semantic-graph-spring` | IMPLEMENTED (GH-81) |
 | Every other concept above | none yet | planned (`provision-a-workspace-for-every-registered-account`) | PLANNED |
 
 ## Error Codes

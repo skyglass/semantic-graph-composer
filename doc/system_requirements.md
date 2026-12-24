@@ -105,3 +105,4 @@ Needs: feat
 |  | [`req~deliver-a-workspace-request-with-an-ai-agent~1`](design/domain/workspaces/requirements/deliver-a-workspace-request-with-an-ai-agent/requirement.md) Deliver a Workspace Request with an AI Agent | `request-agent` |
 |  | [`req~keep-every-workspace-to-its-own-account~1`](design/domain/workspaces/requirements/keep-every-workspace-to-its-own-account/requirement.md) Keep Every Workspace to Its Own Account | `workspace-isolator` |
 |  | [`req~show-a-person-their-workspace~1`](design/domain/workspaces/requirements/show-a-person-their-workspace/requirement.md) Show a Person Their Workspace | `workspace-viewer` |
+|  | [`req~keep-a-workspace-applications-connections-alive~1`](design/domain/workspaces/requirements/keep-a-workspace-applications-connections-alive/requirement.md) Keep a Workspace Application's Connections Alive | `workspace-application` |

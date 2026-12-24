@@ -150,6 +150,26 @@ final class LocalKeycloak implements AutoCloseable {
     }
 
     /**
+     * @param client  a client of the realm
+     * @param changes the settings to change, such as {@code enabled} or {@code attributes}
+     */
+    @SuppressWarnings("unchecked")
+    void changeClient(final String client, final Map<String, Object> changes) {
+        final String id = get("/clients?clientId=" + encode(client)).path(0).path("id").asString();
+        final Map<String, Object> representation = JSON.convertValue(get("/clients/" + id), Map.class);
+        changes.forEach((name, value) -> {
+            if (value instanceof Map<?, ?> nested && representation.get(name) instanceof Map<?, ?> existing) {
+                final Map<String, Object> merged = new java.util.HashMap<>((Map<String, Object>) existing);
+                merged.putAll((Map<String, Object>) nested);
+                representation.put(name, merged);
+            } else {
+                representation.put(name, value);
+            }
+        });
+        admin("PUT", "/admin/realms/" + REALM + "/clients/" + id, representation, 204);
+    }
+
+    /**
      * @param path an admin path of the realm, such as {@code /groups}
      * @return the answer, which must be 200
      */
