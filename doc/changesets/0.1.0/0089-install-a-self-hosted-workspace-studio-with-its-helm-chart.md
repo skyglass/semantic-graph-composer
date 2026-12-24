@@ -1,4 +1,4 @@
-# Install a Self-Hosted Workspace Studio with Its Helm Chart
+# GH-83, GH-85, GH-87, GH-89 Install a Self-Hosted Workspace Studio with Its Helm Chart
 
 **Milestone:** OS-2
 

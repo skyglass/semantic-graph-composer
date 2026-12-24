@@ -72,6 +72,12 @@ public final class StudioChart implements AutoCloseable {
         values.put("database.user", "workspace_admin");
         values.put("database.applyLogin", "sgc_apply");
         values.put("database.existingSecret", "studio-database");
+        values.put("networkPolicy.egress[0].to[0].namespaceSelector.matchLabels.kubernetes\\.io/metadata\\.name",
+                "sql-gateway-composer");
+        values.put("networkPolicy.egress[0].ports[0].port", "5433");
+        values.put("networkPolicy.egress[1].to[0].ipBlock.cidr", "192.0.2.10/32");
+        values.put("networkPolicy.egress[1].ports[0].port", "8080");
+        values.put("networkPolicy.apiServer.cidr", "192.0.2.1/32");
         return values;
     }
 

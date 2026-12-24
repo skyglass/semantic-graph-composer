@@ -1,0 +1,56 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- if not .Values.networkPolicy.egress }}
+{{- fail "networkPolicy.egress names the peers the studio reaches outside the chart: Keycloak, the gateway, and the database" }}
+{{- end }}
+{{- if not .Values.networkPolicy.apiServer.cidr }}
+{{- fail "networkPolicy.apiServer.cidr is the address of the cluster's API server endpoint, which the provisioner reaches" }}
+{{- end }}
+# The studio's allowed traffic (keep-the-studio-and-every-workspace-to-their-allowed-traffic): every pod of the
+# release's namespace reaches only DNS, the cluster's API server, and the peers of networkPolicy.egress, and is reached
+# only from the ingress controller's namespace (and the nodes, for the kubelet's probes, when networkPolicy.nodeCidr is
+# set).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "workspace-studio.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "workspace-studio.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.cluster.ingressNamespace | quote }}
+        {{- with .Values.networkPolicy.nodeCidr }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: 8080
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - ipBlock:
+            cidr: {{ .Values.networkPolicy.apiServer.cidr | quote }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.networkPolicy.apiServer.port }}
+    {{- toYaml .Values.networkPolicy.egress | nindent 4 }}
+{{- end }}

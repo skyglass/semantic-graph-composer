@@ -48,6 +48,8 @@ translated into SQL and into Apache AGE's property graph, with Hibernate and Spr
 * GH-83: Install the Workspace Studio with Its Helm Chart
 * GH-85: Narrow the Studio's Rights on Secrets
 * GH-87: Refuse Other Accounts at a Workspace's Address
+* GH-89: Keep the Studio and Every Workspace to Their Allowed Traffic
+* GH-83, GH-85, GH-87, GH-89: Install a Self-Hosted Workspace Studio with Its Helm Chart (its four slices)
 * GH-71: Run Only the Scenarios a Change Can Affect (with the test gateway started once per test JVM)
 
 ## Refactoring

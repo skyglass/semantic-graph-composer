@@ -27,7 +27,14 @@
   provenance with distinct times, its program's version, and no local path (`separate-schema-instances-and-provenance-into-named-graphs`);
   placeholders kept raw, never a default (`validate-instance-data-with-shapes-from-the-ontology`); a question of
   unrelated patterns refused (`query-the-semantic-graph-from-spring-data-repositories`).
-* One quoting function for every name in generated SQL (maintainer, 2026-12-24, H1): `quote-every-name-the-library-writes-into-its-sql`, ADR-52.
+* MovieStreamForge, the StreamForge pipeline on dated versions of the full IMDb dataset (maintainer, 2026-12-24):
+  `demonstrate-the-ingestion-pipeline-on-dated-versions-of-a-full-movie-dataset`; MQ2 (maintainer, 2026-12-24): a demo
+  only, never in CI; MQ1, MQ3, and MQ4 open.
+* Batch, scheduled, and streaming ingestion workflows in the StreamForge demo (maintainer, 2026-12-24):
+  `demonstrate-a-data-ingestion-pipeline-on-a-video-streaming-platform`, steps 10 to 12.
+* One quoting function for every name in generated SQL (maintainer, 2026-12-24, H1; gap review Q1 to Q5):
+  `quote-every-name-the-library-writes-into-its-sql`, ADR-52: configured role names stay plain lowercase, the apply
+  login is checked, values are bound, the workspaces module uses PostgreSQL's dialect, and a source check.
 * Gap review of `keep-the-studio-and-every-workspace-to-their-allowed-traffic` (maintainer, 2026-12-24, T1 to T6).
 * Gap review of `refuse-other-accounts-at-a-workspaces-address` (maintainer, 2026-12-24, "confirm all", R1 to R6):
   a login per workspace address with a host-only cookie, no credential reaching the application, 401 without a

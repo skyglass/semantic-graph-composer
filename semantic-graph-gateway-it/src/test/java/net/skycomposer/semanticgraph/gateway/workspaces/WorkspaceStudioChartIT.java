@@ -45,7 +45,7 @@ class WorkspaceStudioChartIT {
         final List<HasMetadata> objects = chart.render(StudioChart.values());
         assertThat(objects).extracting(HasMetadata::getKind).containsExactlyInAnyOrder("ServiceAccount",
                 "ClusterRole", "ClusterRoleBinding", "Service", "Deployment", "ValidatingAdmissionPolicy",
-                "ValidatingAdmissionPolicyBinding", "Middleware");
+                "ValidatingAdmissionPolicyBinding", "Middleware", "NetworkPolicy");
         final Deployment deployment = (Deployment) objects.stream().filter(Deployment.class::isInstance).findFirst()
                 .orElseThrow();
         final Map<String, String> secrets = deployment.getSpec().getTemplate().getSpec().getContainers().get(0)
@@ -78,6 +78,46 @@ class WorkspaceStudioChartIT {
         final Map<String, String> values = StudioChart.values();
         values.remove("gate.studioUrl");
         assertThat(chart.template(values).getStderr()).contains("gate.studioUrl is the studio's own address");
+    }
+
+    @Test
+    void keepsTheStudiosNamespaceToDnsTheApiServerAndItsNamedPeers() {
+        final io.fabric8.kubernetes.api.model.networking.v1.NetworkPolicy policy = chart.render(StudioChart.values())
+                .stream().filter(io.fabric8.kubernetes.api.model.networking.v1.NetworkPolicy.class::isInstance).map(
+                        io.fabric8.kubernetes.api.model.networking.v1.NetworkPolicy.class::cast).findFirst()
+                .orElseThrow();
+        assertThat(policy.getSpec().getPodSelector().getMatchLabels()).isNullOrEmpty();
+        assertThat(policy.getSpec().getPolicyTypes()).containsExactly("Ingress", "Egress");
+        assertThat(policy.getSpec().getIngress()).singleElement().satisfies(rule -> {
+            assertThat(rule.getFrom()).singleElement().satisfies(peer -> assertThat(peer.getNamespaceSelector()
+                    .getMatchLabels()).containsEntry("kubernetes.io/metadata.name", "ingress"));
+            assertThat(rule.getPorts()).singleElement().satisfies(port -> assertThat(port.getPort().getIntVal())
+                    .isEqualTo(8080));
+        });
+        assertThat(policy.getSpec().getEgress()).hasSize(4);
+        assertThat(policy.getSpec().getEgress().get(0).getTo().get(0).getPodSelector().getMatchLabels())
+                .containsEntry("k8s-app", "kube-dns");
+        assertThat(policy.getSpec().getEgress().get(1).getTo().get(0).getIpBlock().getCidr()).isEqualTo(
+                "192.0.2.1/32");
+        assertThat(policy.getSpec().getEgress().get(1).getPorts().get(0).getPort().getIntVal()).isEqualTo(6443);
+        assertThat(policy.getSpec().getEgress().get(2).getTo().get(0).getNamespaceSelector().getMatchLabels())
+                .containsEntry("kubernetes.io/metadata.name", "sql-gateway-composer");
+        assertThat(policy.getSpec().getEgress().get(3).getTo().get(0).getIpBlock().getCidr()).isEqualTo(
+                "192.0.2.10/32");
+    }
+
+    @Test
+    void refusesToRenderThePolicyWithoutItsPeersOrTheApiServer() {
+        final Map<String, String> withoutPeers = StudioChart.values();
+        withoutPeers.keySet().removeIf(name -> name.startsWith("networkPolicy.egress"));
+        assertThat(chart.template(withoutPeers).getStderr()).contains("networkPolicy.egress names the peers");
+        final Map<String, String> withoutApi = StudioChart.values();
+        withoutApi.remove("networkPolicy.apiServer.cidr");
+        assertThat(chart.template(withoutApi).getStderr()).contains("networkPolicy.apiServer.cidr is the address");
+        final Map<String, String> off = new java.util.HashMap<>(withoutPeers);
+        off.remove("networkPolicy.apiServer.cidr");
+        off.put("networkPolicy.enabled", "false");
+        assertThat(chart.render(off)).extracting(HasMetadata::getKind).doesNotContain("NetworkPolicy");
     }
 
     @Test

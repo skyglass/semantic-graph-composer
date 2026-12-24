@@ -46,7 +46,23 @@ gate:
 
 cluster:
   gatewayNamespace: sql-gateway-composer
+  # The namespace of the cluster's ingress controller, the only one that reaches the studio and a workspace
+  # (kube-system in k3s, whose Traefik runs there).
   ingressNamespace: ingress
+
+networkPolicy:
+  # Renders the NetworkPolicy <release> that keeps the studio's namespace to its allowed traffic.
+  enabled: true
+  # The peers outside the chart the studio reaches, as NetworkPolicy egress rules (required): Keycloak, the gateway,
+  # and the database, each by a namespace selector or an IP block, with its ports.
+  egress: []
+  # The cluster's API server as a network policy sees it: its endpoint's address (kubectl get endpoints kubernetes),
+  # not the address of the kubernetes Service (required).
+  apiServer:
+    cidr: ""
+    port: 6443
+  # The nodes' addresses, for the kubelet's probes, where the network policy controller does not admit them itself.
+  nodeCidr: ""
 
 # Extra entries of the pod's /etc/hosts, for addresses the cluster's DNS does not know.
 hostAliases: []
