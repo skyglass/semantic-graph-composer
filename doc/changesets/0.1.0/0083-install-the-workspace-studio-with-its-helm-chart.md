@@ -63,7 +63,8 @@ the provisioner needs and no default secret.
 
 * The ClusterRole lets the studio get, create, and delete a Secret by its name in any namespace, the gateway's too,
   since a workspace's namespace does not exist before the provisioner creates it. Narrowing it (creating without
-  reading first, or a role per workspace bound when its namespace is created) is a proposal for the maintainer.
+  reading first, or a role per workspace bound when its namespace is created) goes to
+  `narrow-the-studios-rights-on-secrets` (020.0.3.4), with both measures (maintainer, 2026-12-24).
 
 ## Trace Targets
 
