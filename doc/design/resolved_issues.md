@@ -22,6 +22,9 @@
 
 ## Handed over to backlog issues
 
+* Gap review of `narrow-the-studios-rights-on-secrets` (maintainer, 2026-12-24, "confirm all", N1 to N4): an
+  admission policy on the workspace label instead of a RoleBinding per workspace; delete-or-gone and create-or-kept;
+  the upgrade from the chart of GH-83.
 * Gap review of GH-83 (maintainer, 2026-12-24, "confirm all", G0 to G10): the umbrella
   `register-an-account-and-keep-its-workspace-to-it` closed with its three slices; the installation split into
   `install-the-workspace-studio-with-its-helm-chart`, `refuse-other-accounts-at-a-workspaces-address`, and
