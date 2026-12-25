@@ -32,7 +32,7 @@ import net.skycomposer.semanticgraph.model.change.ChangeKind;
 import net.skycomposer.semanticgraph.model.change.ModelChange;
 import net.skycomposer.semanticgraph.model.change.ModelChangeStep;
 import net.skycomposer.semanticgraph.model.change.ModelVersion;
-import net.skycomposer.semanticgraph.sql.postgresql.PostgresqlDatabase;
+import net.skycomposer.semanticgraph.sql.spi.SqlDatabases;
 import net.skycomposer.semanticgraph.sql.spi.SqlDatabase;
 
 /**
@@ -58,11 +58,11 @@ public final class ModelReleases {
     private static final char BYTE_ORDER_MARK = (char) 0xFEFF;
     private static final Pattern MIGRATION_FILE = Pattern.compile("V([0-9]+)__semantic_graph_([0-9]+)_([0-9]+)\\.sql");
     private static final JsonMapper JSON = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
-    private static final SqlDatabase DATABASE = new PostgresqlDatabase();
 
     private final Path resources;
     private final Path classes;
     private final String release;
+    private final SqlDatabase database;
 
     /**
      * @param resources the resources of the application's sources, which keep the released files
@@ -70,9 +70,41 @@ public final class ModelReleases {
      * @param release   the application's release, its version without {@code -SNAPSHOT}
      */
     public ModelReleases(final Path resources, final Path classes, final String release) {
+        this(resources, classes, release, SqlDatabases.choose(SqlDatabases.onTheClassPath(
+                ModelReleases.class.getClassLoader()), "", Optional::empty));
+    }
+
+    /**
+     * @param resources the resources of the application's sources, which keep the released files
+     * @param classes   the compiled classes, which receive them
+     * @param release   the application's release, its version without {@code -SNAPSHOT}
+     * @param database  the plugin that writes the migrations
+     */
+    public ModelReleases(final Path resources, final Path classes, final String release, final SqlDatabase database) {
         this.resources = resources;
         this.classes = classes;
         this.release = release.replaceFirst("-SNAPSHOT$", "");
+        this.database = database;
+    }
+
+    /**
+     * Records the database the migrations are generated for, in the sources and the compiled classes, so the
+     * application refuses to start on another one (`E-SGR-SPR-31`).
+     */
+    // [impl -> dsn~sql-generated-by-a-module-per-database~1]
+    public void recordTheDatabase() {
+        for (final Path root : List.of(this.resources, this.classes)) {
+            final Path record = root.resolve(SqlDatabases.BUILT_FOR);
+            final String content = this.database.product() + "\n";
+            try {
+                if (!Files.isRegularFile(record) || !Files.readString(record).equals(content)) {
+                    Files.createDirectories(record.getParent());
+                    Files.writeString(record, content);
+                }
+            } catch (final IOException exception) {
+                throw new UncheckedIOException(exception);
+            }
+        }
     }
 
     /**
@@ -152,7 +184,7 @@ public final class ModelReleases {
         final ModelChange change = ModelChange.between(base.map(ReleasedModel::model).orElse(SemanticModel.empty()),
                 compiled);
         final int releasedGeneration = base.map(ReleasedModel::generation).orElse(SqlDatabase.SCHEMA_GENERATION);
-        final List<String> schemaChange = DATABASE.schemaChange(change, Optional.empty(), releasedGeneration,
+        final List<String> schemaChange = this.database.schemaChange(change, Optional.empty(), releasedGeneration,
                 SqlDatabase.SCHEMA_GENERATION);
         // A newer schema generation of an unchanged model still needs its migration: a compatible version (ADR-39).
         final ChangeKind kind = change.kind() == ChangeKind.UNCHANGED && releasedGeneration < SqlDatabase.SCHEMA_GENERATION
@@ -165,7 +197,7 @@ public final class ModelReleases {
         final Optional<String> nextName = released && (base.isEmpty() || !schemaChange.isEmpty())
                 ? Optional.of(migrationName(migrations(this.resources).size() - pending.size() + 1, next))
                 : Optional.empty();
-        final Optional<String> nextScript = nextName.map(name -> DATABASE.migration(change, next, releasedGeneration,
+        final Optional<String> nextScript = nextName.map(name -> this.database.migration(change, next, releasedGeneration,
                 SqlDatabase.SCHEMA_GENERATION));
         problems.addAll(rewritesOfApplied(pending, applied, nextName, nextScript));
         if (!problems.isEmpty()) {
@@ -391,12 +423,12 @@ public final class ModelReleases {
         for (final ReleasedModel model : earlier) {
             final ModelVersion version = model.modelVersion();
             final ModelChange change = ModelChange.between(previous, model.model());
-            final boolean migrates = previous.concepts().isEmpty() || !DATABASE.schemaChange(change, Optional.empty(),
+            final boolean migrates = previous.concepts().isEmpty() || !this.database.schemaChange(change, Optional.empty(),
                     previousGeneration, model.generation()).isEmpty();
             final Optional<Path> file = migrations(this.resources).stream()
                     .filter(migration -> version.equals(versionOf(migration))).findFirst();
             // [impl -> dsn~released-models-keep-their-schema-generation~1]
-            final String expected = DATABASE.migration(change, version, previousGeneration, model.generation());
+            final String expected = this.database.migration(change, version, previousGeneration, model.generation());
             if (migrates) {
                 number++;
             }

@@ -25,7 +25,6 @@ import net.skycomposer.semanticgraph.hibernate.SemanticGraphHibernateProperties;
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.SemanticModels;
 import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
-import net.skycomposer.semanticgraph.sql.postgresql.PostgresqlDatabase;
 import net.skycomposer.semanticgraph.sql.spi.SqlDatabase;
 
 /**
@@ -48,11 +47,19 @@ public class SemanticGraphAutoConfiguration {
         return SemanticModels.load(resourceLoader.getClassLoader());
     }
 
-    /** @return the module that generates the SQL of the database behind the gateway (ADR-33) */
+    /**
+     * @param resourceLoader the application's resource loader, whose class path has the database plugins
+     * @param properties     the settings: {@code semantic-graph.database}
+     * @param dataSource     the application's data source, asked for its database only when several plugins are found
+     * @return the plugin that generates the SQL of the application's database (ADR-33)
+     */
     @Bean
     @ConditionalOnMissingBean
-    public SqlDatabase semanticGraphSqlDatabase() {
-        return new PostgresqlDatabase();
+    // [impl -> dsn~sql-generated-by-a-module-per-database~1]
+    public SqlDatabase semanticGraphSqlDatabase(final ResourceLoader resourceLoader,
+            final SemanticGraphProperties properties, final ObjectProvider<DataSource> dataSource) {
+        return DatabasePlugins.choose(resourceLoader.getClassLoader(), properties.database(),
+                Optional.ofNullable(dataSource.getIfAvailable()));
     }
 
     /**

@@ -28,6 +28,12 @@ In practice:
 * **No ORM needed.** The library's own repository saves and finds the annotated aggregates through the gateway.
   Aggregates marked `@AsynchronousWrites` are written with the gateway's `/* sgc: async */` marker and an idempotency
   key, buffered, and applied in batches.
+* **Knowing, deciding, and acting kept apart.** A language model may interpret a request and propose a query or a
+  command, but it never holds the authority to act: the ontology defines what things mean, the database behind the
+  gateway holds the authoritative facts, the semantic model's rules, the permissions its annotations give the caller's roles, and
+  then the caller's database rights decide whether a proposal may run, and the repositories run it through the gateway and report its outcome (ADR-55, maintainer,
+  2026-12-25; `ask-the-semantic-graph-in-natural-language`,
+  `let-a-language-model-propose-a-command-the-library-checks-and-runs`).
 * **Spec-driven.** Backlog acceptance criteria become Gherkin scenarios, Cucumber proves them, and OpenFastTrace
   traces every requirement, decision, and scenario to the code.
 

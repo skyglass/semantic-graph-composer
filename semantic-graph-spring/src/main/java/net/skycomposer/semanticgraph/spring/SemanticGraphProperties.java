@@ -12,15 +12,19 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param async      the settings of asynchronous writes, {@code semantic-graph.async.*}
  * @param connection the connection the data source must reach, {@code gateway} or {@code database}; empty to let the
  *                   library tell it at start; pass it to {@link SemanticGraphRepositories#connection(String)} (ADR-53)
+ * @param database   the database whose plugin generates the SQL, such as {@code PostgreSQL}; empty to take the only
+ *                   plugin on the class path, or the database the connection reports when there are several
  */
 @ConfigurationProperties("semantic-graph")
-public record SemanticGraphProperties(String schema, String graph, Async async, String connection) {
+public record SemanticGraphProperties(String schema, String graph, Async async, String connection,
+        String database) {
     /** Applies the defaults. */
     public SemanticGraphProperties {
         schema = schema == null ? "" : schema;
         graph = graph == null || graph.isBlank() ? "semantic_graph" : graph;
         async = async == null ? new Async(null) : async;
         connection = connection == null ? "" : connection;
+        database = database == null ? "" : database;
     }
 
     /**

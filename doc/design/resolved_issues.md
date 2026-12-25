@@ -41,6 +41,24 @@
   backlog, and the sections the earlier reviews added to the movie and data mesh demos are removed with them.
 * Issue 020 waits for the first green installation run, with a rendering check of the host's values (maintainer,
   2026-12-24, N1 to N4): `provision-a-workspace-for-every-registered-account`.
+* Roles and permissions declared in annotations, checked by the library before the database's grants (maintainer,
+  2026-12-25): `declare-roles-and-permissions-of-aggregates-in-annotations` (016.4); `let-a-language-model-propose-a-command-the-library-checks-and-runs` and
+  ADR-55 check them first.
+* Review of an article on governed enterprise agents (maintainer, 2026-12-25): knowing, deciding, and acting kept apart
+  (ADR-55, README.md and AGENTS.md); a language model's proposed command checked and run by the library
+  (`let-a-language-model-propose-a-command-the-library-checks-and-runs`, 023.2); every fact of an answer labelled
+  stored, derived, or proposed (`answer-with-graph-facts-and-their-provenance`); an owner for every ontology module
+  (`publish-one-ontology-module-per-bounded-context`). Already covered: several ontology modules (005.2 to 005.2.2),
+  versioned and checked ontologies (005.2, 005.3), a model that cannot fall behind the code. Not adopted: a separate
+  policy engine.
+* Pre-merge check of PR #98 (maintainer, 2026-12-25): `run-the-driving-example-on-the-databases-own-driver` names
+  its five gateway-only cases, reuses the setup of GH-95, and runs in `daily-ci.yml`; `release-a-database-plugin-from-a-repository-of-its-own`
+  raises `SqlDatabase.SPI_VERSION` on a breaking change; the umbrella lists 011.1.2.1.
+* The example on the database's own driver split (maintainer, 2026-12-25, G4):
+  `run-the-driving-example-on-the-databases-own-driver` (011.1.2.1), without the contract kit, in the daily build.
+* Consumers read the event tables (maintainer, 2026-12-25, P1 (b)): `run-several-applications-of-one-account-together-in-a-business-process` stays in OS-2 with
+  `demonstrate-the-workspace-studio-with-a-repository-per-account` and `demonstrate-the-planning-patterns`; its consumers
+  read the event tables by position, and `handle-the-change-events-of-every-table-of-a-replicable-schema` writes its change events into generated change tables.
 * Pre-merge review of PR #96 (maintainer, 2026-12-25): ADR-16, the README, and AGENTS.md name the second connection
   (C1, C2); `find-and-choose-the-sql-generation-of-the-database-as-a-plugin` chooses the plugin by a build parameter
   and at run time, refuses a run-time database other than the build's, takes its SPI version from a compiled constant,

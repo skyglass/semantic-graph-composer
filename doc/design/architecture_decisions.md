@@ -444,15 +444,20 @@ semantic query (`SemanticQuery`, `QueryPath`, `GraphQuery`) and the naming of ta
 library: it enforces more than an ORM does (every column of the model, every marker, every parameter bound), and
 databases without an ORM, such as Exasol, are served the same way. An ORM such as Hibernate is an optional adapter on
 top (ADR-17). A native analytical query of the application is checked against the model at build time: one
-`SELECT`, only tables and columns of the model, every value a named parameter (`E-SGR-SQL-1` to `-5`). Until
-`load-the-sql-generation-of-each-database-as-a-plugin`, a client depends on the module of its database directly; that
-issue finds the modules with `ServiceLoader` on the client's class path, and they may be built in repositories of
-their own.
+`SELECT`, only tables and columns of the model, every value a named parameter (`E-SGR-SQL-1` to `-5`). The modules
+are plugins, found with `ServiceLoader` on the client's class path and on the build plugin's (GH-97): the build chooses
+by the `database` parameter of its goals or the only plugin there and records the database with the migrations; the
+application chooses by `semantic-graph.database`, the only plugin, or the product its connection reports, and refuses
+a database other than the recorded one; a plugin names the version of `semantic-graph-sql-spi` it was compiled
+against (`SqlDatabase.SPI_VERSION`, copied into its class by the compiler). Plugins may later be built in repositories
+of their own (`release-a-database-plugin-from-a-repository-of-its-own`).
 
 Evidence (GH-13): the relational schema, the SQL and graph queries, the migration, and the native-query check come
 from `PostgresqlDatabase` through `SqlDatabase`; `SqlModulesArchitectureTest` fails either SQL module that depends on
 an ORM; `NativeQueryCheckTest` and `SqlArtifactsTest` prove the check and the migration; the scenarios of
-`relational-schema-migrator` apply the migration and run a native query through a real gateway.
+`relational-schema-migrator` apply the migration and run a native query through a real gateway. GH-97: the scenarios
+of `database-plugin-chooser`, `DatabasePluginOfTheBuildTest`, and the auto-configuration test choose and refuse
+plugins.
 
 Status: draft
 
@@ -1156,6 +1161,29 @@ Status: proposed
 
 Covers:
 - `constr~one-semantic-model-for-every-store~1`
+
+#### ADR-55: A language model proposes, the library decides and acts
+`dsn~a-language-model-proposes-the-library-decides-and-acts~1`
+
+A language model is an interface of the semantic graph, never its system of record or its authority: it receives the
+ontology's vocabulary and a person's request and returns a proposal, a `SemanticQuery` or a command on one aggregate,
+as data constrained by a schema generated from the semantic model (maintainer, 2026-12-25). The library decides: it
+validates the proposal against the model, its shapes, its governance policies, and the permissions its annotations
+give the asking person's roles (`declare-roles-and-permissions-of-aggregates-in-annotations`), runs it only with the database rights of that person, a command only after that person approves it or a policy allows it without approval,
+and acts through the repositories and the gateway with an idempotency key; the gateway's outcome (taken, refused,
+unknown) is the check of what happened. Every fact an answer shows is labelled stored, derived (by a rule and its
+version), or proposed by the model, and a proposal is never shown as a fact. The checks run in the library, never as
+rules in the database (`no business logic in the database`, maintainer, 2026-12-25).
+
+Considered: letting the model write SQL or call the repositories itself (rejected: its non-deterministic choices would
+act with the application's rights, unchecked); a separate policy engine (rejected: the model's rules and the database's
+grants already decide, and a second rule store would drift from the model).
+
+Status: proposed
+
+Covers:
+- `constr~one-semantic-model-for-every-store~1`
+- `constr~sql-gateway-composer-as-the-database~1`
 
 #### ADR-54: Change events of every table from the transaction log
 `dsn~change-events-of-every-table-from-the-transaction-log~1`

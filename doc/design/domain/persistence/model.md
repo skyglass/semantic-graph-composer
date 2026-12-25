@@ -12,6 +12,7 @@ The terms are defined in the [glossary](../glossary.md); the requirements are li
 | Hibernate settings | `SemanticGraphHibernateProperties` | semantic-graph-hibernate | IMPLEMENTED |
 | Spring Boot configuration | `SemanticGraphAutoConfiguration`, `SemanticGraphTemplate` | semantic-graph-spring | IMPLEMENTED |
 | Aggregate repository | `SemanticGraphRepositories`, `SemanticGraphRepository` | semantic-graph-spring | IMPLEMENTED |
+| Database plugin | `SqlDatabases`, `DatabasePlugins`, `SqlArtifacts#database`, `ModelReleases#recordTheDatabase`, `semantic-graph-sql-postgresql/src/main/resources/META-INF/services/net.skycomposer.semanticgraph.sql.spi.SqlDatabase` | semantic-graph-sql-spi, semantic-graph-spring, semantic-graph-maven-plugin, semantic-graph-sql-postgresql | IMPLEMENTED (GH-97) |
 | Connection kind | `ConnectionKind`, `SemanticGraphRepositories#connection`, `SemanticGraphProperties` | semantic-graph-spring | IMPLEMENTED (GH-95) |
 | Next step | `NextStep`, `SemanticGraphException.nextStep()` | semantic-graph-model | IMPLEMENTED |
 | Append-only aggregate | `@Aggregate(appendOnly = true)`, `Concept.appendOnly`, `SemanticGraphRepositories.appendOnly` | semantic-graph-spring, semantic-graph-annotations, semantic-graph-model | IMPLEMENTED |

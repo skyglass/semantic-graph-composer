@@ -34,6 +34,7 @@
 | Asynchronous write | a write that SQL Gateway Composer answers once it is durable in its write log and applies later in a batch |
 | Aggregate version | the number of saves of an aggregate, 1 after its first; every save writes the version it loaded plus one (`@AggregateVersion`) |
 | Idempotency key | the key a transaction of asynchronous writes is sent with, `<Aggregate>:<identity>:<version>`; the gateway applies a resend with the same key once |
+| Database plugin | the module that generates one database's SQL, found on the class path of the application and of the build, and chosen by the configured database, the only plugin there, or the database the connection reports |
 | Connection kind | which connection a data source reaches: SQL Gateway Composer, or the database itself through its own driver, on which every aggregate is written synchronously |
 | Aggregate repository | the library's own way to save, find, and delete an aggregate without an ORM (`SemanticGraphRepository`) |
 | SQL Gateway Composer | the reference project: a scalable SQL gateway with buffered asynchronous writes, Raft, and a transaction log in S3-compatible storage |

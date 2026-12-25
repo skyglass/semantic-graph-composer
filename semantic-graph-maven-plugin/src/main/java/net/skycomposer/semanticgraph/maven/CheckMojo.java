@@ -22,6 +22,13 @@ import net.skycomposer.semanticgraph.test.specification.SpecificationCheck;
  */
 @Mojo(name = "check", defaultPhase = LifecyclePhase.PROCESS_CLASSES, threadSafe = true)
 public class CheckMojo extends AbstractMojo {
+    /**
+     * The database whose plugin generates the SQL, such as {@code PostgreSQL}; empty to take the only plugin on the
+     * plugin's class path (ADR-33).
+     */
+    @Parameter(property = "semanticGraph.database", defaultValue = "")
+    private String database;
+
     /** The folder of the backlog issues. */
     @Parameter(defaultValue = "${project.basedir}/doc/backlog", required = true)
     private File backlog;
@@ -68,8 +75,12 @@ public class CheckMojo extends AbstractMojo {
         } else {
             getLog().info("No backlog at " + this.backlog + ": the specification check is skipped.");
         }
-        problems.addAll(SqlArtifacts.checkNativeQueries(SqlArtifacts.compiledModel(this.classesDirectory.toPath()),
-                this.queries.toPath()));
+        try {
+            problems.addAll(SqlArtifacts.checkNativeQueries(SqlArtifacts.compiledModel(
+                    this.classesDirectory.toPath()), this.queries.toPath(), SqlArtifacts.database(this.database)));
+        } catch (final net.skycomposer.semanticgraph.model.SemanticGraphException exception) {
+            problems.add(exception.getMessage());
+        }
         if (!problems.isEmpty()) {
             throw new MojoFailureException(String.join("\n", problems));
         }
