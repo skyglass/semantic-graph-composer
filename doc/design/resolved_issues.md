@@ -41,6 +41,9 @@
   backlog, and the sections the earlier reviews added to the movie and data mesh demos are removed with them.
 * Issue 020 waits for the first green installation run, with a rendering check of the host's values (maintainer,
   2026-12-24, N1 to N4): `provision-a-workspace-for-every-registered-account`.
+* Consumers read the event tables (maintainer, 2026-12-25, P1 (b)): `run-several-applications-of-one-account-together-in-a-business-process` stays in OS-2 with
+  `demonstrate-the-workspace-studio-with-a-repository-per-account` and `demonstrate-the-planning-patterns`; its consumers
+  read the event tables by position, and `handle-the-change-events-of-every-table-of-a-replicable-schema` writes its change events into generated change tables.
 * Pre-merge review of PR #96 (maintainer, 2026-12-25): ADR-16, the README, and AGENTS.md name the second connection
   (C1, C2); `find-and-choose-the-sql-generation-of-the-database-as-a-plugin` chooses the plugin by a build parameter
   and at run time, refuses a run-time database other than the build's, takes its SPI version from a compiled constant,
