@@ -41,6 +41,11 @@
   backlog, and the sections the earlier reviews added to the movie and data mesh demos are removed with them.
 * Issue 020 waits for the first green installation run, with a rendering check of the host's values (maintainer,
   2026-12-24, N1 to N4): `provision-a-workspace-for-every-registered-account`.
+* Database plugins split (maintainer, 2026-12-25, A1 to A5): `load-the-sql-generation-of-each-database-as-a-plugin`
+  into the direct connection (011.1.1), finding and choosing the plugin (011.1.2), and a plugin of its own repository
+  (011.1.3, OS-4, after the publication); the migrations come from the `migration` goal; the Hibernate adapter is not
+  in the list; the gateway is told from the database by a probe. From a handoff (HB1, HB2): the movie demo stages
+  outside the log, and a business process follows `retried_as` of a retried dead letter.
 * One quoting function for every name in generated SQL (maintainer, 2026-12-24, H1; gap review Q1 to Q5):
   `quote-every-name-the-library-writes-into-its-sql`, ADR-52: configured role names stay plain lowercase, the apply
   login is checked, values are bound, the workspaces module uses PostgreSQL's dialect, and a source check.
