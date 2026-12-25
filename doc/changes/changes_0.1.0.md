@@ -52,6 +52,7 @@ translated into SQL and into Apache AGE's property graph, with Hibernate and Spr
 * GH-83, GH-85, GH-87, GH-89: Install a Self-Hosted Workspace Studio with Its Helm Chart (its four slices)
 * GH-91: Quote Every Name the Library Writes into Its SQL
 * GH-93: Trace Every Concept from Specification to Code
+* GH-95: Switch Between the Gateway and the Database's Own Driver by the JDBC URL
 * GH-71: Run Only the Scenarios a Change Can Affect (with the test gateway started once per test JVM)
 
 ## Refactoring

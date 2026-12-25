@@ -74,6 +74,24 @@ public class RepositoryThroughTheGatewaySteps {
     /** The time a deletion of the scenarios chose once, as the application's clock would. */
     private static final Instant DELETED_AT = Instant.parse("2026-12-22T09:00:00Z");
 
+    /** The system property a suite sets to run the scenarios on the database's own driver (ADR-53). */
+    static final String CONNECTION = "semantic-graph.it.connection";
+
+    /**
+     * @param schema a test schema
+     * @return its data source on the connection of the running suite: the gateway's PostgreSQL protocol, or the
+     *         database's own driver when the suite runs the scenarios of both connections there
+     */
+    static javax.sql.DataSource connection(final TestSchema schema) {
+        return "database".equals(System.getProperty(CONNECTION)) ? schema.databaseDataSource()
+                : schema.postgresqlDataSource();
+    }
+
+    /** @return the gateway leased for the scenarios of this package */
+    static GatewayEnvironment gateway() {
+        return gateway;
+    }
+
     @BeforeAll
     public static void leaseTheGateway() {
         gateway = GatewayEnvironment.acquire(GatewayEnvironment.gatewayJar(System.getProperty(
@@ -96,7 +114,7 @@ public class RepositoryThroughTheGatewaySteps {
     @Before
     public void openASession() throws SQLException {
         this.schema = gateway.isolated("repository");
-        this.session = new RecordingDataSource(this.schema.postgresqlDataSource());
+        this.session = new RecordingDataSource(connection(this.schema));
     }
 
     @After
@@ -112,7 +130,7 @@ public class RepositoryThroughTheGatewaySteps {
         assertThat(List.of(payment, wallet)).containsExactly("Payment", "Wallet");
         add(RepositoryModels.payment("paymentId", "amount", Datatype.DECIMAL));
         add(RepositoryModels.wallet());
-        this.otherSession = new RecordingDataSource(this.schema.postgresqlDataSource());
+        this.otherSession = new RecordingDataSource(connection(this.schema));
         this.otherRepositories = new SemanticGraphRepositories(this.otherSession.dataSource(),
                 this.model, new PostgresqlDatabase(), Optional.of(this.schema.schema()), Wallet.class,
                 Payment.class).guardVersions();
@@ -476,7 +494,7 @@ public class RepositoryThroughTheGatewaySteps {
 
     private SemanticGraphRepositories otherInstance() throws SQLException {
         if (this.otherSession == null) {
-            this.otherSession = new RecordingDataSource(this.schema.postgresqlDataSource());
+            this.otherSession = new RecordingDataSource(connection(this.schema));
         }
         return new SemanticGraphRepositories(this.otherSession.dataSource(), this.model, new PostgresqlDatabase(),
                 Optional.of(this.schema.schema()), Customer.class, Payment.class, Wallet.class, Receipt.class, Member.class)
