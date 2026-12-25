@@ -41,6 +41,9 @@
   backlog, and the sections the earlier reviews added to the movie and data mesh demos are removed with them.
 * Issue 020 waits for the first green installation run, with a rendering check of the host's values (maintainer,
   2026-12-24, N1 to N4): `provision-a-workspace-for-every-registered-account`.
+* Roles and permissions declared in annotations, checked by the library before the database's grants (maintainer,
+  2026-12-25): `declare-roles-and-permissions-of-aggregates-in-annotations` (016.4); `let-a-language-model-propose-a-command-the-library-checks-and-runs` and
+  ADR-55 check them first.
 * Review of an article on governed enterprise agents (maintainer, 2026-12-25): knowing, deciding, and acting kept apart
   (ADR-55, README.md and AGENTS.md); a language model's proposed command checked and run by the library
   (`let-a-language-model-propose-a-command-the-library-checks-and-runs`, 023.2); every fact of an answer labelled

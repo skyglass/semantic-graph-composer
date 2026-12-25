@@ -29,8 +29,8 @@ graph theory, based on ontology models, with the domain-driven composer's ideas:
   experiments in this phase (`semantic-graph-hibernate`, maintainer, 2026-12-17).
 * **Knowing, deciding, and acting kept apart.** A language model may interpret a request and propose a query or a
   command, but it never holds the authority to act: the ontology defines what things mean, the database behind the
-  gateway holds the authoritative facts, the semantic model's rules and the caller's database rights decide whether a
-  proposal may run, and the repositories run it through the gateway and report its outcome (ADR-55, maintainer,
+  gateway holds the authoritative facts, the semantic model's rules, the permissions its annotations give the caller's roles, and
+  then the caller's database rights decide whether a proposal may run, and the repositories run it through the gateway and report its outcome (ADR-55, maintainer,
   2026-12-25; `ask-the-semantic-graph-in-natural-language`,
   `let-a-language-model-propose-a-command-the-library-checks-and-runs`).
 * **Spec-driven.** Backlog acceptance criteria become Gherkin scenarios; the domain model is derived from them;

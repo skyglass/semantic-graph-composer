@@ -1168,8 +1168,8 @@ Covers:
 A language model is an interface of the semantic graph, never its system of record or its authority: it receives the
 ontology's vocabulary and a person's request and returns a proposal, a `SemanticQuery` or a command on one aggregate,
 as data constrained by a schema generated from the semantic model (maintainer, 2026-12-25). The library decides: it
-validates the proposal against the model, its shapes, and its governance policies, runs it only with the database
-rights of the person who asked, a command only after that person approves it or a policy allows it without approval,
+validates the proposal against the model, its shapes, its governance policies, and the permissions its annotations
+give the asking person's roles (`declare-roles-and-permissions-of-aggregates-in-annotations`), runs it only with the database rights of that person, a command only after that person approves it or a policy allows it without approval,
 and acts through the repositories and the gateway with an idempotency key; the gateway's outcome (taken, refused,
 unknown) is the check of what happened. Every fact an answer shows is labelled stored, derived (by a rule and its
 version), or proposed by the model, and a proposal is never shown as a fact. The checks run in the library, never as
