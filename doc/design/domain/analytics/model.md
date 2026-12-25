@@ -48,11 +48,11 @@ Derived from the scenarios of `domain-event-recorder`, in Money Trail's words (`
 
 | Domain element | Java | Module | Status |
 |---|---|---|---|
-| Event table | `RelationalSchemaTranslator`, `Names.eventTable` | semantic-graph-sql-postgresql | IMPLEMENTED |
+| Event table | `RelationalSchemaTranslator`, `Names.eventTable` | semantic-graph-sql-postgresql, semantic-graph-model | IMPLEMENTED |
 | Event row | `AggregateStatements.recordEvent` | semantic-graph-sql-spi | IMPLEMENTED |
-| Events registered on the aggregate | `@RegisteredEvents`, `SemanticGraphRepository` | semantic-graph-spring | IMPLEMENTED |
+| Events registered on the aggregate | `@RegisteredEvents`, `SemanticGraphRepository` | semantic-graph-spring, semantic-graph-annotations | IMPLEMENTED |
 | Recording time | `@RecordedAt` | semantic-graph-annotations | IMPLEMENTED |
 | Closing event | `SemanticGraphRepository.delete` | semantic-graph-spring | IMPLEMENTED |
-| Schema generation | `SqlDatabase.SCHEMA_GENERATION`, `ModelReleases.ReleasedModel` | semantic-graph-sql-spi | IMPLEMENTED |
+| Schema generation | `SqlDatabase.SCHEMA_GENERATION`, `ModelReleases.ReleasedModel` | semantic-graph-sql-spi, semantic-graph-maven-plugin | IMPLEMENTED |
 | Checkpoint | none yet | planned | PLANNED |
 | History table | none yet | planned | PLANNED |

@@ -16,7 +16,9 @@ import net.skycomposer.semanticgraph.test.specification.SpecificationCheck;
  * Checks, after compiling, that the project's scenarios cover every acceptance criterion and competency question of its
  * backlog in the words of its domain model ({@code derive-scenarios-from-backlog-acceptance-criteria}), and that every
  * native analytical query names only tables and columns of the compiled semantic model, with every value a bound
- * parameter (ADR-33).
+ * parameter (ADR-33), and that the domain models and the compiled semantic model list the same concepts, members, and
+ * rules, and every implemented row of a Code Mapping names types and paths that exist
+ * ({@code trace-every-concept-from-specification-to-code}).
  */
 @Mojo(name = "check", defaultPhase = LifecyclePhase.PROCESS_CLASSES, threadSafe = true)
 public class CheckMojo extends AbstractMojo {
@@ -40,9 +42,26 @@ public class CheckMojo extends AbstractMojo {
     @Parameter(defaultValue = "${project.build.outputDirectory}", required = true)
     private File classesDirectory;
 
+    /** The project's folder, against which the paths and modules of a Code Mapping are read. */
+    @Parameter(defaultValue = "${project.basedir}", readonly = true, required = true)
+    private File basedir;
+
     @Override
     public void execute() throws MojoFailureException {
         final List<String> problems = new ArrayList<>();
+        final List<java.nio.file.Path> present = this.models.stream().map(File::toPath).filter(java.nio.file.Files::isRegularFile)
+                .toList();
+        final List<String> unreadable = new ArrayList<>();
+        final List<DomainModel> read = present.stream().map(model -> DomainModelReader.read(model,
+                this.basedir.toPath().relativize(model.toAbsolutePath()), unreadable)).toList();
+        if (unreadable.isEmpty() && !read.isEmpty()) {
+            problems.addAll(SemanticTrace.compare(read, SqlArtifacts.compiledModel(this.classesDirectory.toPath())));
+        }
+        problems.addAll(unreadable);
+        for (final java.nio.file.Path model : present) {
+            problems.addAll(SemanticTrace.codeMapping(model, this.basedir.toPath().relativize(model.toAbsolutePath()),
+                    this.basedir.toPath()));
+        }
         if (this.backlog.isDirectory()) {
             problems.addAll(SpecificationCheck.of(this.backlog.toPath(), this.scenarios.toPath(),
                     this.models.stream().map(File::toPath).toArray(java.nio.file.Path[]::new)).problems());
@@ -54,6 +73,7 @@ public class CheckMojo extends AbstractMojo {
         if (!problems.isEmpty()) {
             throw new MojoFailureException(String.join("\n", problems));
         }
-        getLog().info("The specification covers its backlog, and the native queries are in the words of the model.");
+        getLog().info("The specification covers its backlog, the native queries are in the words of the model, and the "
+                + "domain models and the compiled semantic model agree.");
     }
 }

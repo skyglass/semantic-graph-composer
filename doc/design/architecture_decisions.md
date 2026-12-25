@@ -872,7 +872,18 @@ Needs: impl, utest
 The root build runs OpenFastTrace over `doc/` and every module in `verify` and fails on any defect. Requirements need
 scenarios; implemented scenarios need `at`; draft decisions need `impl` and `utest`; constraints need decisions.
 
-Status: proposed
+The trace from the specification to the code goes past the trace items (GH-93): the `check` goal of
+`semantic-graph-maven-plugin` fails when the domain models and the compiled semantic model list different concepts,
+members, relationships, or rules (`E-SGR-GEN-9`, `E-SGR-GEN-10`), and when a row of a Code Mapping breaks its grammar
+or an implemented row names a type or path its modules do not have (`E-SGR-GEN-11`, `E-SGR-GEN-12`).
+
+Evidence (GH-93): the root build's OpenFastTrace run in `verify`; `SemanticTrace` with `SemanticTraceTest` (the
+library's own six Code Mappings included) and the scenarios of `semantic-trace-checker`; Money Trail's build passes
+the check.
+
+Status: draft
+
+Needs: impl, utest
 
 Covers:
 - `constr~spec-driven-development~1`

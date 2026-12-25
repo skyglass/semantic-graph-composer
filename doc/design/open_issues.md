@@ -12,18 +12,6 @@
   subscribers, a replicable virtual schema based on a PostgreSQL schema, reads routed to subscribers, several gateway
   instances, a read-only login of a consumer on a replica, and a way to ask how far a replica is behind.
 
-* The six jobs of a Silver layer declared on a replicable virtual schema (`project-the-silver-layer-from-the-event-log`, E4,
-  maintainer, 2026-12-24): a declaration the gateway knows, such as `WITH SILVER (...)` of `CREATE EXCLUSIVE
-  REPLICABLE VIRTUAL SCHEMA` or `ALTER ... ADD PROJECTION`, as an entry of the log, so every replica and every replay
-  switches rules at the same position; checked deterministic when declared; its version recorded with every
-  checkpoint; a replica or a replay without it refused. Until then the rules are the schema's triggers and functions
-  from the client's migrations (E5), which the hidden-non-determinism check must accept when deterministic. It also
-  needs the transaction's acceptance time inside a rule (SQ2).
-
-* Bronze partitions of several instances (`demonstrate-parallel-bronze-ingestion-through-several-gateway-instances`,
-  P5, maintainer, 2026-12-24): to show each instance's intake as a Bronze partition, the demo needs the gateway to report
-  which instance and intake batch a transaction came through, and the log position it was given.
-
 * The Keycloak plugin's library in the gateway's jar (GF-4, 2026-12-23): `sgc-gateway` declares `nimbus-jose-jwt`
   with test scope, which overrides the compile scope it has through `sgc-identity-keycloak`, so the packaged jar
   0.1.2 has the plugin without the library and the gateway ends at start with `NoClassDefFoundError:

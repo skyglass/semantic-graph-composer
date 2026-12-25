@@ -71,6 +71,15 @@ fails the build with an error such as:
 E-SGR-MOD-2: The aggregate 'Customer' (com.example.shop.Customer) has no identity. Mitigation: Annotate exactly one field with @Identity.
 ```
 
+When the project generates its model from `doc/model.md` with `semantic-graph-maven-plugin`, its `check` goal also
+compares that domain model with the compiled one, so the two never drift: a concept, member, relationship, or rule
+of `model.md` that no class declares fails the build, and so does one that a hand-written subclass annotates but
+`model.md` does not list. An implemented row of a Code Mapping table must name types and paths that exist:
+
+```text
+E-SGR-GEN-10: The annotated class com.example.shop.Customer declares the member discount of Customer, which no domain model lists. Mitigation: Add it to the domain model's Concepts table or Rules, or remove its annotation.
+```
+
 Without `@Ontology`, the namespace is `urn:semantic-graph:<package>#`, or the processor options
 `-Asemanticgraph.namespace=<iri>` and `-Asemanticgraph.prefix=<prefix>`.
 

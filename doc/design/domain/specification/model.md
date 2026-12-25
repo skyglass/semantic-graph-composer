@@ -19,4 +19,4 @@ scenario, a link to a criterion or question that does not exist, and a concept o
 |---|---|---|---|
 | Scenario vocabulary check | `SpecificationCheck` | semantic-graph-test | IMPLEMENTED |
 | Specification layout check | `SpecificationLayout` | semantic-graph-test | IMPLEMENTED |
-| Semantic trace check | none yet | planned | PLANNED |
+| Semantic trace check | `SemanticTrace`, `CheckMojo`; tests `SemanticTraceTest`, `SemanticTraceCheckerSteps` | `semantic-graph-maven-plugin` | IMPLEMENTED (GH-93) |
