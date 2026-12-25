@@ -1162,6 +1162,29 @@ Status: proposed
 Covers:
 - `constr~one-semantic-model-for-every-store~1`
 
+#### ADR-55: A language model proposes, the library decides and acts
+`dsn~a-language-model-proposes-the-library-decides-and-acts~1`
+
+A language model is an interface of the semantic graph, never its system of record or its authority: it receives the
+ontology's vocabulary and a person's request and returns a proposal, a `SemanticQuery` or a command on one aggregate,
+as data constrained by a schema generated from the semantic model (maintainer, 2026-12-25). The library decides: it
+validates the proposal against the model, its shapes, and its governance policies, runs it only with the database
+rights of the person who asked, a command only after that person approves it or a policy allows it without approval,
+and acts through the repositories and the gateway with an idempotency key; the gateway's outcome (taken, refused,
+unknown) is the check of what happened. Every fact an answer shows is labelled stored, derived (by a rule and its
+version), or proposed by the model, and a proposal is never shown as a fact. The checks run in the library, never as
+rules in the database (`no business logic in the database`, maintainer, 2026-12-25).
+
+Considered: letting the model write SQL or call the repositories itself (rejected: its non-deterministic choices would
+act with the application's rights, unchecked); a separate policy engine (rejected: the model's rules and the database's
+grants already decide, and a second rule store would drift from the model).
+
+Status: proposed
+
+Covers:
+- `constr~one-semantic-model-for-every-store~1`
+- `constr~sql-gateway-composer-as-the-database~1`
+
 #### ADR-54: Change events of every table from the transaction log
 `dsn~change-events-of-every-table-from-the-transaction-log~1`
 

@@ -41,6 +41,13 @@
   backlog, and the sections the earlier reviews added to the movie and data mesh demos are removed with them.
 * Issue 020 waits for the first green installation run, with a rendering check of the host's values (maintainer,
   2026-12-24, N1 to N4): `provision-a-workspace-for-every-registered-account`.
+* Review of an article on governed enterprise agents (maintainer, 2026-12-25): knowing, deciding, and acting kept apart
+  (ADR-55, README.md and AGENTS.md); a language model's proposed command checked and run by the library
+  (`let-a-language-model-propose-a-command-the-library-checks-and-runs`, 023.2); every fact of an answer labelled
+  stored, derived, or proposed (`answer-with-graph-facts-and-their-provenance`); an owner for every ontology module
+  (`publish-one-ontology-module-per-bounded-context`). Already covered: several ontology modules (005.2 to 005.2.2),
+  versioned and checked ontologies (005.2, 005.3), a model that cannot fall behind the code. Not adopted: a separate
+  policy engine.
 * Pre-merge check of PR #98 (maintainer, 2026-12-25): `run-the-driving-example-on-the-databases-own-driver` names
   its five gateway-only cases, reuses the setup of GH-95, and runs in `daily-ci.yml`; `release-a-database-plugin-from-a-repository-of-its-own`
   raises `SqlDatabase.SPI_VERSION` on a breaking change; the umbrella lists 011.1.2.1.
