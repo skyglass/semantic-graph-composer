@@ -24,6 +24,11 @@ public final class PostgresqlDatabase implements SqlDatabase {
     }
 
     @Override
+    public int spiVersion() {
+        return SPI_VERSION;
+    }
+
+    @Override
     public SqlDialect dialect() {
         return this.dialect;
     }

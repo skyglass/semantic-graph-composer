@@ -38,6 +38,18 @@ transaction manager of its own.
 
 The data source reaches the gateway's PostgreSQL port, the one on which the gateway reads its write markers (RI-10).
 
+### The database's plugin
+
+The SQL module of the database (`new PostgresqlDatabase()` above) is a plugin of the library, found on the class
+path. With Spring Boot, inject the `SqlDatabase` bean: the auto-configuration chooses the plugin of
+`semantic-graph.database`, else the only plugin on the class path, else the plugin of the database the connection
+reports. The build chooses the same way, by the `database` parameter of `semantic-graph-maven-plugin`'s goals
+(`-DsemanticGraph.database=PostgreSQL`) or its only plugin, and records the database in
+`META-INF/semantic-graph/releases/database` with the migrations; commit that file with them. An application that
+starts on another database is refused (`E-SGR-SPR-31`), as are a database without a plugin (`E-SGR-SQL-11`), two
+plugins for one database (`E-SGR-SQL-12`), and a plugin built against another version of `semantic-graph-sql-spi`
+(`E-SGR-SQL-10`).
+
 ### The database's own driver instead of the gateway
 
 The same application also runs on PostgreSQL's own JDBC driver straight to the database, for a local run or a test
@@ -355,6 +367,7 @@ class SaveWithItsNextStep {
 | `E-SGR-SPR-28` | The setting semantic-graph.connection names one connection, and the data source reaches the other. | Point the JDBC URL at the <configured connection>, or set semantic-graph.connection to <the reached connection> (or leave it out). | `FIX_DEPLOYMENT` |
 | `E-SGR-SPR-29` | The setting semantic-graph.connection is neither gateway nor database. | Set it to gateway or database, or leave it out to let the library tell the connection at start. | `FIX_DEPLOYMENT` |
 | `E-SGR-SPR-30` | The repositories cannot tell their connection: the data source gives no connection at start. | Check the data source's JDBC URL, login, and network, and start the application again once it connects. | `FIX_DEPLOYMENT` |
+| `E-SGR-SPR-31` | The migrations were generated for one database, and the application starts on another. | Generate the migrations for the database the application uses (the migration goal's parameter database), or set semantic-graph.database to the database they were generated for. | `FIX_DEPLOYMENT` |
 | `E-SGR-SPR-22` | The aggregate has a value that its attribute does not allow; nothing was sent. | Set <attribute> to one of <values>, or add the value to the attribute's allowed values in a new version of the semantic model. | `FIX_INPUT` |
 | `E-SGR-SQL-1` | A native query cannot be read as SQL. | Write one SELECT statement in the SQL of PostgreSQL. | none (the build) |
 | `E-SGR-SQL-2` | A native query is not a SELECT. | Write the aggregates through the library; a native query only reads. | none (the build) |
@@ -365,3 +378,6 @@ class SaveWithItsNextStep {
 | `E-SGR-SQL-7` | The version guard of the table refused a write of a deleted aggregate's tombstone, or an insert of its identity; the client reads it as `E-SGR-SPR-19`. | Find what is stored; give a new aggregate a new identity. | `FIND_AGAIN` |
 | `E-SGR-SQL-8` | A native query reads a table that keeps deleted aggregates as tombstones without leaving them out. | Add the condition deleted_at IS NULL for the table <table>, or name its column deleted_at where the query means deleted aggregates. | none (the build) |
 | `E-SGR-SQL-9` | The trigger of an append-only aggregate's table refused an update or delete; the client reads it as `E-SGR-SPR-20`. | Record a new aggregate that names the one it corrects. | `FIX_INPUT` |
+| `E-SGR-SQL-10` | The chosen plugin was built against another version of semantic-graph-sql-spi than the library's. | Use a release of the plugin built for this library's semantic-graph-sql-spi, or the library's release the plugin was built for. | `FIX_DEPLOYMENT` |
+| `E-SGR-SQL-11` | No plugin on the class path generates the SQL of the database. | Add the plugin of the database as a dependency of the application and of semantic-graph-maven-plugin, or set semantic-graph.database to the database of a plugin on the class path. | `FIX_DEPLOYMENT` |
+| `E-SGR-SQL-12` | The class path has two plugins for one database. | Keep one plugin of the database on the class path: remove the other dependency. | `FIX_DEPLOYMENT` |

@@ -444,15 +444,20 @@ semantic query (`SemanticQuery`, `QueryPath`, `GraphQuery`) and the naming of ta
 library: it enforces more than an ORM does (every column of the model, every marker, every parameter bound), and
 databases without an ORM, such as Exasol, are served the same way. An ORM such as Hibernate is an optional adapter on
 top (ADR-17). A native analytical query of the application is checked against the model at build time: one
-`SELECT`, only tables and columns of the model, every value a named parameter (`E-SGR-SQL-1` to `-5`). Until
-`load-the-sql-generation-of-each-database-as-a-plugin`, a client depends on the module of its database directly; that
-issue finds the modules with `ServiceLoader` on the client's class path, and they may be built in repositories of
-their own.
+`SELECT`, only tables and columns of the model, every value a named parameter (`E-SGR-SQL-1` to `-5`). The modules
+are plugins, found with `ServiceLoader` on the client's class path and on the build plugin's (GH-97): the build chooses
+by the `database` parameter of its goals or the only plugin there and records the database with the migrations; the
+application chooses by `semantic-graph.database`, the only plugin, or the product its connection reports, and refuses
+a database other than the recorded one; a plugin names the version of `semantic-graph-sql-spi` it was compiled
+against (`SqlDatabase.SPI_VERSION`, copied into its class by the compiler). Plugins may later be built in repositories
+of their own (`release-a-database-plugin-from-a-repository-of-its-own`).
 
 Evidence (GH-13): the relational schema, the SQL and graph queries, the migration, and the native-query check come
 from `PostgresqlDatabase` through `SqlDatabase`; `SqlModulesArchitectureTest` fails either SQL module that depends on
 an ORM; `NativeQueryCheckTest` and `SqlArtifactsTest` prove the check and the migration; the scenarios of
-`relational-schema-migrator` apply the migration and run a native query through a real gateway.
+`relational-schema-migrator` apply the migration and run a native query through a real gateway. GH-97: the scenarios
+of `database-plugin-chooser`, `DatabasePluginOfTheBuildTest`, and the auto-configuration test choose and refuse
+plugins.
 
 Status: draft
 

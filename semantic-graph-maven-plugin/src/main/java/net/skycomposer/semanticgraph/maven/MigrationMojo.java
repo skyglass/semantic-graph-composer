@@ -29,6 +29,13 @@ public class MigrationMojo extends AbstractMojo {
     private File resourcesDirectory;
 
     /**
+     * The database whose plugin generates the SQL, such as {@code PostgreSQL}; empty to take the only plugin on the
+     * plugin's class path (ADR-33).
+     */
+    @Parameter(property = "semanticGraph.database", defaultValue = "")
+    private String database;
+
+    /**
      * The application's release: the files of this release are written again while it is the same, the files of every
      * earlier release never.
      */
@@ -37,8 +44,13 @@ public class MigrationMojo extends AbstractMojo {
 
     @Override
     public void execute() throws MojoFailureException {
-        final ModelReleases releases = new ModelReleases(this.resourcesDirectory.toPath(),
-                this.classesDirectory.toPath(), this.release);
+        final ModelReleases releases;
+        try {
+            releases = new ModelReleases(this.resourcesDirectory.toPath(), this.classesDirectory.toPath(),
+                    this.release, SqlArtifacts.database(this.database));
+        } catch (final net.skycomposer.semanticgraph.model.SemanticGraphException exception) {
+            throw new MojoFailureException(exception.getMessage(), exception);
+        }
         try {
             final SemanticModel compiled = SqlArtifacts.compiledModel(this.classesDirectory.toPath());
             final Map<String, List<String>> uses = DeprecatedUses.scan(compiled, this.classesDirectory.toPath(),
@@ -51,6 +63,7 @@ public class MigrationMojo extends AbstractMojo {
                     + ") in " + model + "."), () -> getLog().info("The semantic model is the one already released: "
                             + "no migration to write."));
             outcome.migration().ifPresent(migration -> getLog().info("Wrote the migration " + migration + "."));
+            releases.recordTheDatabase();
         } catch (final ModelReleaseException exception) {
             exception.problems().forEach(getLog()::error);
             throw new MojoFailureException("The semantic model cannot be released: " + exception.problems().size()

@@ -9,11 +9,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.SemanticModels;
-import net.skycomposer.semanticgraph.sql.postgresql.PostgresqlDatabase;
+import net.skycomposer.semanticgraph.sql.spi.SqlDatabases;
 import net.skycomposer.semanticgraph.sql.spi.SqlDatabase;
 
 /**
@@ -25,8 +26,6 @@ public final class SqlArtifacts {
     public static final String MIGRATIONS = "db/migration/semanticgraph";
     /** Where the native analytical queries are, one {@code <name>.sql} each, on the class path. */
     public static final String QUERIES = "semanticgraph/queries";
-
-    private static final SqlDatabase DATABASE = new PostgresqlDatabase();
 
     private SqlArtifacts() {
     }
@@ -46,11 +45,33 @@ public final class SqlArtifacts {
     }
 
     /**
+     * @param configured the database the build generates for, the parameter {@code database} of the goals; blank to
+     *                   take the only plugin on the build's class path
+     * @return the plugin that generates its SQL (ADR-33)
+     */
+    // [impl -> dsn~sql-generated-by-a-module-per-database~1]
+    public static SqlDatabase database(final String configured) {
+        return SqlDatabases.choose(SqlDatabases.onTheClassPath(SqlArtifacts.class.getClassLoader()), configured,
+                Optional::empty);
+    }
+
+    /**
      * @param model   the semantic model
      * @param queries the folder of the native queries; a missing folder has none
      * @return every problem of every query, in the order of their names
      */
     public static List<String> checkNativeQueries(final SemanticModel model, final Path queries) {
+        return checkNativeQueries(model, queries, database(""));
+    }
+
+    /**
+     * @param model    the semantic model
+     * @param queries  the folder of the native queries; a missing folder has none
+     * @param database the plugin of the database
+     * @return every problem of every query, in the order of their names
+     */
+    public static List<String> checkNativeQueries(final SemanticModel model, final Path queries,
+            final SqlDatabase database) {
         final List<String> problems = new ArrayList<>();
         if (!Files.isDirectory(queries)) {
             return problems;
@@ -58,7 +79,7 @@ public final class SqlArtifacts {
         try (Stream<Path> files = Files.list(queries)) {
             for (final Path query : files.filter(file -> file.toString().endsWith(".sql")).sorted().toList()) {
                 final String name = query.getFileName().toString().replaceFirst("\\.sql$", "");
-                problems.addAll(DATABASE.checkNativeQuery(model, name, Files.readString(query)));
+                problems.addAll(database.checkNativeQuery(model, name, Files.readString(query)));
             }
         } catch (final IOException exception) {
             throw new UncheckedIOException(exception);

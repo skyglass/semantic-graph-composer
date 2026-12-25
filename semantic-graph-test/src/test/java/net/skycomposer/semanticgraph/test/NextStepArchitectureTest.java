@@ -26,6 +26,8 @@ class NextStepArchitectureTest {
     private static final Set<String> RUN_TIME = Set.of("SPR", "HIB", "TRN", "WSP");
     /** The codes of the database's triggers, raised while the application runs. */
     private static final Set<String> TRIGGERS = Set.of("E-SGR-SQL-6", "E-SGR-SQL-7", "E-SGR-SQL-9");
+    /** The codes of the choice of the database's plugin, raised at the build and at the application's start too. */
+    private static final Set<String> PLUGIN_CHOICE = Set.of("E-SGR-SQL-10", "E-SGR-SQL-11", "E-SGR-SQL-12");
 
     // [utest -> dsn~errors-with-codes-and-mitigations~1]
     @Test
@@ -40,7 +42,8 @@ class NextStepArchitectureTest {
                 final Matcher matcher = CODE.matcher(Files.readString(file));
                 while (matcher.find()) {
                     final String code = matcher.group(1);
-                    (RUN_TIME.contains(matcher.group(2)) || TRIGGERS.contains(code) ? runTime : build).add(code);
+                    (RUN_TIME.contains(matcher.group(2)) || TRIGGERS.contains(code) || PLUGIN_CHOICE.contains(code)
+                            ? runTime : build).add(code);
                 }
             }
         }

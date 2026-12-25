@@ -35,7 +35,7 @@ import net.skycomposer.semanticgraph.model.NextStep;
 class UserGuideSnippetsTest {
     private static final Path PAGE = Path.of("../doc/user-guide/aggregate-repository.md");
     private static final List<Path> SOURCES = List.of(Path.of("../semantic-graph-spring/src/main/java"),
-            Path.of("../semantic-graph-sql-postgresql/src/main/java"));
+            Path.of("../semantic-graph-sql-postgresql/src/main/java"), Path.of("../semantic-graph-sql-spi/src/main/java"));
     private static final Pattern JAVA = Pattern.compile("```java\\n(.*?)```", Pattern.DOTALL);
     private static final Pattern TYPE = Pattern.compile("^(public )?(record|class|interface|enum) ", Pattern.MULTILINE);
     private static final Pattern CODE = Pattern.compile("E-SGR-(SPR|SQL)-\\d+");

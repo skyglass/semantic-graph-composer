@@ -34,8 +34,20 @@ public interface SqlDatabase {
      */
     int GUARDS_GENERATION = 4;
 
+    /**
+     * The version of this interface. A plugin implements {@link #spiVersion()} by returning this constant, which the
+     * compiler copies into the plugin's class, so the plugin names the version it was built against.
+     */
+    int SPI_VERSION = 1;
+
     /** @return the database product, as its JDBC driver names it, such as {@code PostgreSQL} */
     String product();
+
+    /**
+     * @return the version of this interface the plugin was built against: {@code return SqlDatabase.SPI_VERSION;},
+     *         compiled into the plugin, never computed at run time
+     */
+    int spiVersion();
 
     /** @return the column types and quoting of the database */
     SqlDialect dialect();

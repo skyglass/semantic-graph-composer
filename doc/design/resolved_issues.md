@@ -41,6 +41,8 @@
   backlog, and the sections the earlier reviews added to the movie and data mesh demos are removed with them.
 * Issue 020 waits for the first green installation run, with a rendering check of the host's values (maintainer,
   2026-12-24, N1 to N4): `provision-a-workspace-for-every-registered-account`.
+* The example on the database's own driver split (maintainer, 2026-12-25, G4):
+  `run-the-driving-example-on-the-databases-own-driver` (011.1.2.1), without the contract kit, in the daily build.
 * Consumers read the event tables (maintainer, 2026-12-25, P1 (b)): `run-several-applications-of-one-account-together-in-a-business-process` stays in OS-2 with
   `demonstrate-the-workspace-studio-with-a-repository-per-account` and `demonstrate-the-planning-patterns`; its consumers
   read the event tables by position, and `handle-the-change-events-of-every-table-of-a-replicable-schema` writes its change events into generated change tables.

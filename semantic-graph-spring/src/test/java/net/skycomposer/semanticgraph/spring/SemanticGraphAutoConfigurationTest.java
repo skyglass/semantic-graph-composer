@@ -57,6 +57,13 @@ class SemanticGraphAutoConfigurationTest {
                 .getBean(SemanticGraphProperties.class).async().deadline()).isEqualTo(java.time.Duration.ofSeconds(2)));
     }
 
+    // [utest -> dsn~sql-generated-by-a-module-per-database~1]
+    @Test
+    void choosesThePluginOfTheConfiguredDatabase() {
+        this.runner.withPropertyValues("semantic-graph.database=postgresql").run(context -> assertThat(context
+                .getBean(SqlDatabase.class).product()).isEqualTo("PostgreSQL"));
+    }
+
     // [utest -> dsn~the-databases-own-driver-as-a-second-connection~1]
     @Test
     void bindsTheConfiguredConnectionEmptyByDefault() {
