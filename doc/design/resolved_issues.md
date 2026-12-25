@@ -41,6 +41,11 @@
   backlog, and the sections the earlier reviews added to the movie and data mesh demos are removed with them.
 * Issue 020 waits for the first green installation run, with a rendering check of the host's values (maintainer,
   2026-12-24, N1 to N4): `provision-a-workspace-for-every-registered-account`.
+* Event handlers on change events of every table (maintainer, 2026-12-25): `handle-the-change-events-of-every-table-of-a-replicable-schema` (014.2, OS-3), the gateway's
+  log translated into one stream of change events per table and delivered to `@EventHandler` methods once per handler,
+  ADR-54 proposed; the gateway's answers (a handoff): no client reader of the log yet, entries keep their statements
+  with parameters, the processed mark deduplicates, the library owns the consumer groups; the reader is a note for the
+  gateway.
 * Database plugins split (maintainer, 2026-12-25, A1 to A5): `load-the-sql-generation-of-each-database-as-a-plugin`
   into the direct connection (011.1.1), finding and choosing the plugin (011.1.2), and a plugin of its own repository
   (011.1.3, OS-4, after the publication); the migrations come from the `migration` goal; the Hibernate adapter is not

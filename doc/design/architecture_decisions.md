@@ -1157,6 +1157,20 @@ Status: proposed
 Covers:
 - `constr~one-semantic-model-for-every-store~1`
 
+#### ADR-54: Change events of every table from the transaction log
+`dsn~change-events-of-every-table-from-the-transaction-log~1`
+
+An application reacts to committed changes only through change events the library translates from the gateway's
+transaction log, one stream per table of a replicable schema, typed by the semantic model, and delivered to annotated
+event handlers in the application, once per handler through a processed mark in the handler's transaction (maintainer,
+2026-12-25, `handle-the-change-events-of-every-table-of-a-replicable-schema`). Only applied entries become change events; a statement the library cannot translate stops
+its group instead of being skipped. No trigger or function in the database reacts to a change.
+
+Status: proposed
+
+Covers:
+- `constr~sql-gateway-composer-as-the-database~1`
+
 #### ADR-53: The database's own driver as a second connection
 `dsn~the-databases-own-driver-as-a-second-connection~1`
 

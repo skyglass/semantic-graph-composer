@@ -12,6 +12,14 @@
   subscribers, a replicable virtual schema based on a PostgreSQL schema, reads routed to subscribers, several gateway
   instances, a read-only login of a consumer on a replica, and a way to ask how far a replica is behind.
 
+* A reader of a replicable schema's log for a client (`handle-the-change-events-of-every-table-of-a-replicable-schema`, maintainer, 2026-12-25): the library's
+  event handlers need to read an exclusive replicable schema's log by position, with each entry's position, acceptance
+  time, transaction ID, idempotency key, statements with their parameters and pinned values, and whether the reference
+  applied it (a dead letter never becomes a change event; its `retried_as`); a wait for the next entry; the earliest
+  kept position and an error for a position no longer kept; the log's chained checksum to verify what was read; reading
+  with the rights of the schema's role. Later, the rows each statement changed (key, values before and after), so an
+  application's own SQL becomes translatable too. Today only the gateway's apply reads the log.
+
 * The Keycloak plugin's library in the gateway's jar (GF-4, 2026-12-23): `sgc-gateway` declares `nimbus-jose-jwt`
   with test scope, which overrides the compile scope it has through `sgc-identity-keycloak`, so the packaged jar
   0.1.2 has the plugin without the library and the gateway ends at start with `NoClassDefFoundError:
