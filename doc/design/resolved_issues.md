@@ -41,6 +41,9 @@
   backlog, and the sections the earlier reviews added to the movie and data mesh demos are removed with them.
 * Issue 020 waits for the first green installation run, with a rendering check of the host's values (maintainer,
   2026-12-24, N1 to N4): `provision-a-workspace-for-every-registered-account`.
+* Pre-merge check of PR #98 (maintainer, 2026-12-25): `run-the-driving-example-on-the-databases-own-driver` names
+  its five gateway-only cases, reuses the setup of GH-95, and runs in `daily-ci.yml`; `release-a-database-plugin-from-a-repository-of-its-own`
+  raises `SqlDatabase.SPI_VERSION` on a breaking change; the umbrella lists 011.1.2.1.
 * The example on the database's own driver split (maintainer, 2026-12-25, G4):
   `run-the-driving-example-on-the-databases-own-driver` (011.1.2.1), without the contract kit, in the daily build.
 * Consumers read the event tables (maintainer, 2026-12-25, P1 (b)): `run-several-applications-of-one-account-together-in-a-business-process` stays in OS-2 with
