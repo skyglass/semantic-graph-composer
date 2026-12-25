@@ -44,7 +44,8 @@ Every statement the library generates reaches the database through SQL Gateway C
 its JDBC driver `sgc-jdbc` (`jdbc:sgc:`) or with the database's own driver pointed at the gateway. The gateway makes
 the database replicable and replayable: it buffers asynchronous transactions, orders them with Raft across its
 instances, keeps them in its transaction log in S3-compatible storage, and replicates them to any database. The library
-never bypasses it and never duplicates what it does.
+never duplicates what it does, and bypasses it only on the second connection a client chooses by its JDBC URL, the
+database's own driver straight to the database, which writes every aggregate synchronously (ADR-53).
 
 Status: proposed
 

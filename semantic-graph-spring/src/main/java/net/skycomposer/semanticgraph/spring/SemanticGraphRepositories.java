@@ -53,6 +53,8 @@ public final class SemanticGraphRepositories {
     static final String DUPLICATE_KEY_SQLSTATE = "23505";
     /** The longest wait of one `SHOW GATEWAY OUTCOME ... WAIT`: the gateway's read-your-writes timeout. */
     static final Duration LONGEST_WAIT = Duration.ofSeconds(5);
+    private static final org.apache.commons.logging.Log LOG = org.apache.commons.logging.LogFactory.getLog(
+            SemanticGraphRepositories.class);
     /** How many keys' expected row counts are remembered, the oldest forgotten first. */
     private static final int REMEMBERED_KEYS = 10_000;
     /** The deadline of an asynchronous transaction when the application sets none. */
@@ -82,6 +84,10 @@ public final class SemanticGraphRepositories {
     private final int schemaGeneration;
     /** When deletes leave tombstones: by the release before the client's, or as the application switched it. */
     private final TombstoneRule tombstoneRule;
+    /** Which connection the data source reaches, as {@link #connection(String)} told; the gateway until then. */
+    private final ConnectionKind connection;
+    /** The warnings of the start on this connection. */
+    private final List<String> warnings;
 
     /**
      * @param dataSource       the application's data source; for aggregates with asynchronous writes it reaches the
@@ -116,7 +122,7 @@ public final class SemanticGraphRepositories {
                 SqlDatabase.SCHEMA_GENERATION, remembered(), remembered(), DEFAULT_DEADLINE, ConcurrentHashMap.newKeySet(),
                 new TombstoneRule(ReleaseUses.previousGeneration(aggregateClasses.length == 0
                         ? SemanticGraphRepositories.class.getClassLoader() : aggregateClasses[0].getClassLoader()),
-                        Optional.empty()));
+                        Optional.empty()), ConnectionKind.GATEWAY, List.of());
     }
 
     private static <V> Map<String, V> remembered() {
@@ -134,7 +140,10 @@ public final class SemanticGraphRepositories {
             final SqlDatabase database, final Optional<String> schema, final Optional<ReleaseUses> uses,
             final String deadLetters, final List<Class<?>> aggregateClasses, final int schemaGeneration,
             final Map<String, List<Boolean>> expectations, final Map<String, Attempt> attempts,
-            final Duration deadline, final Set<String> guarded, final TombstoneRule tombstoneRule) {
+            final Duration deadline, final Set<String> guarded, final TombstoneRule tombstoneRule,
+            final ConnectionKind connection, final List<String> warnings) {
+        this.connection = connection;
+        this.warnings = List.copyOf(warnings);
         this.guarded = guarded;
         this.tombstoneRule = tombstoneRule;
         this.schemaGeneration = schemaGeneration;
@@ -151,6 +160,54 @@ public final class SemanticGraphRepositories {
     }
 
     /**
+     * Tells which connection the data source reaches, once at start, and writes on it: on the database itself every
+     * aggregate is written synchronously, with one warning naming those with asynchronous writes (ADR-53).
+     *
+     * @param configured the configured connection, {@code semantic-graph.connection}: {@code gateway}, {@code database},
+     *                   or empty to take what the probe tells
+     * @return these repositories on the connection the data source reaches
+     */
+    // [impl -> dsn~the-databases-own-driver-as-a-second-connection~1]
+    public SemanticGraphRepositories connection(final String configured) {
+        final ConnectionKind reached = ConnectionKind.of(this.dataSource, configured);
+        if (reached == ConnectionKind.GATEWAY) {
+            return new SemanticGraphRepositories(this.dataSource, this.model, this.database, this.schema, this.uses,
+                    this.deadLetters, this.aggregateClasses, this.schemaGeneration, this.expectations, this.attempts,
+                    this.deadline, this.guarded, this.tombstoneRule, reached, List.of());
+        }
+        final List<String> asynchronous = this.model.concepts().stream().filter(Concept::asynchronousWrites)
+                .map(Concept::name).toList();
+        final List<String> warnings = asynchronous.isEmpty() ? List.of() : List.of(ErrorMessage.of("W-SGR-SPR-1",
+                "The aggregates " + asynchronous + " have asynchronous writes, which exist only through SQL Gateway "
+                        + "Composer, and the data source reaches the database itself: they are written synchronously, "
+                        + "their versions checked at each save.", "Connect through the gateway to write them "
+                                + "asynchronously; nothing in the application changes."));
+        warnings.forEach(warning -> LOG.warn(warning));
+        return new SemanticGraphRepositories(this.dataSource, synchronous(this.model), this.database, this.schema,
+                this.uses, this.deadLetters, this.aggregateClasses, this.schemaGeneration, this.expectations,
+                this.attempts, this.deadline, this.guarded, this.tombstoneRule, reached, warnings);
+    }
+
+    /** @return the model with every concept's writes synchronous, as the database itself writes them (ADR-53) */
+    private static SemanticModel synchronous(final SemanticModel model) {
+        return new SemanticModel(model.namespace(), model.prefix(), model.concepts().stream().map(concept -> concept
+                .asynchronousWrites() ? new Concept(concept.name(), concept.javaType(), concept.kind(), concept.label(),
+                        concept.definition(), concept.broader(), concept.identity(), concept.attributes(),
+                        concept.relations(), concept.rules(), false, concept.version(), concept.appendOnly())
+                        : concept).toList(), model.events());
+    }
+
+    /** @return which connection the data source reaches, as {@link #connection(String)} told; the gateway until then */
+    public ConnectionKind connectionKind() {
+        return this.connection;
+    }
+
+    /** @return the warnings of the start on this connection, each with its code */
+    public List<String> warnings() {
+        return this.warnings;
+    }
+
+    /**
      * @param table the gateway's table of dead letters, no longer read
      * @return these repositories, unchanged: the outcome of an asynchronous save is read with the gateway's
      *         {@code SHOW GATEWAY OUTCOME}, which needs no grant on the dead letters
@@ -160,7 +217,8 @@ public final class SemanticGraphRepositories {
     public SemanticGraphRepositories deadLetters(final String table) {
         return new SemanticGraphRepositories(this.dataSource, this.model, this.database, this.schema, this.uses,
                 table, this.aggregateClasses, this.schemaGeneration, this.expectations, this.attempts, this.deadline,
-                this.guarded, this.tombstoneRule);
+                this.guarded, this.tombstoneRule, this.connection,
+                this.warnings);
     }
 
     /**
@@ -176,7 +234,8 @@ public final class SemanticGraphRepositories {
     public SemanticGraphRepositories schemaGeneration(final int generation) {
         return new SemanticGraphRepositories(this.dataSource, this.model, this.database, this.schema, this.uses,
                 this.deadLetters, this.aggregateClasses, generation, this.expectations, this.attempts, this.deadline,
-                this.guarded, this.tombstoneRule);
+                this.guarded, this.tombstoneRule, this.connection,
+                this.warnings);
     }
 
     /**
@@ -196,7 +255,8 @@ public final class SemanticGraphRepositories {
         }
         return new SemanticGraphRepositories(this.dataSource, this.model, this.database, this.schema, this.uses,
                 this.deadLetters, this.aggregateClasses, this.schemaGeneration, this.expectations, this.attempts,
-                deadline, this.guarded, this.tombstoneRule);
+                deadline, this.guarded, this.tombstoneRule, this.connection,
+                this.warnings);
     }
 
     /** @return the deadline of the asynchronous transactions these repositories send */
@@ -290,7 +350,8 @@ public final class SemanticGraphRepositories {
         return new SemanticGraphRepositories(this.dataSource, this.model, this.database, this.schema, this.uses,
                 this.deadLetters, this.aggregateClasses, this.schemaGeneration, this.expectations, this.attempts,
                 this.deadline, this.guarded, new TombstoneRule(this.tombstoneRule.previousGeneration(), Optional.of(
-                        tombstones)));
+                        tombstones)), this.connection,
+                this.warnings);
     }
 
     /**

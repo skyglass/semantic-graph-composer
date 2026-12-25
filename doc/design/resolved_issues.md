@@ -41,6 +41,16 @@
   backlog, and the sections the earlier reviews added to the movie and data mesh demos are removed with them.
 * Issue 020 waits for the first green installation run, with a rendering check of the host's values (maintainer,
   2026-12-24, N1 to N4): `provision-a-workspace-for-every-registered-account`.
+* Pre-merge review of PR #96 (maintainer, 2026-12-25): ADR-16, the README, and AGENTS.md name the second connection
+  (C1, C2); `find-and-choose-the-sql-generation-of-the-database-as-a-plugin` chooses the plugin by a build parameter
+  and at run time, refuses a run-time database other than the build's, takes its SPI version from a compiled constant,
+  leaves row counts to the connection, and runs the direct connection in the daily build (G1 to G5); the graph
+  projector reads the change events of `handle-the-change-events-of-every-table-of-a-replicable-schema` (P2).
+* Event handlers on change events of every table (maintainer, 2026-12-25): `handle-the-change-events-of-every-table-of-a-replicable-schema` (014.2, OS-3), the gateway's
+  log translated into one stream of change events per table and delivered to `@EventHandler` methods once per handler,
+  ADR-54 proposed; the gateway's answers (a handoff): no client reader of the log yet, entries keep their statements
+  with parameters, the processed mark deduplicates, the library owns the consumer groups; the reader is a note for the
+  gateway.
 * Database plugins split (maintainer, 2026-12-25, A1 to A5): `load-the-sql-generation-of-each-database-as-a-plugin`
   into the direct connection (011.1.1), finding and choosing the plugin (011.1.2), and a plugin of its own repository
   (011.1.3, OS-4, after the publication); the migrations come from the `migration` goal; the Hibernate adapter is not

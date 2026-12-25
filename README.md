@@ -49,7 +49,8 @@ List<Map<String, Object>> titles = semanticGraph.query(
 
 [SQL Gateway Composer](https://github.com/skyglass/sql-gateway-composer) is the official reference project of this
 one. Semantic Graph Composer is its client-side library: every statement it generates goes through the gateway's
-instances, which make the database replicable and replayable. Its JDBC driver, `sgc-jdbc`, is not published yet;
+instances, which make the database replicable and replayable; the gateway is the recommended connection, and the
+database's own driver is the second one, chosen by the JDBC URL alone (ADR-53). Its JDBC driver, `sgc-jdbc`, is not published yet;
 build it from the reference project ([user guide](doc/user-guide/README.md#use-the-sgc-jdbc-driver)).
 
 ## Modules

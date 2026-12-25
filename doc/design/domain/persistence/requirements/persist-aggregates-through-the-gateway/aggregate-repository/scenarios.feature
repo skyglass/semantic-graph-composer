@@ -1,7 +1,7 @@
 Feature: aggregate-repository
   A client application must save, find, and delete its annotated aggregates through SQL Gateway Composer without an ORM, with statements the SQL module of its database generates from the semantic model: its attributes, its references, and the link tables of its relationships to many. A save of an aggregate with synchronous writes changes it only at the version the application loaded and refuses it when another instance changed it since; a save of an aggregate with asynchronous writes that another instance changed since is refused when the gateway applies it, none of its transaction's writes take effect, and the application reads the refusal from the outcome of its transaction's idempotency key and saves again after finding the aggregate again; a transaction that saves an aggregate with asynchronous writes and one without is refused before a statement is sent. A read after a synchronous save sees the saved aggregate, and after an asynchronous one once the gateway applied it. A delete of an aggregate with asynchronous writes and a version keeps it as a tombstone, which no read finds as what it asks for and which refuses every later save of it and every new aggregate with its identity. An append-only aggregate is only inserted, once: a second save of its identity and every delete are refused, and the database itself refuses every update or delete of its rows, also by SQL that bypasses the library.
 
-  @gateway
+  @gateway @both-connections
   @id:scn~persistence.aggregate-repository-saves-and-finds-an-aggregate~1
   # Covers: req~persist-aggregates-through-the-gateway~1
   # Needs: at
@@ -10,7 +10,7 @@ Feature: aggregate-repository
     When the application saves the customer "c-1" named "Ada" who knows "c-2" and "c-3"
     Then finding "c-1" in the same session gives "Ada" who knows "c-2" and "c-3", at version 1
 
-  @gateway
+  @gateway @both-connections
   @id:scn~persistence.aggregate-repository-refuses-saving-an-aggregate-another-instance-changed~1
   # Covers: req~persist-aggregates-through-the-gateway~1
   # Needs: at
@@ -21,7 +21,7 @@ Feature: aggregate-repository
     Then the save fails with "E-SGR-SPR-2" naming "Customer" and "c-1"
     And "c-1" is still named "Ada Lovelace", at version 2
 
-  @gateway
+  @gateway @both-connections
   @id:scn~persistence.aggregate-repository-deletes-an-aggregate~1
   # Covers: req~persist-aggregates-through-the-gateway~1
   # Needs: at
@@ -168,7 +168,7 @@ Feature: aggregate-repository
     Then the payment "p-1" was sent under its key with the attempt 2, and its outcome is applied
     And the wallet "w-1" holds 70 at version 2, and the payment "p-1" is stored
 
-  @gateway
+  @gateway @both-connections
   @id:scn~persistence.aggregate-repository-refuses-deleting-an-append-only-aggregate~1
   # Covers: req~persist-aggregates-through-the-gateway~1
   # Needs: at
@@ -179,7 +179,7 @@ Feature: aggregate-repository
     Then it fails with "E-SGR-SPR-20" naming "Receipt" and "r-1"
     And the receipt "r-1" is stored with the amount 10
 
-  @gateway
+  @gateway @both-connections
   @id:scn~persistence.aggregate-repository-refuses-a-second-append-only-aggregate-with-the-same-identity~1
   # Covers: req~persist-aggregates-through-the-gateway~1
   # Needs: at
@@ -190,7 +190,7 @@ Feature: aggregate-repository
     Then it fails with "E-SGR-SPR-20" naming "Receipt" and "r-1"
     And the receipt "r-1" is stored with the amount 10
 
-  @gateway
+  @gateway @both-connections
   @id:scn~persistence.aggregate-repository-refuses-changing-an-append-only-aggregate-past-the-library~1
   # Covers: req~persist-aggregates-through-the-gateway~1
   # Needs: at

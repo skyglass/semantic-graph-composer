@@ -57,6 +57,14 @@ class SemanticGraphAutoConfigurationTest {
                 .getBean(SemanticGraphProperties.class).async().deadline()).isEqualTo(java.time.Duration.ofSeconds(2)));
     }
 
+    // [utest -> dsn~the-databases-own-driver-as-a-second-connection~1]
+    @Test
+    void bindsTheConfiguredConnectionEmptyByDefault() {
+        this.runner.run(context -> assertThat(context.getBean(SemanticGraphProperties.class).connection()).isEmpty());
+        this.runner.withPropertyValues("semantic-graph.connection=database").run(context -> assertThat(context
+                .getBean(SemanticGraphProperties.class).connection()).isEqualTo("database"));
+    }
+
     @Test
     void offersThePostgresqlModuleAndAMigratorThatWaitsForGeneratedMigrations() {
         this.runner.withBean(DataSource.class, SimpleDriverDataSource::new).run(context -> {

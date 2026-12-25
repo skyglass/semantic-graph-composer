@@ -257,6 +257,15 @@ public final class GatewayEnvironment {
                     this.password);
         }
 
+        /**
+         * @return the role's data source straight to the database behind the gateway, with PostgreSQL's own driver: the
+         *         direct connection, which bypasses the gateway (ADR-53)
+         */
+        public DataSource databaseDataSource() {
+            return new DriverDataSource(new org.postgresql.Driver(), this.environment.dbaUrl, this.schema,
+                    this.password);
+        }
+
         /** @return the name of the schema's property graph */
         public String graph() {
             return this.schema + "_graph";

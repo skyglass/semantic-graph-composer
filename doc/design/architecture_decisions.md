@@ -467,7 +467,7 @@ Needs: impl, utest
 
 The library opens no connection of its own: it uses the application's data source, whose URL names the gateway
 (`jdbc:sgc://<gateway>/<database>` with `sgc-jdbc`, or `jdbc:postgresql://<gateway>:5432/<database>` with
-PostgreSQL's driver). It adds only what the gateway reads: its leading `sgc:` markers (ADR-9) and, later, idempotency
+PostgreSQL's driver) or, on the second connection of ADR-53, the database itself, chosen by the client's JDBC URL. It adds only what the gateway reads: its leading `sgc:` markers (ADR-9) and, later, idempotency
 keys. Integration tests run against a real gateway built from the reference project
 (`prove-the-generated-statements-through-a-real-gateway`).
 
@@ -1156,6 +1156,51 @@ Status: proposed
 
 Covers:
 - `constr~one-semantic-model-for-every-store~1`
+
+#### ADR-54: Change events of every table from the transaction log
+`dsn~change-events-of-every-table-from-the-transaction-log~1`
+
+An application reacts to committed changes only through change events the library translates from the gateway's
+transaction log, one stream per table of a replicable schema, typed by the semantic model, and delivered to annotated
+event handlers in the application, once per handler through a processed mark in the handler's transaction (maintainer,
+2026-12-25, `handle-the-change-events-of-every-table-of-a-replicable-schema`). Only applied entries become change events; a statement the library cannot translate stops
+its group instead of being skipped. No trigger or function in the database reacts to a change.
+
+Status: proposed
+
+Covers:
+- `constr~sql-gateway-composer-as-the-database~1`
+
+#### ADR-53: The database's own driver as a second connection
+`dsn~the-databases-own-driver-as-a-second-connection~1`
+
+A client application runs unchanged on SQL Gateway Composer or on the database's own JDBC driver straight to the
+database, switched by its JDBC URL alone (maintainer, 2026-12-16 and 2026-12-25, `011.1.1`). The repositories tell the
+connection once at start: a `jdbc:sgc:` URL is the gateway; on another URL one probe, the gateway's own command
+`SHOW GATEWAY SCHEMAS`, which PostgreSQL refuses as a syntax error (`42601`) and the gateway answers (any other
+answer is the gateway, also a refusal of the command to a login). `semantic-graph.connection` is a check, not an
+override: a setting that disagrees refuses the start (`E-SGR-SPR-28`). On the database the repositories write with a
+copy of the model in which every aggregate has synchronous writes, so a save takes the synchronous path in one place:
+no idempotency key, no marker, no version guard, the version checked at the save; one warning names the aggregates
+whose asynchronous writes became synchronous (`W-SGR-SPR-1`). The gateway stays the recommended connection, the only
+one that makes the database replicable and replayable.
+
+Considered: a setting that overrides the probe (rejected: a wrong setting would write without markers through the
+gateway, or with markers to the database, unnoticed); asking the driver's product name (rejected: the gateway's
+PostgreSQL protocol reports PostgreSQL). Limits: a row that the gateway kept as a tombstone is read as a stored row on
+the direct connection, which keeps no tombstones; the demo and the contract kit run on the direct connection in a later
+slice.
+
+Evidence (GH-95): `ConnectionKindTest` (the probe and the setting on stand-in connections), the scenarios of
+`connection-detector` on a real gateway and the database behind it, and the scenarios of `aggregate-repository` tagged
+`@both-connections`, which run once more on PostgreSQL's own driver (`AggregateRepositoryOnTheDatabaseCucumberIT`).
+
+Status: draft
+
+Needs: impl, utest, itest
+
+Covers:
+- `constr~sql-gateway-composer-as-the-database~1`
 
 #### ADR-52: Every name in generated SQL quoted by the dialect
 `dsn~every-name-in-generated-sql-quoted-by-the-dialect~1`

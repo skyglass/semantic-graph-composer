@@ -38,6 +38,28 @@ transaction manager of its own.
 
 The data source reaches the gateway's PostgreSQL port, the one on which the gateway reads its write markers (RI-10).
 
+### The database's own driver instead of the gateway
+
+The same application also runs on PostgreSQL's own JDBC driver straight to the database, for a local run or a test
+without a gateway: change only the JDBC URL, and let the repositories tell the connection once at start (ADR-53):
+
+```java
+// The value of semantic-graph.connection (SemanticGraphProperties.connection()): gateway, database, or empty.
+SemanticGraphRepositories onItsConnection = repositories.connection("");
+```
+
+* **How it tells:** a `jdbc:sgc:` URL is the gateway. On a `jdbc:postgresql:` URL the repositories send the gateway's
+  own command `SHOW GATEWAY SCHEMAS` once; the database refuses it as a syntax error (SQLSTATE `42601`), and the
+  gateway answers it.
+* **The setting is a check:** with `semantic-graph.connection` set, a data source that reaches the other connection
+  refuses the start with `E-SGR-SPR-28`; leave it out to take what the probe tells.
+* **One difference, asynchronous writes:** they exist only through the gateway. On the database an aggregate with
+  `@AsynchronousWrites` is saved synchronously, without an idempotency key, its version checked at the save
+  (`E-SGR-SPR-2` for a stale copy), and one warning at start names these aggregates (`W-SGR-SPR-1`). Outcomes
+  (section 4) and the version guards are the gateway's and are not read there.
+* **What the gateway adds:** only through the gateway is the database replicable and replayable; it is the recommended
+  connection.
+
 ## 2. Save, find, and delete
 
 ```java
@@ -330,6 +352,9 @@ class SaveWithItsNextStep {
 | `E-SGR-SPR-25` | The pool's lifetime of a connection is not below the lifetime of the workspace client's tokens, so the gateway would end sessions under running transactions. | Set semantic-graph.gateway.max-lifetime below <token lifetime>, or leave it unset. | `FIX_DEPLOYMENT` |
 | `E-SGR-SPR-26` | The token endpoint of the workspace's client does not answer. | Check that Keycloak runs and the setting semantic-graph.gateway.token-endpoint; open connections go on, and a new one is tried again later. | `RETRY` |
 | `E-SGR-SPR-27` | The token endpoint refused the workspace's client: it is disabled, or its secret changed. | Check the client in Keycloak and the Secret workspace-client the application reads its settings from; the application retries in <seconds> seconds. | `FIX_DEPLOYMENT` |
+| `E-SGR-SPR-28` | The setting semantic-graph.connection names one connection, and the data source reaches the other. | Point the JDBC URL at the <configured connection>, or set semantic-graph.connection to <the reached connection> (or leave it out). | `FIX_DEPLOYMENT` |
+| `E-SGR-SPR-29` | The setting semantic-graph.connection is neither gateway nor database. | Set it to gateway or database, or leave it out to let the library tell the connection at start. | `FIX_DEPLOYMENT` |
+| `E-SGR-SPR-30` | The repositories cannot tell their connection: the data source gives no connection at start. | Check the data source's JDBC URL, login, and network, and start the application again once it connects. | `FIX_DEPLOYMENT` |
 | `E-SGR-SPR-22` | The aggregate has a value that its attribute does not allow; nothing was sent. | Set <attribute> to one of <values>, or add the value to the attribute's allowed values in a new version of the semantic model. | `FIX_INPUT` |
 | `E-SGR-SQL-1` | A native query cannot be read as SQL. | Write one SELECT statement in the SQL of PostgreSQL. | none (the build) |
 | `E-SGR-SQL-2` | A native query is not a SELECT. | Write the aggregates through the library; a native query only reads. | none (the build) |
