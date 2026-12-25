@@ -467,7 +467,7 @@ Needs: impl, utest
 
 The library opens no connection of its own: it uses the application's data source, whose URL names the gateway
 (`jdbc:sgc://<gateway>/<database>` with `sgc-jdbc`, or `jdbc:postgresql://<gateway>:5432/<database>` with
-PostgreSQL's driver). It adds only what the gateway reads: its leading `sgc:` markers (ADR-9) and, later, idempotency
+PostgreSQL's driver) or, on the second connection of ADR-53, the database itself, chosen by the client's JDBC URL. It adds only what the gateway reads: its leading `sgc:` markers (ADR-9) and, later, idempotency
 keys. Integration tests run against a real gateway built from the reference project
 (`prove-the-generated-statements-through-a-real-gateway`).
 

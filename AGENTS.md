@@ -21,7 +21,8 @@ graph theory, based on ontology models, with the domain-driven composer's ideas:
 * **Through the gateway.** Every statement goes through SQL Gateway Composer, which makes the database replicable and
   replayable: buffered asynchronous transactions, Raft, S3-compatible storage as the transaction log of an analytical
   database with event-sourcing checkpoints and current state (`constr~sql-gateway-composer-as-the-database~1`,
-  ADR-9, ADR-16, ADR-19).
+  ADR-9, ADR-16, ADR-19). The gateway is the recommended connection; the database's own driver is the second one,
+  chosen by the JDBC URL alone, on which every aggregate is written synchronously (ADR-53).
 * **An ORM, not a server.** It is distributed like Hibernate: jars that generate their own SQL per database
   (ADR-33), with Spring Boot support and its own aggregate repository on its own annotations, on `sgc-jdbc`
   (`constr~java-library-for-client-applications~1`, `constr~orm-neutral-core~1`). Hibernate is used only in tests and
