@@ -1,6 +1,7 @@
 target/
-# The coverage map of the last full run of scripts/local-ci.sh (ADR-49).
+# The coverage map of the last full run of scripts/local-ci.sh (ADR-49), and the one a run is writing.
 .coverage-map/
+.coverage-map.new/
 .flattened-pom.xml
 .idea/
 *.iml
