@@ -49,8 +49,8 @@ Renamed on 2026-12-16 (maintainer): SG-1 became OS-1 (the first MVP) and OS-2, S
   collaboration platform where every person sees only the data their relationships allow
   (`demonstrate-relationship-based-access-on-a-collaboration-platform`). Also: the specification traced
   to the code, the property graph kept in step, Spring Data repositories, the deployment pipeline, and SQL generation
-  loaded as a plugin for each database (`load-the-sql-generation-of-each-database-as-a-plugin`), so that Exasol
-  or any other database gets a plugin of its own.
+  loaded as a plugin for each database (`load-the-sql-generation-of-each-database-as-a-plugin`), so that any other
+  database gets a plugin of its own.
   **The business model pattern gallery** (ADR-45) starts here and grows through OS-4: each pattern demo is placed in
   the earliest milestone whose features it needs, smallest first, with the reusable annotations it needs (ADR-46) just
   before it, and walks the pipeline from its scenarios to the rollout of a new model version (maintainer, 2026-12-20).

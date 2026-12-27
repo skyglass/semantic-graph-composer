@@ -447,7 +447,7 @@ semantic query (`SemanticQuery`, `QueryPath`, `GraphQuery`) and the naming of ta
 `semantic-graph-model` (maintainer, 2026-12-17, option C), the SPI `SqlDatabase` depends only on them, and
 `semantic-graph-translator` composes a database module with the neutral openCypher. No ORM generates SQL for the
 library: it enforces more than an ORM does (every column of the model, every marker, every parameter bound), and
-databases without an ORM, such as Exasol, are served the same way. An ORM such as Hibernate is an optional adapter on
+databases without an ORM are served the same way. An ORM such as Hibernate is an optional adapter on
 top (ADR-17). A native analytical query of the application is checked against the model at build time: one
 `SELECT`, only tables and columns of the model, every value a named parameter (`E-SGR-SQL-1` to `-5`). The modules
 are plugins, found with `ServiceLoader` on the client's class path and on the build plugin's (GH-97): the build chooses

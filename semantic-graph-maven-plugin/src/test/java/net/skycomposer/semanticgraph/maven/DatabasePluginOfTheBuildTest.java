@@ -24,8 +24,8 @@ class DatabasePluginOfTheBuildTest {
 
     @Test
     void refusesADatabaseNoPluginOfTheBuildGenerates() {
-        assertThatThrownBy(() -> SqlArtifacts.database("Exasol")).isInstanceOfSatisfying(SemanticGraphException.class,
-                refused -> assertThat(refused.code()).isEqualTo("E-SGR-SQL-11")).hasMessageContaining("Exasol")
+        assertThatThrownBy(() -> SqlArtifacts.database("Example")).isInstanceOfSatisfying(SemanticGraphException.class,
+                refused -> assertThat(refused.code()).isEqualTo("E-SGR-SQL-11")).hasMessageContaining("Example")
                 .hasMessageContaining("PostgreSQL");
     }
 
