@@ -37,6 +37,9 @@
   the reached set instead of a refusal of unbounded paths, checks without AGE, the length of a step and the limits
   moved there from `answer-graph-queries-in-a-subset-of-opencypher-with-the-sql-of-each-database`, symmetric
   relationships and tombstones, and its two scenarios to rewrite.
+* **Review of the next issue before merging GH-105 ((maintainer, 2026-12-27, "confirm all")):** R1 the named graphs of 013.1 and 013.1.1 as layers
+  of the relational tables, ADR-21 to be replaced; R2 to R7 in 010.0.1 (openCypher only shown, one node's attributes,
+  literals bound, the same limits, PostgreSQL 19 proved first, the parser only in its language module).
 * **Practices of the ontology libraries of chapter 9 (maintainer, 2026-12-27: "please adopt any useful patterns"):**
   the OWL API's profile checker enforces ADR-22, a read-back with Apache Jena, sorted N-Triples for the inferred
   model's golden file, and Jena's rule reasoner as the test oracle of the inferred model, all in

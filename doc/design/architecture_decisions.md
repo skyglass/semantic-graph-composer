@@ -289,7 +289,8 @@ the provenance of every write into `<ontology>_provenance`. A consumer reads the
 the others. Like the instance graph, every named graph is a projection of the relational state (ADR-18), so it can be
 rebuilt at any time and never passes through the gateway's transaction log on its own.
 
-Status: proposed
+Status: proposed; to be replaced (R1, maintainer, 2026-12-27): AGE is removed by ADR-57, and
+`separate-schema-instances-and-provenance-into-named-graphs` tells the layers apart in the relational tables.
 
 Covers:
 - `constr~one-semantic-model-for-every-store~1`
