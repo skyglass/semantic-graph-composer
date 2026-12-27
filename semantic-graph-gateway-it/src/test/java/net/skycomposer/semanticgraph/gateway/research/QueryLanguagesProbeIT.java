@@ -47,6 +47,7 @@ import net.skycomposer.semanticgraph.test.gateway.SemanticGraphTest;
  */
 @SemanticGraphTest(schema = "probe")
 @EnabledIfSystemProperty(named = "semantic-graph.probe", matches = "true")
+@EnabledIfSystemProperty(named = "semantic-graph.probe.execution", matches = "default")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class QueryLanguagesProbeIT {
     private static final String NS = "urn:semantic-graph:com.example.probe#";

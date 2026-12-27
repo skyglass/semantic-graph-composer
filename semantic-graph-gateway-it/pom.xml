@@ -237,6 +237,10 @@
                                         <exclude>**/GatewayLogsOfFailingTestsIT.java</exclude>
                                         <exclude>**/workspaces/**</exclude>
                                     </excludes>
+                                    <systemPropertyVariables>
+                                        <!-- The query languages' probe runs in this execution only. -->
+                                        <semantic-graph.probe.execution>default</semantic-graph.probe.execution>
+                                    </systemPropertyVariables>
                                 </configuration>
                             </execution>
                             <execution>
