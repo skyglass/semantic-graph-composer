@@ -1178,7 +1178,9 @@ of what a transformation made of it and several readings of the same raw data ne
 information (a placeholder such as `N/A` against an empty field, strings becoming things, merging duplicates) runs
 after the load, and a row its shapes refuse stays raw with the shape's message. A run publishes its typed facts only
 after its audit passes (write, audit, publish); each source has a contract for added, removed, renamed, and retyped
-columns; and the build derives the order of the derivations and the lineage of every typed attribute from the model. The transformations are set-based
+columns; and the build derives the order of the derivations and the lineage of every typed attribute from the model.
+A run is started by a request row the library reads from the transaction log, inserted through the gateway by the
+application's scheduler, its REST endpoint, its code, or an operator's SQL, never by a job in the database. The transformations are set-based
 statements the library generates from the model and sends through the gateway, never triggers or functions in the
 database (`no business logic in the database`, maintainer, 2026-12-25).
 

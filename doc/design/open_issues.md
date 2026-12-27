@@ -65,5 +65,11 @@
   Materializing the rows at intake was not chosen: the log grows with the rows, and intake would have to read the state
   at the write's place in the log. The library itself never sends such a write: it binds every value.
 
+* A statement to start an ingestion run (`declare-ingestion-pipelines-with-annotations`, maintainer, 2026-12-27):
+  `START INGESTION RUN <pipeline> FOR PERIOD '<period>' WITH (dry_run = true, ...)` as shorthand, which the gateway
+  checks and records as an `INSERT` into the pipeline's run request table of a replicable schema; the library reads the
+  request from the log and runs the pipeline in the application. Not needed before the gateway's extension syntax: the
+  plain `INSERT` works without it.
+
 * A database provider for a native graph database (openCypher or ISO GQL) would let the graph leave PostgreSQL; until
   then the graph is Apache AGE behind the PostgreSQL provider (ADR-7).
