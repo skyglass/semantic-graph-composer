@@ -33,7 +33,8 @@
 * Asynchronous writes through `sgc-jdbc` (OI-12): route the statements of a WebSocket session as the PostgreSQL
   protocol's are (`StatementForwarderUseCase`), so the `sgc:` markers, the write log, and `W-SGC-96` work with the
   gateway's own driver.
-* Untyped parameters through `sgc-jdbc` (OI-13 a): carry a parameter the client binds with `Types.OTHER` as
+* Untyped parameters through `sgc-jdbc` (OI-13 a; no longer needed for the graph once
+  `answer-graph-queries-in-a-subset-of-opencypher-with-the-sql-of-each-database` removes Apache AGE, ADR-57): carry a parameter the client binds with `Types.OTHER` as
   `{"type": "OTHER", "value": ...}` and bind it with `setObject(index, value, Types.OTHER)`, which PostgreSQL's driver
   sends without a type, so PostgreSQL infers it from the statement (Apache AGE's `cypher()` needs its parameter map as
   `agtype`).

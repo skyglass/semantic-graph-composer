@@ -41,9 +41,22 @@
         <jacoco.version>0.8.16</jacoco.version>
         <!-- The workspaces' Kubernetes client (ADR-26). -->
         <fabric8.version>7.4.1</fabric8.version>
+        <!-- The parsers of the research of query languages' probe, test scope only. -->
+        <jena.version>6.4.0</jena.version>
+        <cypher-dsl.version>2026.0.0</cypher-dsl.version>
     </properties>
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>org.apache.jena</groupId>
+                <artifactId>jena-arq</artifactId>
+                <version>${jena.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.neo4j</groupId>
+                <artifactId>neo4j-cypher-dsl-parser</artifactId>
+                <version>${cypher-dsl.version}</version>
+            </dependency>
             <dependency>
                 <groupId>net.skycomposer.semanticgraph</groupId>
                 <artifactId>semantic-graph-workspaces</artifactId>

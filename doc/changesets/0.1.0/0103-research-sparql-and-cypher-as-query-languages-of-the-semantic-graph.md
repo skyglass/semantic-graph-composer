@@ -1,4 +1,4 @@
-# Research SPARQL and Cypher as Query Languages of the Semantic Graph
+# GH-103 Research SPARQL and Cypher as Query Languages of the Semantic Graph
 
 **Milestone:** OS-2
 
@@ -15,6 +15,12 @@ upgraded, or retired as the standards change, without changing the model or the 
 Its answer decides the language of
 `declare-semantic-graph-queries-on-the-librarys-own-repositories`, which ADR-42 (`proposed`) set to read-only
 openCypher alone, with SPARQL only as a later import and export path.
+
+**Direction (maintainer, 2026-12-27, ADR-57):** graph queries are answered in a read-only subset of openCypher that each
+database plugin translates into its own SQL, without Apache AGE. So this research defines that subset and its
+refusals, and its probe answers the subset by recursive SQL through the gateway on the existing test kit, without AGE
+(maintainer, 2026-12-27: AGE is no baseline any more). The PostgreSQL 19 beta 3 probe image (`semantic-graph-gateway-it/src/test/docker/postgresql-19-beta-probe`) is
+an optional extra that compares SQL/PGQ only, built and run on demand.
 
 ## Languages to study
 
@@ -62,16 +68,9 @@ openCypher alone, with SPARQL only as a later import and export path.
    (`load-the-sql-generation-of-each-database-as-a-plugin`): a parser SPI into `SemanticQuery`, its conformance
    tests (the W3C SPARQL test suites, the openCypher TCK), and what a third-party language must supply.
 8. **A native traversal operator per database (maintainer, 2026-12-20).** Which database answers a deep path natively (Apache AGE's
-   variable-length operator) and which only emulates it level by level, reported by each database plugin per construct.
-   For Exasol, which loads no engine extension, compare:
-   * `CONNECT BY` (with `NOCYCLE`, `LEVEL`, `SYS_CONNECT_BY_PATH`) as the built-in emulation;
-   * a Java or Python set UDF as the operator: a depth-first walk with pruning and shortest paths over an in-memory
-     adjacency list. The UDF keeps no state between queries, so a refresh job writes a compact adjacency snapshot to
-     BucketFS from the gateway's transaction log
-     (`project-the-transaction-log-into-a-native-graph-database`), and the UDF loads it;
-   * plain level-by-level SQL where its massively parallel joins win: many start points, a bounded depth.
-
-   Measure the three on the probe's transitive path.
+   variable-length operator) and which only emulates it level by level, reported by each database plugin per construct;
+   on PostgreSQL, measure the forms of recursive SQL against each other on the probe's transitive path, without AGE
+   (maintainer, 2026-12-27: "I dont think we need comparisons with postgresql age").
 9. **Through the gateway.** Every translated statement is a read through the gateway; long reads go as the gateway's
    long reads (`declare-semantic-graph-queries-on-the-librarys-own-repositories`, "How to send a long read"). Does any
    language need a statement the gateway does not route?
@@ -113,8 +112,9 @@ reason.
 ## Probe
 
 On the demo's model: the same three questions in SPARQL, openCypher, and SQL/PGQ (a lookup, a two-hop pattern, and a
-transitive path), each parsed into `SemanticQuery` where possible and answered from the relational schema and from
-AGE through the gateway; the rows compared, the refused constructs listed, the times measured.
+transitive path), each parsed into `SemanticQuery` where possible and answered by joins and recursive SQL through the
+gateway on the existing test kit, without AGE; the rows compared with ones worked out by hand, a cycle included, the
+refused constructs listed, the times measured.
 
 ## Dependencies
 
@@ -128,16 +128,31 @@ AGE through the gateway; the rows compared, the refused constructs listed, the t
   the options weighed.
 * Proposed backlog changes for `declare-semantic-graph-queries-on-the-librarys-own-repositories` and for any new issue,
   confirmed by the maintainer before they are applied.
+* The subset of ADR-57: every openCypher construct listed as answered, answered another way, or refused, with the
+  `E-SGR` error of each refusal; the probe's recursive SQL answers the rows worked out by hand, a cycle included, with
+  its times (maintainer, 2026-12-27).
+
+## Acceptance Evidence
+
+| Criterion | Evidence | Status |
+|---|---|---|
+| A report answers every research question with its evidence, the probe's rows and times, and the constructs each language loses or refuses. | `doc/research/sparql-and-cypher-as-query-languages-of-the-semantic-graph.md`, sections 1 to 5; `QueryLanguagesProbeIT` (on demand, `-Dsemantic-graph.probe=true`), green on 2026-12-27. | Verified |
+| A proposed change of ADR-42: the languages, how an application configures or combines them, and the options weighed. | Report section 6; applied to ADR-42 after the maintainer's "confirm all" (2026-12-27), still `proposed`. | Verified |
+| Proposed backlog changes, confirmed before they are applied. | Report section 7, B1 to B6; applied to 010.0.1, 010.0.3 (new), 010.1, 011.1.3, and 021; `resolved_issues.md`. | Verified |
+| The subset of ADR-57: every openCypher construct answered, answered another way, or refused, with its refusal; the recursive SQL answers the rows worked out by hand, a cycle included, with its times. | Report section 3 (the refusals as the probe's messages; their `E-SGR-TRN` codes are B1 of 010.0.1); section 1 (rows by hand, a breadth-first search on 20,000 accounts, times). | Verified |
 
 ## Tasks
 
-- [ ] Study the languages and engines; write the report.
-- [ ] Run the probe on the demo's model through the gateway.
-- [ ] Propose the change of ADR-42 and the backlog changes; apply what the maintainer confirms.
+- [x] Study the languages and engines; write the report
+      (`doc/research/sparql-and-cypher-as-query-languages-of-the-semantic-graph.md`).
+- [x] Run the probe on the money trail's model through the gateway (`QueryLanguagesProbeIT`, on demand).
+- [x] Propose the change of ADR-42 and the backlog changes; apply what the maintainer confirms (maintainer,
+      2026-12-27, "confirm all": ADR-42 changed, B1 to B6 applied).
 
 ## Trace Targets
 
 * dsn~semantic-graph-query-language-over-the-ontologys-names~1
+* dsn~graph-queries-in-a-subset-of-opencypher-translated-into-the-sql-of-each-database~1
 
 ## Planning Audit
 
@@ -155,7 +170,7 @@ through `sgc-jdbc`), and the plan, in which this issue goes first while the main
 | trace-targets-exist | REQUIRED | PASS | `dsn~semantic-graph-query-language-over-the-ontologys-names~1` (ADR-42) exists. | |
 | dependencies-done | REQUIRED | PASS | None; `SemanticQuery`, the SQL and AGE translators, and the graph through the gateway (GH-101) are done. | |
 | open-questions-resolved | REQUIRED | PASS | No open question names this issue. | |
-| scope-stays-in-bounds | FLAG | FLAG | Question 8 measures Exasol's three ways, but the project has no Exasol plugin or database yet: compare them on paper with an estimate, measured by the issue that adds that plugin. | maintainer, before the probe |
+| scope-stays-in-bounds | FLAG | PASS | Question 8 measures only the databases this project has plugins for (maintainer, 2026-12-27). | |
 | failure-paths-tested | FLAG | PASS | The probe lists the constructs each language refuses, and question 10 the refused writes and limits. | |
 | one-semantic-model-for-every-store | FLAG | PASS | Every language is parsed into the one `SemanticQuery` or refused (question 3). | |
-| through-the-gateway | FLAG | PASS | The probe's AGE queries pass their parameter map through the PostgreSQL protocol until `sgc-jdbc` carries untyped parameters (OI-13 a). | |
+| through-the-gateway | FLAG | PASS | The probe's recursive SQL goes through `sgc-jdbc` with positional parameters; no AGE query is sent (maintainer, 2026-12-27). | |

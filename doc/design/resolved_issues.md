@@ -22,6 +22,26 @@
 
 ## Handed over to backlog issues
 
+* Apache AGE replaced by graph queries in a read-only subset of openCypher, translated by each database plugin into its
+  own SQL (maintainer, 2026-12-27, "confirm all"; ADR-57): `answer-graph-queries-in-a-subset-of-opencypher-with-the-sql-of-each-database`
+  adds it and removes AGE in the same change, without a deprecation since no release has shipped, and moves the tests
+  and the deployment to PostgreSQL 19, which stay on PostgreSQL 18 until then; the research of query languages defines
+  the subset. `keep-the-graph-in-step-with-committed-aggregates` and its requirement are deleted, since the graph
+  becomes a view of the tables.
+* **The research's proposals (maintainer, 2026-12-27, "confirm all"):** ADR-42 changed to several read-only languages
+  parsed into one `SemanticQuery`; B1, B4, B5 into `answer-graph-queries-in-a-subset-of-opencypher-with-the-sql-of-each-database`
+  (B4 also into `release-a-database-plugin-from-a-repository-of-its-own`); B2 the new
+  `answer-graph-queries-in-a-subset-of-sparql`; B3 into `declare-semantic-graph-queries-on-the-librarys-own-repositories`;
+  B6 into `measure-graph-queries-against-the-quality-goals`.
+* **Gap review of `follow-transitive-relationships-with-recursive-sql` (N1 to N6, maintainer, 2026-12-27, "confirm all"):**
+  the reached set instead of a refusal of unbounded paths, checks without AGE, the length of a step and the limits
+  moved there from `answer-graph-queries-in-a-subset-of-opencypher-with-the-sql-of-each-database`, symmetric
+  relationships and tombstones, and its two scenarios to rewrite.
+* **Plan-wide review after GH-103 (P1 to P6, maintainer, 2026-12-27, "confirm all"):** no later issue builds on Apache
+  AGE: `declare-semantic-graph-queries-on-the-librarys-own-repositories` without a graph store;
+  `tune-the-property-graph-on-postgresql` renamed `tune-the-recursive-sql-on-postgresql`; the closure table and the
+  native graph database compared with the plugin's SQL; three research issues reworded; PLAN without the deleted
+  graph projection.
 * Categories of data transformations (maintainer, 2026-12-27, "confirm all", GC1 to GC6): kinds of derivation,
   unpivot, conformance to a scheme, orphans, and quality figures per run in `declare-ingestion-pipelines-with-annotations`;
   a target shape in `validate-instance-data-with-shapes-from-the-ontology`; mentions, matching, and recognizers in

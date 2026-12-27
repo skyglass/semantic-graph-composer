@@ -4,10 +4,10 @@
 
 ## Goal
 
-Know, with numbers, how far the property graph on PostgreSQL with Apache AGE carries (ADR-7): the size of graph, the
-depth of traversal, and the load at which a graph query misses its quality goal, measured on the driving example's
-shape through the gateway, so that a change of the graph store is decided by measurement, never by taste (maintainer,
-2026-12-16).
+Know, with numbers, how far graph queries answered by each database plugin's own SQL carry (ADR-57, without Apache
+AGE, maintainer, 2026-12-27): the size of graph, the depth of traversal, and the load at which a graph query misses
+its quality goal, measured on the driving example's shape through the gateway, so that a change of the translation or
+of the database is decided by measurement, never by taste (maintainer, 2026-12-16).
 
 ## Design (proposed, to be confirmed with the maintainer)
 
@@ -18,8 +18,10 @@ shape through the gateway, so that a change of the graph store is decided by mea
   category hierarchy), seeded and reproducible, at 10^4, 10^5, 10^6, and 10^7 edges; written through the gateway with
   the library's own writes, so the measurement includes the real path.
 * **Queries:** the semantic queries the demos ask: one to six hops, a filter on a property, a transitive hierarchy
-  (`*1..`), a shortest path, and a fan-out aggregation; each as openCypher through Apache AGE and, where the
-  relational schema can answer it, as SQL, to compare the two translations of one question.
+  (`*1..`), a shortest path, and a fan-out aggregation; each in the openCypher subset (and the SPARQL subset once
+  `answer-graph-queries-in-a-subset-of-sparql` is done), translated by each database plugin into its SQL: joins for
+  a fixed path, the reached set for a path of any length. A query the plugin refuses is reported as refused, not
+  measured.
 * **Harness, options:**
   1. *JMH for the library's own cost* (translation, parameter binding) plus *a load driver for end-to-end latency*
      (Gatling or a small Java driver with HdrHistogram), run against `@SemanticGraphTest` with a dataset loaded once
@@ -35,13 +37,13 @@ shape through the gateway, so that a change of the graph store is decided by mea
 ## Dependencies
 
 * `give-client-applications-the-test-kit-of-the-library`
-* `create-the-property-graph-through-the-gateway`
-* `keep-the-graph-in-step-with-committed-aggregates`
+* `answer-graph-queries-in-a-subset-of-opencypher-with-the-sql-of-each-database` (the graph answer is the subset's
+  SQL, ADR-57, maintainer, 2026-12-27)
 
 ## Demo Slice (the driving example)
 
 Money Trail's "follow the money" question, five hops through transfers, answered at each graph size, with its latency
-shown beside the SQL answer of the same question.
+shown per database plugin.
 
 ## Acceptance Criteria
 
@@ -49,7 +51,11 @@ shown beside the SQL answer of the same question.
 * One command loads a reproducible dataset of a chosen size through the gateway and runs every benchmark query.
 * The report gives p50, p95, p99, and throughput per query and size, with each query's plan.
 * The weekly run compares with the previous one and flags a regression above 20 %.
-* The result says, per query, up to which size PostgreSQL with Apache AGE meets its goal.
+* The result says, per query, up to which size each database plugin's SQL meets its goal (no AGE, maintainer,
+  2026-12-27).
+* The floor of a small query through the gateway (about 50 ms in the probe of
+  `research-sparql-and-cypher-as-query-languages-of-the-semantic-graph`, a few ms in the database) is measured and
+  explained, and the reached set is measured on the demo's real data (B6, maintainer, 2026-12-27, "confirm all").
 
 ## Tasks
 

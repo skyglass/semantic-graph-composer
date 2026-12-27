@@ -209,7 +209,8 @@ database through the gateway, its logins, and its routing like any table, withou
 label is a concept's name, an edge label a relationship's name in upper snake case, and a value object a property map
 of its owner. Graph statements are guarded by `WHERE NOT EXISTS` over `ag_catalog`, so they can be applied again.
 A native graph database (Neo4j, or an ISO GQL store) would need a database provider of SQL Gateway Composer first. It
-is a later option, with `GraphQuery`, the openCypher form, as the bridge.
+is a later option, with `GraphQuery`, the openCypher form, as the bridge. To be replaced by ADR-57 (maintainer,
+2026-12-27): AGE is removed with the subset's translation.
 
 Status: draft
 
@@ -235,19 +236,21 @@ Needs: impl, utest
 Covers:
 - `constr~one-semantic-model-for-every-store~1`
 
-#### ADR-42: Declared queries in a semantic graph query language over the ontology's names
+#### ADR-42: Declared queries in read-only graph query languages over the ontology's names
 `dsn~semantic-graph-query-language-over-the-ontologys-names~1`
 
 A client application reads its data with queries in the words of its ontology, never in raw SQL (maintainer,
-2026-12-19). The language is the read-only part of openCypher, aligned with ISO GQL, over the ontology's own names:
-node labels are concepts, relationship types the model's relationships, properties its attributes. A query is parsed
-into a `SemanticQuery` and resolved once into its `QueryPath`, so the translators of ADR-8 answer it from the
-relational schema, the property graph, or the analytical database interchangeably; clauses that write are refused.
-Options weighed: openCypher/GQL (chosen: the graph already runs openCypher on Apache AGE, GQL is the ISO standard of
-property-graph queries, and its patterns read like the model's relationships); SPARQL (the standard of RDF and Linked
-Data, but triple patterns over IRIs fit the property graph and the relational schema poorly; kept as a later import and
-export path); a language of the project's own (no tools, no standard, nothing a developer knows already). Enforced by
-`declare-semantic-graph-queries-on-the-librarys-own-repositories`.
+2026-12-19). The library answers each query language as a plugin that parses it into the one `SemanticQuery`: first
+the read-only openCypher subset of ADR-57, then the same subset in SPARQL (`SELECT DISTINCT` over one basic graph
+pattern of the ontology's own IRIs, one-or-more paths); SQL/PGQ when a supported database ships it. An application
+lists the languages it allows, and a declared query names its language; one query is in one language, never a mix.
+Each database plugin answers every language with its own SQL (ADR-57). Writes, `SERVICE`, and constructs outside the
+subset are refused with an `E-SGR` error. Options weighed: openCypher alone (simplest, but leaves out the RDF
+developers the ontology already speaks to); SPARQL alone (fits the OWL output, but not a property graph developer);
+several languages with their own execution paths (each needs its own translator per database); one subset parsed from
+several languages (chosen: the probe of `research-sparql-and-cypher-as-query-languages-of-the-semantic-graph` answered
+the same rows from both languages through one translation; maintainer, 2026-12-27, "confirm all"). Enforced by
+`declare-semantic-graph-queries-on-the-librarys-own-repositories` and `answer-graph-queries-in-a-subset-of-sparql`.
 
 Status: proposed
 
@@ -257,13 +260,13 @@ Covers:
 #### ADR-18: The property graph is a projection of the relational state
 `dsn~property-graph-is-a-projection-of-the-relational-state~1`
 
-The relational tables are the state; the property graph is derived from them and can be rebuilt from them at any time
-(`keep-the-graph-in-step-with-committed-aggregates`). So SQL Gateway Composer's transaction log carries only
+The relational tables are the state; the property graph is derived from them and can be rebuilt from them at any time. So SQL Gateway Composer's transaction log carries only
 relational writes, which it can buffer, replicate, and replay. Each database, reference or subscriber, projects its own
 graph, and AGE's `cypher()` writes never pass through the log. To be confirmed against the gateway's statement support
 catalog (open issue OI-2). Settled (maintainer, 2026-12-27, `create-the-property-graph-through-the-gateway`): each database projects its own
 graph; for an exclusive schema the gateway's log is the only record, and every database, its graph included, is a view
-rebuilt from it.
+rebuilt from it. With ADR-57 (maintainer, 2026-12-27) the graph becomes a view of the tables themselves, answered by
+each database plugin's SQL, so there is no projection left to rebuild.
 
 Evidence (GH-101): the scenarios of `graph-schema-creator` create the graph through the gateway twice, changing
 nothing the second time, and refuse a database without Apache AGE before any statement of the graph (`E-SGR-SPR-32`).
@@ -447,7 +450,7 @@ semantic query (`SemanticQuery`, `QueryPath`, `GraphQuery`) and the naming of ta
 `semantic-graph-model` (maintainer, 2026-12-17, option C), the SPI `SqlDatabase` depends only on them, and
 `semantic-graph-translator` composes a database module with the neutral openCypher. No ORM generates SQL for the
 library: it enforces more than an ORM does (every column of the model, every marker, every parameter bound), and
-databases without an ORM, such as Exasol, are served the same way. An ORM such as Hibernate is an optional adapter on
+databases without an ORM are served the same way. An ORM such as Hibernate is an optional adapter on
 top (ADR-17). A native analytical query of the application is checked against the model at build time: one
 `SELECT`, only tables and columns of the model, every value a named parameter (`E-SGR-SQL-1` to `-5`). The modules
 are plugins, found with `ServiceLoader` on the client's class path and on the build plugin's (GH-97): the build chooses
@@ -1166,6 +1169,33 @@ Status: proposed
 
 Covers:
 - `constr~one-semantic-model-for-every-store~1`
+
+#### ADR-57: Graph queries in a read-only subset of openCypher, translated by each database plugin into its own SQL
+`dsn~graph-queries-in-a-subset-of-opencypher-translated-into-the-sql-of-each-database~1`
+
+A graph query is written in a read-only subset of openCypher's own syntax: `MATCH` a path of the ontology's labels and
+relationships, equality filters with bound parameters, a variable-length step (`-[:PAID_TO*1..]->`), and `RETURN` of
+attributes, exactly what `SemanticQuery` expresses (maintainer, 2026-12-27). It is parsed into the one
+`SemanticQuery`, and each database plugin translates it into its own SQL: joins for a fixed path, a recursive query
+with set semantics that stops at cycles for a variable-length one. Each plugin declares the constructs it answers; any
+other is refused at build time or at start with an `E-SGR` error naming it. Writes stay commands on aggregates
+(ADR-55). The graph is a view of the tables the model generates: no graph extension in the database, no second copy of
+the data, nothing to keep in step, and no untyped parameter map. A query in the subset also runs unchanged on an
+openCypher engine, so SQL/PGQ, where a database has it, or a native graph database can become another plugin's
+translation later. This replaces Apache AGE as the store of the property graph (ADR-7, ADR-18): AGE is removed with
+the subset's translation, without a deprecation first, since no release has shipped
+(`answer-graph-queries-in-a-subset-of-opencypher-with-the-sql-of-each-database`).
+
+Considered: Apache AGE (kept so far: openCypher inside PostgreSQL; rejected as the default: its own dialect, type, and
+catalog, a server preload that managed services often refuse, a second copy of the data, and a release that trails
+PostgreSQL's, so no released AGE runs on PostgreSQL 19); SQL/PGQ (the ISO standard, a view over the tables, but in no
+released PostgreSQL); a language of the project's own (rejected: no tools, no standard; the subset stays openCypher).
+
+Status: proposed
+
+Covers:
+- `constr~one-semantic-model-for-every-store~1`
+- `constr~orm-neutral-core~1`
 
 #### ADR-56: Load first, transform after, with only lossless conversions at intake
 `dsn~load-first-transform-after-with-only-lossless-conversions-at-intake~1`
