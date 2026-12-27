@@ -37,6 +37,10 @@
   the reached set instead of a refusal of unbounded paths, checks without AGE, the length of a step and the limits
   moved there from `answer-graph-queries-in-a-subset-of-opencypher-with-the-sql-of-each-database`, symmetric
   relationships and tombstones, and its two scenarios to rewrite.
+* **Practices of the ontology libraries of chapter 9 (maintainer, 2026-12-27: "please adopt any useful patterns"):**
+  the OWL API's profile checker enforces ADR-22, a read-back with Apache Jena, sorted N-Triples for the inferred
+  model's golden file, and Jena's rule reasoner as the test oracle of the inferred model, all in
+  `check-the-ontologys-quality-in-the-build` (005.3).
 * **Chapter 9, implementation (maintainer, 2026-12-27):** the embedding notes deferred with chapters 1–15 become
   `write-the-graphs-facts-as-sentences-for-retrieval` (011.2.2.1, stand-alone), on Spring AI, with its demo Backstage
   Pass (011.2.2.2, after the Employment demo); the role filter joins with 016.4, the transaction-log position with
