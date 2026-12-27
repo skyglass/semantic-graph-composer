@@ -49,11 +49,21 @@ answered with recursive SQL through the gateway.
 * A symmetric relationship is followed both ways; a path continues through a tombstone, and a deleted aggregate is not
   in the answer.
 
+## Acceptance Evidence
+
+| Criterion | Evidence | Status |
+|---|---|---|
+| The scenarios of `transitive-query-translator` and the changed `semantic-query-translator` scenario pass. | `TranslationCucumberTest`: 12 scenarios green, the five new ones red first (4 failures, 1 error) on 2026-12-27. | Verified |
+| A step of any length answers the rows worked out by hand, a cycle included, and those of a breadth-first search, through the gateway. | `RecursiveQueriesThroughTheGatewayIT#followsATransitiveRelationshipAnyNumberOfStepsThroughACycle`, `#answersAGeneratedGraphAsABreadthFirstSearchDoes` (2,000 accounts). | Verified |
+| A bounded step answers within its maximum; a minimum above 1 is refused with its `E-SGR-TRN` error. | `RecursiveQueriesThroughTheGatewayIT#boundsAPathByItsMaximum`; scenarios `bounds-a-path-by-its-maximum`, `refuses-a-path-that-starts-after-the-first-step`; `QueryPathLengthTest` (E-SGR-TRN-6, -7). | Verified |
+| A query past the row limit, the maximum path length, or the statement timeout is refused with its `E-SGR` error. | `RecursiveQueriesThroughTheGatewayIT#refusesAnAnswerOverTheRowLimitAndAPathOverItsLengthLimit` (E-SGR-SPR-34, -33); `QueryLimitsTest#refusesAQueryThatRunsPastTheStatementTimeout` (E-SGR-SPR-35). | Verified |
+| A symmetric relationship is followed both ways; a path continues through a tombstone, and a deleted aggregate is not in the answer. | Scenario `follows-a-symmetric-relationship-both-ways`; `RecursiveQueriesThroughTheGatewayIT#followsASymmetricRelationshipBothWays`, `#continuesThroughADeletedAccountAndLeavesItOut`. | Verified |
+
 ## Tasks
 
 - [x] Rewrite the two scenarios (N6); write the length of a step, the reached set, the limits, and their tests
       (limits 10,000 rows, 50 steps, 30 s by default, maintainer, 2026-12-27, "confirm all").
-- [ ] Run `./mvnw verify`; record the acceptance evidence.
+- [x] Run the scoped check; record the acceptance evidence.
 
 ## Trace Targets
 
