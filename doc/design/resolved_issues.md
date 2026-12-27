@@ -33,6 +33,10 @@
   (B4 also into `release-a-database-plugin-from-a-repository-of-its-own`); B2 the new
   `answer-graph-queries-in-a-subset-of-sparql`; B3 into `declare-semantic-graph-queries-on-the-librarys-own-repositories`;
   B6 into `measure-graph-queries-against-the-quality-goals`.
+* **Gap review of `follow-transitive-relationships-with-recursive-sql` (N1 to N6, maintainer, 2026-12-27, "confirm all"):**
+  the reached set instead of a refusal of unbounded paths, checks without AGE, the length of a step and the limits
+  moved there from `answer-graph-queries-in-a-subset-of-opencypher-with-the-sql-of-each-database`, symmetric
+  relationships and tombstones, and its two scenarios to rewrite.
 * Categories of data transformations (maintainer, 2026-12-27, "confirm all", GC1 to GC6): kinds of derivation,
   unpivot, conformance to a scheme, orphans, and quality figures per run in `declare-ingestion-pipelines-with-annotations`;
   a target shape in `validate-instance-data-with-shapes-from-the-ontology`; mentions, matching, and recognizers in
