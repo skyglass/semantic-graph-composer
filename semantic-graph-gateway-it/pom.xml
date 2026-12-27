@@ -84,6 +84,18 @@
             <artifactId>junit-platform-testkit</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <!-- SPARQL parser of the research of query languages' probe. -->
+            <groupId>org.apache.jena</groupId>
+            <artifactId>jena-arq</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <!-- openCypher parser of the research of query languages' probe. -->
+            <groupId>org.neo4j</groupId>
+            <artifactId>neo4j-cypher-dsl-parser</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
     <build>
         <plugins>
