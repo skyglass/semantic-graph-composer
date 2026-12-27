@@ -40,7 +40,9 @@
 * **Chapter 9, implementation (maintainer, 2026-12-27):** the embedding notes deferred with chapters 1–15 become
   `write-the-graphs-facts-as-sentences-for-retrieval` (011.2.2.1, stand-alone), on Spring AI, with its demo Backstage
   Pass (011.2.2.2, after the Employment demo); the role filter joins with 016.4, the transaction-log position with
-  013.1, and 023.1 builds on it. Parameterized query templates are covered by `write-analytical-queries-in-semantic-sql` (named,
+  013.1, and 023.1 builds on it. The gaps of the review, confirmed: G1 the embedding model recorded with its
+  vectors (011.2.2.1), G2 document chunks linked to concepts and G3 identity resolution with a review (011.2.6.1), G4
+  saved queries as a regression set and G5 forms from query parameters (010.2). Parameterized query templates are covered by `write-analytical-queries-in-semantic-sql` (named,
   bound parameters); landing zones are a deployment concern outside this library; libraries versus database
   clients: the product is a library by `constr~java-library-for-client-applications~1`.
 * **GraphQL and language as design (maintainer, 2026-12-27):** `treat-language-as-a-design-constraint` (005.1.1) with
