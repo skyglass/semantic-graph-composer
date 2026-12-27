@@ -37,6 +37,9 @@
   the reached set instead of a refusal of unbounded paths, checks without AGE, the length of a step and the limits
   moved there from `answer-graph-queries-in-a-subset-of-opencypher-with-the-sql-of-each-database`, symmetric
   relationships and tombstones, and its two scenarios to rewrite.
+* **GraphQL and language as design (maintainer, 2026-12-27):** `treat-language-as-a-design-constraint` (005.1.1) with
+  its demo Polyglot Registry (005.1.1.1); `answer-graphql-queries-over-the-semantic-model` (010.3) with its demo
+  Heirloom (010.3.1).
 * **Plan-wide review after GH-103 (P1 to P6, maintainer, 2026-12-27, "confirm all"):** no later issue builds on Apache
   AGE: `declare-semantic-graph-queries-on-the-librarys-own-repositories` without a graph store;
   `tune-the-property-graph-on-postgresql` renamed `tune-the-recursive-sql-on-postgresql`; the closure table and the
