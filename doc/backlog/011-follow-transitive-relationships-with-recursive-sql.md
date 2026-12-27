@@ -51,7 +51,8 @@ answered with recursive SQL through the gateway.
 
 ## Tasks
 
-- [ ] Rewrite the two scenarios (N6); write the length of a step, the reached set, the limits, and their tests.
+- [x] Rewrite the two scenarios (N6); write the length of a step, the reached set, the limits, and their tests
+      (limits 10,000 rows, 50 steps, 30 s by default, maintainer, 2026-12-27, "confirm all").
 - [ ] Run `./mvnw verify`; record the acceptance evidence.
 
 ## Trace Targets

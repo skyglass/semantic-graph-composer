@@ -154,6 +154,17 @@ A symmetric relationship is followed both ways, and a deleted aggregate is left 
 continues through it. A path that starts after its first step (`PathLength.between(2, 5)`) is refused with
 `E-SGR-TRN-6`, a maximum below the minimum with `E-SGR-TRN-7`.
 
+Three limits guard against a runaway question:
+
+| Setting | Default | Refusal |
+|---|---|---|
+| `semantic-graph.query.max-rows` | 10000 | `E-SGR-SPR-34` when the answer has more rows |
+| `semantic-graph.query.max-path-length` | 50 | `E-SGR-SPR-33` when a path's maximum is larger |
+| `semantic-graph.query.statement-timeout` | 30s | `E-SGR-SPR-35` when a query with a path runs longer |
+
+A path without a maximum is bound by the statement timeout; outside Spring Boot, pass `QueryLimits` to
+`SemanticGraphTemplate`.
+
 ## Create the schemas
 
 `semanticGraph.createRelationalSchema()` and `semanticGraph.createGraphSchema()` apply the generated statements; each

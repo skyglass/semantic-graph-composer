@@ -1,7 +1,9 @@
 package net.skycomposer.semanticgraph.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -24,9 +26,11 @@ import net.skycomposer.semanticgraph.model.Attribute;
 import net.skycomposer.semanticgraph.model.Concept;
 import net.skycomposer.semanticgraph.model.ConceptKind;
 import net.skycomposer.semanticgraph.model.Relationship;
+import net.skycomposer.semanticgraph.model.SemanticGraphException;
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.query.PathLength;
 import net.skycomposer.semanticgraph.model.query.SemanticQuery;
+import net.skycomposer.semanticgraph.spring.QueryLimits;
 import net.skycomposer.semanticgraph.spring.SemanticGraphTemplate;
 import net.skycomposer.semanticgraph.sql.postgresql.PostgresqlDatabase;
 import net.skycomposer.semanticgraph.test.gateway.GatewayEnvironment.TestSchema;
@@ -117,6 +121,20 @@ class RecursiveQueriesThroughTheGatewayIT {
         database.update("UPDATE " + trail.schema() + ".account SET deleted_at = now() WHERE account_number = ?",
                 id("b2"));
         assertThat(accounts(trailOf("Other").follow("paidTo"))).isEqualTo(ids("b3"));
+    }
+
+    @Test
+    void refusesAnAnswerOverTheRowLimitAndAPathOverItsLengthLimit() {
+        final SemanticGraphTemplate limited = new SemanticGraphTemplate(new JdbcTemplate(trail.dataSource()),
+                new SemanticGraphTranslator(MODEL, new PostgresqlDatabase(), Optional.of(trail.schema()), trail.graph()),
+                new QueryLimits(2, 3, Duration.ofSeconds(30)));
+        assertThatThrownBy(() -> limited.query(trailOf("Ada").follow("paidTo").select("accountNumber")))
+                .isInstanceOf(SemanticGraphException.class).hasMessageStartingWith("E-SGR-SPR-34: ");
+        assertThatThrownBy(() -> limited.query(trailOf("Ada").follow("paidTo", PathLength.between(1, 5))
+                .select("accountNumber"))).isInstanceOf(SemanticGraphException.class)
+                .hasMessageStartingWith("E-SGR-SPR-33: ");
+        assertThat(limited.query(trailOf("Ada").follow("paidTo", PathLength.between(1, 1)).select("accountNumber")))
+                .hasSize(2);
     }
 
     @Test

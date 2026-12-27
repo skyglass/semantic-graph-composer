@@ -80,14 +80,15 @@ public class SemanticGraphAutoConfiguration {
     /**
      * @param dataSource the application's data source
      * @param translator the translator
+     * @param properties the settings, with the limits of a semantic query
      * @return the template that runs semantic queries through the data source
      */
     @Bean
     @ConditionalOnMissingBean
     @ConditionalOnSingleCandidate(DataSource.class)
     public SemanticGraphTemplate semanticGraphTemplate(final DataSource dataSource,
-            final SemanticGraphTranslator translator) {
-        return new SemanticGraphTemplate(new JdbcTemplate(dataSource), translator);
+            final SemanticGraphTranslator translator, final SemanticGraphProperties properties) {
+        return new SemanticGraphTemplate(new JdbcTemplate(dataSource), translator, properties.query().limits());
     }
 
     /**
