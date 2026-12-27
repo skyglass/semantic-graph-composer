@@ -1,4 +1,4 @@
-# Follow Transitive Relationships with Recursive SQL
+# GH-105 Follow Transitive Relationships with Recursive SQL
 
 **Milestone:** OS-2
 
