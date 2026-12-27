@@ -2,6 +2,7 @@ package net.skycomposer.moneytrail.gateway;
 
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.awaitility.Awaitility.await;
 
 import java.math.BigDecimal;
@@ -14,6 +15,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
+import net.skycomposer.semanticgraph.model.SemanticGraphException;
 import io.cucumber.java.AfterAll;
 import io.cucumber.java.After;
 import io.cucumber.java.Before;
@@ -192,6 +194,23 @@ public class FollowTheMoneySteps {
         // version guard's own SQLSTATE tells that another booking changed one of its accounts first.
         assertThat(List.of(this.stale.source().accountNumber(), this.stale.target().accountNumber())).contains(account);
         assertThat(this.refused.refusal().orElseThrow().getMessage()).contains("version guard");
+    }
+
+    // [at -> scn~transfer-money.refuses-a-stale-booking-at-its-save-on-the-database~1]
+    @When("the second booking is refused at its save with {string} because {string} changed")
+    public void secondRefusedAtItsSave(final String code, final String account) {
+        this.bank.send(this.booked);
+        assertThat(this.bank.outcome(this.booked)).isEqualTo(SaveOutcome.APPLIED);
+        final SemanticGraphException refusal = catchThrowableOfType(SemanticGraphException.class,
+                () -> this.secondClerk.send(this.stale));
+        assertThat(refusal).as("the stale booking's save").isNotNull();
+        assertThat(refusal.code()).isEqualTo(code);
+        assertThat(refusal.getMessage()).contains(account);
+    }
+
+    @Then("the start warned with {string} naming {string} and {string}")
+    public void startWarned(final String code, final String first, final String second) {
+        assertThat(this.secondClerk.warnings()).singleElement().asString().startsWith(code).contains(first, second);
     }
 
     @When("its clerk reads the accounts again and books again")

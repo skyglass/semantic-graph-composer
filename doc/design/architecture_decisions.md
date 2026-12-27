@@ -1216,12 +1216,16 @@ one that makes the database replicable and replayable.
 Considered: a setting that overrides the probe (rejected: a wrong setting would write without markers through the
 gateway, or with markers to the database, unnoticed); asking the driver's product name (rejected: the gateway's
 PostgreSQL protocol reports PostgreSQL). Limits: a row that the gateway kept as a tombstone is read as a stored row on
-the direct connection, which keeps no tombstones; the demo and the contract kit run on the direct connection in a later
-slice.
+the direct connection, which keeps no tombstones; the contract kit tests the gateway's own contract and runs only
+through it.
 
 Evidence (GH-95): `ConnectionKindTest` (the probe and the setting on stand-in connections), the scenarios of
 `connection-detector` on a real gateway and the database behind it, and the scenarios of `aggregate-repository` tagged
-`@both-connections`, which run once more on PostgreSQL's own driver (`AggregateRepositoryOnTheDatabaseCucumberIT`).
+`@both-connections`, which run once more on PostgreSQL's own driver (`AggregateRepositoryOnTheDatabaseCucumberIT`). GH-99: the driving
+example's scenarios and tests run once more on PostgreSQL's own driver in the daily build
+(`FollowTheMoneyOnTheDatabaseCucumberIT`), without the eight cases of the gateway's own behaviour tagged
+`gateway-only`; its configuration differs only in the JDBC URL (`MoneyTrailConfiguration` passes
+`semantic-graph.connection` to `SemanticGraphRepositories.connection`).
 
 Status: draft
 

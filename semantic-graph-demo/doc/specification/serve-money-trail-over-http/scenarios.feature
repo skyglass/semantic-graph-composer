@@ -13,7 +13,7 @@ Feature: serve-money-trail-over-http
     When the clerk opens the account "MT-21" with 100 through the service
     Then the service answers 201 and the account "MT-21" holds 100
 
-  @service @release-one
+  @service @release-one @gateway-only
   @id:scn~serve-money-trail-over-http.books-a-resent-transfer-once~1
   # Covers: req~serve-money-trail-over-http~1
   # Criterion: serve-money-trail-over-http/2
@@ -26,7 +26,7 @@ Feature: serve-money-trail-over-http
     Then the service answers 200 both times
     And it stores the transfer once, and "MT-21" holds 70
 
-  @service @release-one
+  @service @release-one @gateway-only
   @id:scn~serve-money-trail-over-http.refuses-a-transfer-at-release-one~1
   # Covers: req~serve-money-trail-over-http~1
   # Criterion: serve-money-trail-over-http/3

@@ -28,7 +28,7 @@ Feature: use-money-trail-in-the-browser
     Then the service answers that it stores it 0 times, which the page shows as pending
     And once the clerk sent it, the service answers that it stores it once, which the page shows as booked
 
-  @service @release-one
+  @service @release-one @gateway-only
   @id:scn~use-money-trail-in-the-browser.shows-the-reason-of-a-refused-transfer~1
   # Covers: req~use-money-trail-in-the-browser~1
   # Criterion: use-money-trail-in-the-browser/2

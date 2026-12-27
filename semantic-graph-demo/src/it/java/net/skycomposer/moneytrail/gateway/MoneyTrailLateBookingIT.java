@@ -1,5 +1,7 @@
 package net.skycomposer.moneytrail.gateway;
 
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
@@ -16,6 +18,9 @@ import net.skycomposer.semanticgraph.test.gateway.SemanticGraphTest;
  * A clerk's booking that the gateway did not start to apply within its deadline is answered as refused and never lands
  * afterwards, so the clerk books it again (give-an-asynchronous-save-a-deadline).
  */
+@Tag("gateway-only")
+@DisabledIfSystemProperty(named = MoneyTrailConnection.PROPERTY, matches = "database",
+        disabledReason = "a case of the gateway's own behaviour (ADR-53)")
 @SemanticGraphTest(schema = "money_trail_late")
 class MoneyTrailLateBookingIT {
     @Test

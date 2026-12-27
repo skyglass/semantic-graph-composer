@@ -412,7 +412,7 @@ public class MoneyTrailServiceSteps {
         Map.of("server.port", "0",
                 "money-trail.release", release,
                 "money-trail.demo-data", String.valueOf(demoData),
-                "spring.datasource.url", this.schema.postgresqlUrl(),
+                "spring.datasource.url", MoneyTrailConnection.url(this.schema),
                 "spring.datasource.username", this.schema.schema(),
                 "spring.datasource.password", this.schema.password(),
                 "semantic-graph.schema", this.schema.schema(),
