@@ -30,6 +30,7 @@
 | Semantic query | a question in the words of the semantic model: start at a concept, filter, follow relationships, select (`SemanticQuery`) |
 | Path length | how many steps a semantic query follows a relationship: one, or from 1 to an optional maximum; a transitive relationship's own is any number (`PathLength`) |
 | Reached set | the identities a path of more than one step reaches, each expanded once, so a cycle ends the recursion; the recursive SQL of a path (`follow-transitive-relationships-with-recursive-sql`) |
+| Query limits | the most rows a semantic query may answer, the largest maximum of a path, and how long a query with a path may run; past one, the query is refused (`QueryLimits`, `semantic-graph.query.*`) |
 | Semantic graph query language | the read-only part of openCypher over the ontology's own names, in which a declared query is written; parsed into a semantic query and answered from SQL, the graph, or the analytical database alike (ADR-42, planned) |
 | Declared query | a read written in the semantic graph query language on a method of the library's repository (`@SemanticGraphQuery`, planned) |
 | Property graph | vertices and edges with properties; here Apache AGE on PostgreSQL |
