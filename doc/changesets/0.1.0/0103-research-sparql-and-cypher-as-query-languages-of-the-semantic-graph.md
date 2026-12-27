@@ -1,4 +1,4 @@
-# Research SPARQL and Cypher as Query Languages of the Semantic Graph
+# GH-103 Research SPARQL and Cypher as Query Languages of the Semantic Graph
 
 **Milestone:** OS-2
 
