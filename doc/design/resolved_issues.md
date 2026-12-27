@@ -37,6 +37,28 @@
   the reached set instead of a refusal of unbounded paths, checks without AGE, the length of a step and the limits
   moved there from `answer-graph-queries-in-a-subset-of-opencypher-with-the-sql-of-each-database`, symmetric
   relationships and tombstones, and its two scenarios to rewrite.
+* **Review of the next issue before merging GH-105 ((maintainer, 2026-12-27, "confirm all")):** R1 the named graphs of 013.1 and 013.1.1 as layers
+  of the relational tables, ADR-21 to be replaced; R2 to R7 in 010.0.1 (openCypher only shown, one node's attributes,
+  literals bound, the same limits, PostgreSQL 19 proved first, the parser only in its language module).
+* **Plan-wide review before merging GH-105 (maintainer, 2026-12-27, "confirm all"):** P1 "the same rows in SQL and in
+  Cypher" in 15 issues becomes "the same rows asked as a semantic query and in each enabled query language", since an
+  openCypher query is answered by the same SQL; P2 008.1 keeps the inverse names, symmetric relationships done by
+  GH-105, the undirected pattern in 010.0.1.
+* **Practices of the ontology libraries of chapter 9 (maintainer, 2026-12-27: "please adopt any useful patterns"):**
+  the OWL API's profile checker enforces ADR-22, a read-back with Apache Jena, sorted N-Triples for the inferred
+  model's golden file, and Jena's rule reasoner as the test oracle of the inferred model, all in
+  `check-the-ontologys-quality-in-the-build` (005.3).
+* **Chapter 9, implementation (maintainer, 2026-12-27):** the embedding notes deferred with chapters 1–15 become
+  `write-the-graphs-facts-as-sentences-for-retrieval` (011.2.2.1, stand-alone), on Spring AI, with its demo Backstage
+  Pass (011.2.2.2, after the Employment demo); the role filter joins with 016.4, the transaction-log position with
+  013.1, and 023.1 builds on it. The gaps of the review, confirmed: G1 the embedding model recorded with its
+  vectors (011.2.2.1), G2 document chunks linked to concepts and G3 identity resolution with a review (011.2.6.1), G4
+  saved queries as a regression set and G5 forms from query parameters (010.2). Parameterized query templates are covered by `write-analytical-queries-in-semantic-sql` (named,
+  bound parameters); landing zones are a deployment concern outside this library; libraries versus database
+  clients: the product is a library by `constr~java-library-for-client-applications~1`.
+* **GraphQL and language as design (maintainer, 2026-12-27):** `treat-language-as-a-design-constraint` (005.1.1) with
+  its demo Polyglot Registry (005.1.1.1); `answer-graphql-queries-over-the-semantic-model` (010.3) with its demo
+  Heirloom (010.3.1).
 * **Plan-wide review after GH-103 (P1 to P6, maintainer, 2026-12-27, "confirm all"):** no later issue builds on Apache
   AGE: `declare-semantic-graph-queries-on-the-librarys-own-repositories` without a graph store;
   `tune-the-property-graph-on-postgresql` renamed `tune-the-recursive-sql-on-postgresql`; the closure table and the

@@ -57,6 +57,12 @@ public final class ModelBuilder {
         return this;
     }
 
+    public ModelBuilder symmetric(final String name, final String source, final String target,
+            final Cardinality cardinality) {
+        this.concepts.get(source).relations().add(new Relationship(name, target, cardinality, "", false, true));
+        return this;
+    }
+
     public ModelBuilder asynchronous(final String name) {
         final Draft draft = this.concepts.get(name);
         this.concepts.put(name, new Draft(draft.kind(), draft.identity(), draft.attributes(), draft.relations(), true));

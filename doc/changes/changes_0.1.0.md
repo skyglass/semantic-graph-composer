@@ -58,6 +58,8 @@ translated into SQL and into Apache AGE's property graph, with Hibernate and Spr
 * GH-101: Create the Property Graph through the Gateway
 * GH-103: Research SPARQL and Cypher as Query Languages of the Semantic Graph (the report, the probe, ADR-42 changed,
   ADR-57)
+* GH-105: Follow Transitive Relationships with Recursive SQL (the reached set in WITH RECURSIVE, path lengths,
+  E-SGR-TRN-6 and -7, the query limits E-SGR-SPR-33 to -35)
 * GH-71: Run Only the Scenarios a Change Can Affect (with the test gateway started once per test JVM)
 
 ## Refactoring

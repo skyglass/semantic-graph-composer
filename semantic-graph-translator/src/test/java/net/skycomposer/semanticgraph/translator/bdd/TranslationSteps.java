@@ -15,6 +15,7 @@ import net.skycomposer.semanticgraph.translator.ModelBuilder;
 import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
 import net.skycomposer.semanticgraph.translator.graph.GraphSchemaTranslator;
 import net.skycomposer.semanticgraph.model.query.GraphQuery;
+import net.skycomposer.semanticgraph.model.query.PathLength;
 import net.skycomposer.semanticgraph.model.query.SemanticQuery;
 import net.skycomposer.semanticgraph.sql.spi.SqlQuery;
 import net.skycomposer.semanticgraph.sql.postgresql.PostgresqlDatabase;
@@ -63,6 +64,11 @@ public class TranslationSteps {
         this.model.relation(name, source, target, Cardinality.OPTIONAL, true);
     }
 
+    @Given("the symmetric relationship {string} from {string} to many {string}")
+    public void aSymmetricRelationship(final String name, final String source, final String target) {
+        this.model.symmetric(name, source, target, Cardinality.MANY);
+    }
+
     @Given("the shop model where a {string} placed many {string} and an {string} contains many {string}")
     public void theShopModel(final String customer, final String order, final String sameOrder, final String product) {
         this.model = ModelBuilder.shop();
@@ -76,6 +82,16 @@ public class TranslationSteps {
     @Given("the query follows {string}")
     public void theQueryFollows(final String relation) {
         this.query = this.query.follow(relation);
+    }
+
+    @Given("the query follows {string} from {int} to {int} steps")
+    public void theQueryFollowsBetween(final String relation, final int minimum, final int maximum) {
+        this.query = this.query.follow(relation, PathLength.between(minimum, maximum));
+    }
+
+    @Given("the query follows {string} any number of steps")
+    public void theQueryFollowsAnyNumber(final String relation) {
+        this.query = this.query.follow(relation, PathLength.anyNumber());
     }
 
     @Given("the query follows {string} and then {string}")
@@ -104,9 +120,14 @@ public class TranslationSteps {
     }
 
     // [at -> scn~translation.semantic-query-translator-translates-a-path-query-into-sql-joins~1]
+    // [at -> scn~translation.transitive-query-translator-translates-a-path-of-any-length-into-the-reached-set~1]
+    // [at -> scn~translation.transitive-query-translator-bounds-a-path-by-its-maximum~1]
+    // [at -> scn~translation.transitive-query-translator-refuses-a-path-that-starts-after-the-first-step~1]
+    // [at -> scn~translation.transitive-query-translator-follows-a-symmetric-relationship-both-ways~1]
     @When("the query is translated into SQL")
     public void translateIntoSql() {
-        this.sql = translator().toSql(this.query);
+        this.sqlRefusal = catchThrowableOfType(SemanticGraphException.class,
+                () -> this.sql = translator().toSql(this.query));
     }
 
     // [at -> scn~translation.semantic-query-translator-translates-a-path-query-into-a-cypher-pattern~1]
@@ -115,10 +136,10 @@ public class TranslationSteps {
         this.cypher = translator().toCypher(this.query);
     }
 
-    // [at -> scn~translation.semantic-query-translator-follows-a-transitive-relationship-only-in-the-graph~1]
+    // [at -> scn~translation.semantic-query-translator-follows-a-transitive-relationship-in-sql-and-in-the-graph~1]
     @When("the query is translated into SQL and into Cypher")
     public void translateIntoBoth() {
-        this.sqlRefusal = catchThrowableOfType(SemanticGraphException.class, () -> translator().toSql(this.query));
+        this.sql = translator().toSql(this.query);
         this.cypher = translator().toCypher(this.query);
     }
 
@@ -200,11 +221,40 @@ public class TranslationSteps {
         assertThat(this.cypher.parameters()).containsEntry(parameter, value);
     }
 
-    @Then("the SQL translation is refused with {string} and the advice to query the graph")
-    public void theSqlIsRefused(final String code) {
+    @Then("the SQL is a recursive query over {string}.{string} that keeps the reached identities with {string}")
+    public void theSqlIsRecursive(final String table, final String column, final String union) {
+        assertThat(this.sqlRefusal).isNull();
+        assertThat(this.sql.statement()).startsWith("WITH RECURSIVE ")
+                .contains("\"" + column + "\" AS target_id FROM \"" + table + "\"", " " + union + " SELECT ")
+                .doesNotContain("UNION ALL");
+    }
+
+    @Then("it filters with the parameter {string} and selects {string} of the reached {string}")
+    public void theRecursiveSqlFilters(final String value, final String attribute, final String table) {
+        assertThat(this.sql.statement()).contains("SELECT DISTINCT t.\"" + attribute + "\" AS \"" + attribute + "\" FROM \""
+                + table + "\" t JOIN ");
+        assertThat(this.sql.parameters()).containsExactly(value);
+    }
+
+    @Then("the SQL is a recursive query that stops after {int} steps")
+    public void theSqlStops(final int maximum) {
+        assertThat(this.sqlRefusal).isNull();
+        assertThat(this.sql.statement()).startsWith("WITH RECURSIVE ").contains("WHERE r.depth < " + maximum);
+    }
+
+    @Then("the translation is refused with {string}")
+    public void theTranslationIsRefused(final String code) {
         assertThat(this.sqlRefusal).isNotNull();
         assertThat(this.sqlRefusal.code()).isEqualTo(code);
-        assertThat(this.sqlRefusal.getMessage()).contains("Mitigation: Query it through the graph");
+    }
+
+    @Then("the SQL reads the link table {string} from {string} to {string} and from {string} to {string}")
+    public void theSqlReadsBothWays(final String table, final String source, final String target,
+            final String reverseSource, final String reverseTarget) {
+        assertThat(this.sqlRefusal).isNull();
+        assertThat(this.sql.statement()).contains(
+                "SELECT \"" + source + "\" AS source_id, \"" + target + "\" AS target_id FROM \"" + table + "\"",
+                "SELECT \"" + reverseSource + "\" AS source_id, \"" + reverseTarget + "\" AS target_id FROM \"" + table + "\"");
     }
 
     private SemanticGraphTranslator translator() {

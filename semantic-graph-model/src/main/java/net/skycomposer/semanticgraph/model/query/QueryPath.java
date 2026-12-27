@@ -22,8 +22,19 @@ public record QueryPath(List<ResolvedStep> steps, List<Attribute> selected) {
      * @param concept the concept the step reaches
      * @param via     the relationship it follows; {@code null} for the first step
      * @param filters its filters, each with its attribute
+     * @param length  the number of steps it follows {@code via}; one for the first step
      */
-    public record ResolvedStep(Concept concept, Relationship via, List<ResolvedFilter> filters) {
+    public record ResolvedStep(Concept concept, Relationship via, List<ResolvedFilter> filters, PathLength length) {
+        /**
+         * A step of one.
+         *
+         * @param concept the concept the step reaches
+         * @param via     the relationship it follows; {@code null} for the first step
+         * @param filters its filters, each with its attribute
+         */
+        public ResolvedStep(final Concept concept, final Relationship via, final List<ResolvedFilter> filters) {
+            this(concept, via, filters, PathLength.one());
+        }
     }
 
     /**
@@ -44,6 +55,7 @@ public record QueryPath(List<ResolvedStep> steps, List<Attribute> selected) {
         Concept current = null;
         for (final SemanticQuery.Step step : query.steps()) {
             Relationship via = null;
+            PathLength length = PathLength.one();
             if (current == null) {
                 final String start = step.concept();
                 current = model.concept(start).filter(Concept::stored).orElseThrow(() -> refusal("E-SGR-TRN-1",
@@ -60,18 +72,36 @@ public record QueryPath(List<ResolvedStep> steps, List<Attribute> selected) {
                             + " leads to the value object '" + target.name() + "', which a query cannot reach.",
                             "Select the value object's column of '" + source.name() + "' instead.");
                 }
+                length = length(source, via, step.length());
                 current = target;
             }
             final List<ResolvedFilter> filters = new ArrayList<>();
             for (final SemanticQuery.Filter filter : step.filters()) {
                 filters.add(new ResolvedFilter(attribute(current, filter.attribute()), filter.value()));
             }
-            steps.add(new ResolvedStep(current, via, filters));
+            steps.add(new ResolvedStep(current, via, filters, length));
         }
         final Concept last = current;
         final List<Attribute> selected = query.selected().isEmpty() ? last.identityAndAttributes()
                 : query.selected().stream().map(name -> attribute(last, name)).toList();
         return new QueryPath(List.copyOf(steps), selected);
+    }
+
+    // [impl -> dsn~one-semantic-query-two-translations~1]
+    private static PathLength length(final Concept source, final Relationship via, final PathLength asked) {
+        final PathLength length = asked != null ? asked : via.transitive() ? PathLength.anyNumber() : PathLength.one();
+        final String name = source.name() + "." + via.name();
+        if (length.minimum() != 1) {
+            throw refusal("E-SGR-TRN-6", "The query follows " + name + " from " + length.minimum()
+                    + " steps on; a path from more than one step counts different ends under path and set semantics.",
+                    "Follow it from 1 step, and narrow the question with a filter on the concept it reaches.");
+        }
+        if (length.maximum() != null && length.maximum() < length.minimum()) {
+            throw refusal("E-SGR-TRN-7", "The query follows " + name + " at most " + length.maximum()
+                    + " steps, fewer than its minimum " + length.minimum() + ".",
+                    "Give a maximum of at least " + length.minimum() + ", or none for any number of steps.");
+        }
+        return length;
     }
 
     private static Attribute attribute(final Concept concept, final String name) {

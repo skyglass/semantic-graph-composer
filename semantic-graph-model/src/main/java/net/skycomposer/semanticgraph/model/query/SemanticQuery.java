@@ -19,11 +19,24 @@ public final class SemanticQuery {
      * @param concept  the concept the query starts at, for the first step; {@code null} for a later step
      * @param relation the relationship it follows, for a later step; {@code null} for the first step
      * @param filters  the filters on the concept the step reaches
+     * @param length   the number of steps it follows the relationship; {@code null} for the relationship's own: one
+     *                 step, or any number for a transitive relationship
      */
-    public record Step(String concept, String relation, List<Filter> filters) {
+    public record Step(String concept, String relation, List<Filter> filters, PathLength length) {
         /** Copies the filters. */
         public Step {
             filters = List.copyOf(filters);
+        }
+
+        /**
+         * A step of the relationship's own length.
+         *
+         * @param concept  the concept the query starts at, for the first step
+         * @param relation the relationship it follows, for a later step
+         * @param filters  the filters on the concept the step reaches
+         */
+        public Step(final String concept, final String relation, final List<Filter> filters) {
+            this(concept, relation, filters, null);
         }
     }
 
@@ -68,7 +81,7 @@ public final class SemanticQuery {
         final Step last = next.removeLast();
         final List<Filter> filters = new ArrayList<>(last.filters());
         filters.add(new Filter(attribute, value));
-        next.add(new Step(last.concept(), last.relation(), filters));
+        next.add(new Step(last.concept(), last.relation(), filters, last.length()));
         return new SemanticQuery(next, this.selected);
     }
 
@@ -79,6 +92,18 @@ public final class SemanticQuery {
     public SemanticQuery follow(final String relation) {
         final List<Step> next = new ArrayList<>(this.steps);
         next.add(new Step(null, Objects.requireNonNull(relation, "relation"), List.of()));
+        return new SemanticQuery(next, this.selected);
+    }
+
+    /**
+     * @param relation a relationship of the concept the query has reached
+     * @param length   the number of steps to follow it
+     * @return the query that continues at the identities it reaches within that length
+     */
+    public SemanticQuery follow(final String relation, final PathLength length) {
+        final List<Step> next = new ArrayList<>(this.steps);
+        next.add(new Step(null, Objects.requireNonNull(relation, "relation"), List.of(),
+                Objects.requireNonNull(length, "length")));
         return new SemanticQuery(next, this.selected);
     }
 

@@ -14,7 +14,7 @@ import net.skycomposer.semanticgraph.model.query.GraphQuery;
 
 /**
  * Translates a semantic query into openCypher over the property graph (ADR-8): the path is one pattern of vertex and edge
- * labels, a transitive relationship a pattern of any length ({@code *1..}), every filter a named parameter, and the
+ * labels, a step of more than one a pattern of its length ({@code *1..}, {@code *1..3}), every filter a named parameter, and the
  * result columns are named after the selected attributes. Vertex properties carry the attributes' names.
  */
 public final class CypherQueryTranslator {
@@ -39,7 +39,7 @@ public final class CypherQueryTranslator {
             final QueryPath.ResolvedStep step = path.steps().get(i);
             if (i > 0) {
                 pattern.append("-[:").append(Names.edgeLabel(step.via()))
-                        .append(step.via().transitive() ? "*1.." : "").append("]->");
+                        .append(step.length().isOne() ? "" : "*" + step.length()).append("]->");
             }
             pattern.append("(n").append(i).append(':').append(Names.vertexLabel(step.concept())).append(')');
             for (final QueryPath.ResolvedFilter filter : step.filters()) {

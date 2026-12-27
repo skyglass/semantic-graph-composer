@@ -140,8 +140,30 @@ The values of a semantic query stay parameters in both translations: `?` in SQL,
 bound as one parameter map, which PostgreSQL types as AGE's `agtype`. Until SQL Gateway Composer's own driver can
 bind that map (OI-13), give `queryGraph` a template on PostgreSQL's driver through the gateway's PostgreSQL port.
 
-A transitive relationship (`@Relation(transitive = true)`) is answered by the graph; its SQL translation is refused
-with `E-SGR-TRN-5` until recursive SQL is supported.
+A transitive relationship (`@Relation(transitive = true)`) is followed any number of steps, in SQL too: a recursive
+query that keeps the set of accounts, categories, or other identities it reached, so a cycle ends it. Any relationship
+can be followed a chosen number of steps:
+
+```java
+SemanticQuery.from("Customer").where("fullName", "Ada").follow("owns")
+        .follow("paidTo", PathLength.anyNumber())        // or PathLength.between(1, 3)
+        .select("accountNumber");
+```
+
+A symmetric relationship is followed both ways, and a deleted aggregate is left out of the answer while a path still
+continues through it. A path that starts after its first step (`PathLength.between(2, 5)`) is refused with
+`E-SGR-TRN-6`, a maximum below the minimum with `E-SGR-TRN-7`.
+
+Three limits guard against a runaway question:
+
+| Setting | Default | Refusal |
+|---|---|---|
+| `semantic-graph.query.max-rows` | 10000 | `E-SGR-SPR-34` when the answer has more rows |
+| `semantic-graph.query.max-path-length` | 50 | `E-SGR-SPR-33` when a path's maximum is larger |
+| `semantic-graph.query.statement-timeout` | 30s | `E-SGR-SPR-35` when a query with a path runs longer |
+
+A path without a maximum is bound by the statement timeout; outside Spring Boot, pass `QueryLimits` to
+`SemanticGraphTemplate`.
 
 ## Create the schemas
 

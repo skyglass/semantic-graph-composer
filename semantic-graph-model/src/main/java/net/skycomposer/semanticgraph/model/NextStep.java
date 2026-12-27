@@ -63,6 +63,9 @@ public enum NextStep {
             Map.entry("E-SGR-SPR-30", FIX_DEPLOYMENT),
             Map.entry("E-SGR-SPR-31", FIX_DEPLOYMENT),
             Map.entry("E-SGR-SPR-32", FIX_DEPLOYMENT),
+            Map.entry("E-SGR-SPR-33", FIX_INPUT),
+            Map.entry("E-SGR-SPR-34", FIX_INPUT),
+            Map.entry("E-SGR-SPR-35", FIX_INPUT),
             Map.entry("E-SGR-SQL-10", FIX_DEPLOYMENT),
             Map.entry("E-SGR-SQL-11", FIX_DEPLOYMENT),
             Map.entry("E-SGR-SQL-12", FIX_DEPLOYMENT),
@@ -73,7 +76,8 @@ public enum NextStep {
             Map.entry("E-SGR-TRN-2", FIX_INPUT),
             Map.entry("E-SGR-TRN-3", FIX_INPUT),
             Map.entry("E-SGR-TRN-4", FIX_INPUT),
-            Map.entry("E-SGR-TRN-5", FIX_INPUT));
+            Map.entry("E-SGR-TRN-6", FIX_INPUT),
+            Map.entry("E-SGR-TRN-7", FIX_INPUT));
 
     /** The SQLSTATEs of the library's own triggers: the version guard and the append-only guard. */
     private static final Map<String, NextStep> SQL_STATES = Map.of("SGR06", FIND_AGAIN, "SGR07", FIND_AGAIN, "SGR09",

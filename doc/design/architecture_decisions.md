@@ -226,8 +226,9 @@ Covers:
 A `SemanticQuery` (start at a concept, filter by attributes, follow relationships, select attributes) is resolved
 once against the model (`QueryPath`). `SqlQueryTranslator` and `CypherQueryTranslator` then read the same path, so
 both answer the same question, with the same parameters and result column names. SQL is the default for current
-state; the graph answers what SQL answers poorly, such as transitive relationships. Their SQL translation is refused
-(`E-SGR-TRN-5`) until `follow-transitive-relationships-with-recursive-sql` adds recursive SQL.
+state. A step of more than one, such as a transitive relationship, is a recursive SQL query that keeps the set of
+identities it reached (`follow-transitive-relationships-with-recursive-sql`, GH-105); `E-SGR-TRN-6` refuses a path
+that starts after its first step.
 
 Status: draft
 
@@ -288,7 +289,8 @@ the provenance of every write into `<ontology>_provenance`. A consumer reads the
 the others. Like the instance graph, every named graph is a projection of the relational state (ADR-18), so it can be
 rebuilt at any time and never passes through the gateway's transaction log on its own.
 
-Status: proposed
+Status: proposed; to be replaced (R1, maintainer, 2026-12-27): AGE is removed by ADR-57, and
+`separate-schema-instances-and-provenance-into-named-graphs` tells the layers apart in the relational tables.
 
 Covers:
 - `constr~one-semantic-model-for-every-store~1`
