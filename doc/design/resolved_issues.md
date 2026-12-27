@@ -40,6 +40,10 @@
 * **Review of the next issue before merging GH-105 ((maintainer, 2026-12-27, "confirm all")):** R1 the named graphs of 013.1 and 013.1.1 as layers
   of the relational tables, ADR-21 to be replaced; R2 to R7 in 010.0.1 (openCypher only shown, one node's attributes,
   literals bound, the same limits, PostgreSQL 19 proved first, the parser only in its language module).
+* **Plan-wide review before merging GH-105 (maintainer, 2026-12-27, "confirm all"):** P1 "the same rows in SQL and in
+  Cypher" in 15 issues becomes "the same rows asked as a semantic query and in each enabled query language", since an
+  openCypher query is answered by the same SQL; P2 008.1 keeps the inverse names, symmetric relationships done by
+  GH-105, the undirected pattern in 010.0.1.
 * **Practices of the ontology libraries of chapter 9 (maintainer, 2026-12-27: "please adopt any useful patterns"):**
   the OWL API's profile checker enforces ADR-22, a read-back with Apache Jena, sorted N-Triples for the inferred
   model's golden file, and Jena's rule reasoner as the test oracle of the inferred model, all in
