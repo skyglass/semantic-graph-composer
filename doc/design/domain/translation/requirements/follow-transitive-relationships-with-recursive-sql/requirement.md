@@ -2,7 +2,7 @@
 
 `req~follow-transitive-relationships-with-recursive-sql~1`
 
-A semantic query that follows a transitive relationship must also translate into a recursive SQL query over the relational schema, so that a database without a graph extension answers it, with a bound on the depth that the client application sets.
+A semantic query that follows a relationship over any number of steps must translate into a recursive SQL query over the relational schema that keeps the set of identities it reached, so that a database without a graph extension answers it, a cycle ends it, and the client application may bound its length (GH-105).
 
 Status: proposed
 

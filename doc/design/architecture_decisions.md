@@ -226,8 +226,9 @@ Covers:
 A `SemanticQuery` (start at a concept, filter by attributes, follow relationships, select attributes) is resolved
 once against the model (`QueryPath`). `SqlQueryTranslator` and `CypherQueryTranslator` then read the same path, so
 both answer the same question, with the same parameters and result column names. SQL is the default for current
-state; the graph answers what SQL answers poorly, such as transitive relationships. Their SQL translation is refused
-(`E-SGR-TRN-5`) until `follow-transitive-relationships-with-recursive-sql` adds recursive SQL.
+state. A step of more than one, such as a transitive relationship, is a recursive SQL query that keeps the set of
+identities it reached (`follow-transitive-relationships-with-recursive-sql`, GH-105); `E-SGR-TRN-6` refuses a path
+that starts after its first step.
 
 Status: draft
 
