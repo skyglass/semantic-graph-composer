@@ -261,7 +261,9 @@ The relational tables are the state; the property graph is derived from them and
 (`keep-the-graph-in-step-with-committed-aggregates`). So SQL Gateway Composer's transaction log carries only
 relational writes, which it can buffer, replicate, and replay. Each database, reference or subscriber, projects its own
 graph, and AGE's `cypher()` writes never pass through the log. To be confirmed against the gateway's statement support
-catalog (open issue OI-2).
+catalog (open issue OI-2). Settled (maintainer, 2026-12-27, `create-the-property-graph-through-the-gateway`): each database projects its own
+graph; for an exclusive schema the gateway's log is the only record, and every database, its graph included, is a view
+rebuilt from it.
 
 Status: proposed
 

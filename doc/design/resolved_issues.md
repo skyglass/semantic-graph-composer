@@ -41,6 +41,11 @@
   backlog, and the sections the earlier reviews added to the movie and data mesh demos are removed with them.
 * Issue 020 waits for the first green installation run, with a rendering check of the host's values (maintainer,
   2026-12-24, N1 to N4): `provision-a-workspace-for-every-registered-account`.
+* Pre-merge check of PR #100 (maintainer, 2026-12-27): `create-the-property-graph-through-the-gateway` keeps only the
+  readiness check for a database without AGE; OI-2 settled by ADR-18 (each database projects its graph); graph queries
+  through `sgc-jdbc` wait for the gateway as a note. From the gateway's handoff of its PR #116: groups resume after a
+  rebuild of the database from the log (014.2); a write refused with `E-SGC-122` after its grants is retried once
+  (016.4); approved commands keep their keys beyond the gateway's window (023.2).
 * Several instances of a client sharing an event-handler group (maintainer, 2026-12-27):
   `handle-the-change-events-of-every-table-of-a-replicable-schema` gains a fencing number on each claim, an outbox for
   effects outside the database, and a fixed number of segments per group.
