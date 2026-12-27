@@ -26,7 +26,8 @@
   own SQL (maintainer, 2026-12-27, "confirm all"; ADR-57): `answer-graph-queries-in-a-subset-of-opencypher-with-the-sql-of-each-database`
   adds it and removes AGE in the same change, without a deprecation since no release has shipped, and moves the tests
   and the deployment to PostgreSQL 19, which stay on PostgreSQL 18 until then; the research of query languages defines
-  the subset.
+  the subset. `keep-the-graph-in-step-with-committed-aggregates` and its requirement are deleted, since the graph
+  becomes a view of the tables.
 * Categories of data transformations (maintainer, 2026-12-27, "confirm all", GC1 to GC6): kinds of derivation,
   unpivot, conformance to a scheme, orphans, and quality figures per run in `declare-ingestion-pipelines-with-annotations`;
   a target shape in `validate-instance-data-with-shapes-from-the-ontology`; mentions, matching, and recognizers in

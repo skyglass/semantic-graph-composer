@@ -36,7 +36,8 @@ shape through the gateway, so that a change of the graph store is decided by mea
 
 * `give-client-applications-the-test-kit-of-the-library`
 * `create-the-property-graph-through-the-gateway`
-* `keep-the-graph-in-step-with-committed-aggregates`
+* `answer-graph-queries-in-a-subset-of-opencypher-with-the-sql-of-each-database` (the graph answer is the subset's
+  SQL, ADR-57, maintainer, 2026-12-27)
 
 ## Demo Slice (the driving example)
 

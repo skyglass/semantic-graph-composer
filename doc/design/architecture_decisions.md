@@ -258,8 +258,7 @@ Covers:
 #### ADR-18: The property graph is a projection of the relational state
 `dsn~property-graph-is-a-projection-of-the-relational-state~1`
 
-The relational tables are the state; the property graph is derived from them and can be rebuilt from them at any time
-(`keep-the-graph-in-step-with-committed-aggregates`). So SQL Gateway Composer's transaction log carries only
+The relational tables are the state; the property graph is derived from them and can be rebuilt from them at any time. So SQL Gateway Composer's transaction log carries only
 relational writes, which it can buffer, replicate, and replay. Each database, reference or subscriber, projects its own
 graph, and AGE's `cypher()` writes never pass through the log. To be confirmed against the gateway's statement support
 catalog (open issue OI-2). Settled (maintainer, 2026-12-27, `create-the-property-graph-through-the-gateway`): each database projects its own
