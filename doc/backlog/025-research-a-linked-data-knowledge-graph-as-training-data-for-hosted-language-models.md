@@ -36,8 +36,8 @@ to train or enrich language models, because they combine text with machine-reada
    load throughput, log and storage size, and query latency against the quality goals of OS-3
    (`measure-graph-queries-against-the-quality-goals`); compare a full dump with domain slices, and plan incremental
    updates from each source's change feeds.
-3. **Querying.** Compare SPARQL against the sources with the library's semantic queries in SQL and openCypher on
-   Apache AGE (ADR-5 to ADR-8), and decide whether the library should offer a SPARQL endpoint, or only federated reads
+3. **Querying.** Compare SPARQL against the sources with the library's semantic queries in the openCypher and
+   SPARQL subsets answered by each plugin's SQL (ADR-42, ADR-57; P5, maintainer, 2026-12-27, "confirm all"), and decide whether the library should offer a SPARQL endpoint, or only federated reads
    of the sources' own endpoints.
 4. **Training or grounding.** Training a model from scratch is out of reach of this project; compare instead:
    * fine-tuning an open-weight model hosted on EC2 (for example with low-rank adapters) on texts generated from graph
