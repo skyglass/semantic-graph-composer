@@ -75,4 +75,4 @@ Feature: opencypher-query-parser
     And a database plugin "Plain" that does not declare paths of any length
     When the openCypher query "MATCH (a:Account)-[:paidTo*]->(b:Account) RETURN DISTINCT b.accountNumber" is parsed
     And the query is translated into SQL by "Plain"
-    Then the translation is refused with "E-SGR-SQL-12" naming "Plain"
+    Then the translation is refused with "E-SGR-SQL-13" naming "Plain"

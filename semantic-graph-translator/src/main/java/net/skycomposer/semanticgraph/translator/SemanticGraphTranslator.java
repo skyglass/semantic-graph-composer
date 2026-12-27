@@ -85,7 +85,7 @@ public final class SemanticGraphTranslator {
     public SqlQuery toSql(final SemanticQuery query) {
         if (!this.database.followsPathsOfAnyLength() && QueryPath.resolve(this.model, query).steps().stream()
                 .anyMatch(step -> !step.length().isOne())) {
-            throw new SemanticGraphException(ErrorMessage.of("E-SGR-SQL-12", "The database plugin "
+            throw new SemanticGraphException(ErrorMessage.of("E-SGR-SQL-13", "The database plugin "
                     + this.database.product() + " does not answer a path of more than one step.", "Follow the"
                             + " relationship one step at a time, or use a plugin that declares paths of any length."));
         }
