@@ -12,6 +12,7 @@ The terms are defined in the [glossary](../glossary.md); the requirements are li
 | Property graph | `graph.GraphSchemaTranslator` | semantic-graph-translator | IMPLEMENTED |
 | Semantic query | `query.SemanticQuery`, `query.QueryPath` | semantic-graph-model | IMPLEMENTED |
 | SQL query | `SqlQueryTranslator` (`SqlQuery` of the SPI) | semantic-graph-sql-postgresql, semantic-graph-sql-spi | IMPLEMENTED |
+| Property graph creation | `SemanticGraphTemplate.createGraphSchema` (`E-SGR-SPR-32` for a database without Apache AGE) | semantic-graph-spring | IMPLEMENTED |
 | Graph query | `query.CypherQueryTranslator` (semantic-graph-translator), `AgeQueryTranslator` (`GraphSqlQuery` of the SPI) | semantic-graph-sql-postgresql, semantic-graph-translator, semantic-graph-sql-spi | IMPLEMENTED |
 | Change of the semantic model, model version | `change.ModelChange`, `change.ModelChangeStep`, `change.ModelVersion`, `change.ChangeKind` | semantic-graph-model | IMPLEMENTED |
 | Migration of a change | `RelationalSchemaTranslator.change` (`SqlDatabase.schemaChange`, `SqlDatabase.migration(ModelChange, ModelVersion)`) | semantic-graph-sql-postgresql, semantic-graph-sql-spi | IMPLEMENTED |
