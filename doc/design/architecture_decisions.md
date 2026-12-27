@@ -1176,7 +1176,9 @@ of what a transformation made of it and several readings of the same raw data ne
 2026-12-27). Before loading, only conversions that are deterministic, local to one row or file, and lose nothing run
 (ETL at intake): checking the header, decoding the file's encoding, trimming surrounding spaces. Anything that may lose
 information (a placeholder such as `N/A` against an empty field, strings becoming things, merging duplicates) runs
-after the load, and a row its shapes refuse stays raw with the shape's message. The transformations are set-based
+after the load, and a row its shapes refuse stays raw with the shape's message. A run publishes its typed facts only
+after its audit passes (write, audit, publish); each source has a contract for added, removed, renamed, and retyped
+columns; and the build derives the order of the derivations and the lineage of every typed attribute from the model. The transformations are set-based
 statements the library generates from the model and sends through the gateway, never triggers or functions in the
 database (`no business logic in the database`, maintainer, 2026-12-25).
 

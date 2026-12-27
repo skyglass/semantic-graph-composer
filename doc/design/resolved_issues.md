@@ -25,7 +25,9 @@
 * ETL and ELT for ingestion into a semantic knowledge graph (maintainer, 2026-12-27, "confirm all"): ELT first, with
   only lossless conversions at intake (ADR-56), declared with annotations (`declare-ingestion-pipelines-with-annotations`),
   and used by `demonstrate-a-data-ingestion-pipeline-on-a-video-streaming-platform` and
-  `demonstrate-the-ingestion-pipeline-on-dated-versions-of-a-full-movie-dataset`.
+  `demonstrate-the-ingestion-pipeline-on-dated-versions-of-a-full-movie-dataset`; patterns of ETL and ELT tools
+  (write, audit, publish; checks with a severity and a threshold; source contracts; lineage per attribute; counts that
+  add up; the high-water mark and backfill, the dry run, freshness per source) in those three issues.
 * Data ingestion as a design activity (maintainer, 2026-12-24, "confirm all", S1 to S5, GC1 to GC3): the StreamForge
   demo of an ingestion pipeline (`demonstrate-a-data-ingestion-pipeline-on-a-video-streaming-platform`); a run's
   provenance with distinct times, its program's version, and no local path (`separate-schema-instances-and-provenance-into-named-graphs`);
