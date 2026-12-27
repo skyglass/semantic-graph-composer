@@ -1180,7 +1180,9 @@ after the load, and a row its shapes refuse stays raw with the shape's message. 
 after its audit passes (write, audit, publish); each source has a contract for added, removed, renamed, and retyped
 columns; and the build derives the order of the derivations and the lineage of every typed attribute from the model.
 A run is started by a request row the library reads from the transaction log, inserted through the gateway by the
-application's scheduler, its REST endpoint, its code, or an operator's SQL, never by a job in the database. The transformations are set-based
+application's scheduler, its REST endpoint, its code, or an operator's SQL, never by a job in the database. Every
+derivation is per row, per set, or across sources: a per-row one may run per chunk or streaming window, a set-based one
+runs only on a loaded batch, and the build refuses it in a window. The transformations are set-based
 statements the library generates from the model and sends through the gateway, never triggers or functions in the
 database (`no business logic in the database`, maintainer, 2026-12-25).
 
@@ -1203,7 +1205,9 @@ validates the proposal against the model, its shapes, its governance policies, a
 give the asking person's roles (`declare-roles-and-permissions-of-aggregates-in-annotations`), runs it only with the database rights of that person, a command only after that person approves it or a policy allows it without approval,
 and acts through the repositories and the gateway with an idempotency key; the gateway's outcome (taken, refused,
 unknown) is the check of what happened. Every fact an answer shows is labelled stored, derived (by a rule and its
-version), or proposed by the model, and a proposal is never shown as a fact. The checks run in the library, never as
+version), or proposed by the model, and a proposal is never shown as a fact. The same holds for a match of an entity
+found by a recognizer: it stays a proposed candidate until it passes the library's threshold and shapes
+(`resolve-entities-from-their-mentions`). The checks run in the library, never as
 rules in the database (`no business logic in the database`, maintainer, 2026-12-25).
 
 Considered: letting the model write SQL or call the repositories itself (rejected: its non-deterministic choices would
