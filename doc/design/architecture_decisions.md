@@ -236,19 +236,21 @@ Needs: impl, utest
 Covers:
 - `constr~one-semantic-model-for-every-store~1`
 
-#### ADR-42: Declared queries in a semantic graph query language over the ontology's names
+#### ADR-42: Declared queries in read-only graph query languages over the ontology's names
 `dsn~semantic-graph-query-language-over-the-ontologys-names~1`
 
 A client application reads its data with queries in the words of its ontology, never in raw SQL (maintainer,
-2026-12-19). The language is the read-only part of openCypher, aligned with ISO GQL, over the ontology's own names:
-node labels are concepts, relationship types the model's relationships, properties its attributes. A query is parsed
-into a `SemanticQuery` and resolved once into its `QueryPath`, so the translators of ADR-8 answer it from the
-relational schema, the property graph, or the analytical database interchangeably; clauses that write are refused.
-Options weighed: openCypher/GQL (chosen: the graph already runs openCypher on Apache AGE, GQL is the ISO standard of
-property-graph queries, and its patterns read like the model's relationships); SPARQL (the standard of RDF and Linked
-Data, but triple patterns over IRIs fit the property graph and the relational schema poorly; kept as a later import and
-export path); a language of the project's own (no tools, no standard, nothing a developer knows already). Enforced by
-`declare-semantic-graph-queries-on-the-librarys-own-repositories`.
+2026-12-19). The library answers each query language as a plugin that parses it into the one `SemanticQuery`: first
+the read-only openCypher subset of ADR-57, then the same subset in SPARQL (`SELECT DISTINCT` over one basic graph
+pattern of the ontology's own IRIs, one-or-more paths); SQL/PGQ when a supported database ships it. An application
+lists the languages it allows, and a declared query names its language; one query is in one language, never a mix.
+Each database plugin answers every language with its own SQL (ADR-57). Writes, `SERVICE`, and constructs outside the
+subset are refused with an `E-SGR` error. Options weighed: openCypher alone (simplest, but leaves out the RDF
+developers the ontology already speaks to); SPARQL alone (fits the OWL output, but not a property graph developer);
+several languages with their own execution paths (each needs its own translator per database); one subset parsed from
+several languages (chosen: the probe of `research-sparql-and-cypher-as-query-languages-of-the-semantic-graph` answered
+the same rows from both languages through one translation; maintainer, 2026-12-27, "confirm all"). Enforced by
+`declare-semantic-graph-queries-on-the-librarys-own-repositories` and `answer-graph-queries-in-a-subset-of-sparql`.
 
 Status: proposed
 

@@ -50,7 +50,11 @@ shown beside the SQL answer of the same question.
 * One command loads a reproducible dataset of a chosen size through the gateway and runs every benchmark query.
 * The report gives p50, p95, p99, and throughput per query and size, with each query's plan.
 * The weekly run compares with the previous one and flags a regression above 20 %.
-* The result says, per query, up to which size PostgreSQL with Apache AGE meets its goal.
+* The result says, per query, up to which size each database plugin's SQL meets its goal (no AGE, maintainer,
+  2026-12-27).
+* The floor of a small query through the gateway (about 50 ms in the probe of
+  `research-sparql-and-cypher-as-query-languages-of-the-semantic-graph`, a few ms in the database) is measured and
+  explained, and the reached set is measured on the demo's real data (B6, maintainer, 2026-12-27, "confirm all").
 
 ## Tasks
 
