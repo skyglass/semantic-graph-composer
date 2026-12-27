@@ -3,7 +3,10 @@ package net.skycomposer.semanticgraph.translator;
 import java.util.List;
 import java.util.Optional;
 
+import net.skycomposer.semanticgraph.model.ErrorMessage;
+import net.skycomposer.semanticgraph.model.SemanticGraphException;
 import net.skycomposer.semanticgraph.model.SemanticModel;
+import net.skycomposer.semanticgraph.model.query.QueryPath;
 import net.skycomposer.semanticgraph.model.query.GraphQuery;
 import net.skycomposer.semanticgraph.model.query.SemanticQuery;
 import net.skycomposer.semanticgraph.sql.spi.GraphSqlQuery;
@@ -78,7 +81,14 @@ public final class SemanticGraphTranslator {
      * @param query a semantic query
      * @return its SQL
      */
+    // [impl -> dsn~graph-queries-in-a-subset-of-opencypher-translated-into-the-sql-of-each-database~1]
     public SqlQuery toSql(final SemanticQuery query) {
+        if (!this.database.followsPathsOfAnyLength() && QueryPath.resolve(this.model, query).steps().stream()
+                .anyMatch(step -> !step.length().isOne())) {
+            throw new SemanticGraphException(ErrorMessage.of("E-SGR-SQL-12", "The database plugin "
+                    + this.database.product() + " does not answer a path of more than one step.", "Follow the"
+                            + " relationship one step at a time, or use a plugin that declares paths of any length."));
+        }
         return this.database.query(this.model, query, this.generation);
     }
 

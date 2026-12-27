@@ -40,6 +40,11 @@
         </dependency>
         <dependency>
             <groupId>net.skycomposer.semanticgraph</groupId>
+            <artifactId>semantic-graph-opencypher</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>net.skycomposer.semanticgraph</groupId>
             <artifactId>semantic-graph-test</artifactId>
             <scope>test</scope>
         </dependency>

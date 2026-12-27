@@ -23,6 +23,13 @@ public final class PostgresqlDatabase implements SqlDatabase {
         return "PostgreSQL";
     }
 
+    /** @return {@code true}: the reached set in {@code WITH RECURSIVE} with {@code UNION} */
+    // [impl -> dsn~graph-queries-in-a-subset-of-opencypher-translated-into-the-sql-of-each-database~1]
+    @Override
+    public boolean followsPathsOfAnyLength() {
+        return true;
+    }
+
     @Override
     public int spiVersion() {
         return SPI_VERSION;

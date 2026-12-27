@@ -124,6 +124,16 @@ public interface SqlDatabase {
     SqlQuery query(SemanticModel model, SemanticQuery query, int generation);
 
     /**
+     * Whether the plugin answers a step of more than one, the set of identities a path reaches (ADR-57); a plugin that
+     * does not is never asked one, and the query is refused before it reaches the database.
+     *
+     * @return {@code true} when {@link #query} answers a step of more than one; {@code false} by default
+     */
+    default boolean followsPathsOfAnyLength() {
+        return false;
+    }
+
+    /**
      * @param query an openCypher query
      * @param graph the name of the property graph
      * @return the SQL that runs it on the database's graph, its values bound as one parameter

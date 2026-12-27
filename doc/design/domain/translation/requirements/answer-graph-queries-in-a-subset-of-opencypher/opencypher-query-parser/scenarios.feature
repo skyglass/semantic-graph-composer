@@ -1,9 +1,9 @@
-@pending
 Feature: opencypher-query-parser
   A read-only question in a subset of openCypher, in the ontology's names, is parsed into one semantic query and answered by the database plugin's SQL; a construct outside the subset is refused with its error and mitigation.
 
   @id:scn~translation.opencypher-query-parser-answers-a-path-as-the-semantic-query-does~1
   # Covers: req~answer-graph-queries-in-a-subset-of-opencypher~1
+  # Needs: at
   Scenario: Answer a path in openCypher as the same semantic query does
     Given the aggregate "Account" with identity "accountId" and attribute "accountNumber" of type "TEXT"
     And the transitive relationship "paidTo" from "Account" to many "Account"
@@ -12,15 +12,17 @@ Feature: opencypher-query-parser
 
   @id:scn~translation.opencypher-query-parser-binds-a-literal-as-a-parameter~1
   # Covers: req~answer-graph-queries-in-a-subset-of-opencypher~1
+  # Needs: at
   Scenario: Bind a literal of the query text as a parameter
     Given the aggregate "Account" with identity "accountId" and attribute "accountNumber" of type "TEXT"
     And the transitive relationship "paidTo" from "Account" to many "Account"
-    When the openCypher query "MATCH (a:Account) WHERE a.accountNumber = 'a1'' OR ''1''=''1' RETURN DISTINCT a.accountNumber" is parsed
+    When the openCypher query "MATCH (a:Account) WHERE a.accountNumber = 'a1\\' OR \\'1\\'=\\'1' RETURN DISTINCT a.accountNumber" is parsed
     And the query is translated into SQL
     Then the SQL has no text of the query and binds the parameter "a1' OR '1'='1"
 
   @id:scn~translation.opencypher-query-parser-bounds-a-path-by-its-maximum~1
   # Covers: req~answer-graph-queries-in-a-subset-of-opencypher~1
+  # Needs: at
   Scenario: Bound a path by its maximum
     Given the aggregate "Account" with identity "accountId" and attribute "accountNumber" of type "TEXT"
     And the transitive relationship "paidTo" from "Account" to many "Account"
@@ -29,6 +31,7 @@ Feature: opencypher-query-parser
 
   @id:scn~translation.opencypher-query-parser-answers-an-undirected-pattern-of-a-symmetric-relationship~1
   # Covers: req~answer-graph-queries-in-a-subset-of-opencypher~1
+  # Needs: at
   Scenario: Answer an undirected pattern of a symmetric relationship both ways
     Given the aggregate "Customer" with identity "customerId" and attribute "fullName" of type "TEXT"
     And the symmetric relationship "coOwnerOf" from "Customer" to many "Customer"
@@ -37,6 +40,7 @@ Feature: opencypher-query-parser
 
   @id:scn~translation.opencypher-query-parser-refuses-an-undirected-pattern-of-a-directed-relationship~1
   # Covers: req~answer-graph-queries-in-a-subset-of-opencypher~1
+  # Needs: at
   Scenario: Refuse an undirected pattern of a relationship that is not symmetric
     Given the aggregate "Account" with identity "accountId" and attribute "accountNumber" of type "TEXT"
     And the transitive relationship "paidTo" from "Account" to many "Account"
@@ -45,6 +49,7 @@ Feature: opencypher-query-parser
 
   @id:scn~translation.opencypher-query-parser-refuses-a-construct-outside-the-subset~1
   # Covers: req~answer-graph-queries-in-a-subset-of-opencypher~1
+  # Needs: at
   Scenario: Refuse a construct outside the subset, naming it
     Given the aggregate "Account" with identity "accountId" and attribute "accountNumber" of type "TEXT"
     And the transitive relationship "paidTo" from "Account" to many "Account"
@@ -63,6 +68,7 @@ Feature: opencypher-query-parser
 
   @id:scn~translation.opencypher-query-parser-refuses-a-path-of-any-length-a-plugin-does-not-declare~1
   # Covers: req~answer-graph-queries-in-a-subset-of-opencypher~1
+  # Needs: at
   Scenario: Refuse a path of any length on a plugin that does not declare it
     Given the aggregate "Account" with identity "accountId" and attribute "accountNumber" of type "TEXT"
     And the transitive relationship "paidTo" from "Account" to many "Account"
