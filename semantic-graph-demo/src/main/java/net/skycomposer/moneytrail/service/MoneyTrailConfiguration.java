@@ -78,8 +78,10 @@ public class MoneyTrailConfiguration {
             final SqlDatabase database, final SemanticGraphProperties properties, final SemanticGraphTemplate template) {
         final SemanticGraphRepositories repositories = new SemanticGraphRepositories(dataSource, release.model(),
                 database, schema(properties), Account.class, Customer.class, Transfer.class)
-                .schemaGeneration(release.schemaGeneration()).deadline(properties.async().deadline());
-        // A stale booking is refused when the gateway applies it (ADR-35).
+                .schemaGeneration(release.schemaGeneration()).deadline(properties.async().deadline())
+                // The gateway or the database's own driver, told by the JDBC URL alone (ADR-53).
+                .connection(properties.connection());
+        // A stale booking is refused when the gateway applies it (ADR-35); on the database, at the save.
         repositories.guardVersions();
         return new Bank(release, repositories, new TransactionTemplate(new SemanticGraphTransactionManager(dataSource)),
                 template, new JdbcTemplate(dataSource), schema(properties));

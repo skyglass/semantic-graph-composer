@@ -1,5 +1,6 @@
 package net.skycomposer.moneytrail.gateway;
 
+import net.skycomposer.semanticgraph.model.SemanticGraphException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -30,7 +31,15 @@ final class Clerk {
         final List<UUID> applied = new ArrayList<>();
         while (applied.size() < count) {
             final Booking booking = this.bank.booking(source, target, amount);
-            this.bank.send(booking);
+            try {
+                this.bank.send(booking);
+            } catch (final SemanticGraphException refused) {
+                // On the database's own driver a stale booking is refused at its save (ADR-53): book again.
+                if (!"E-SGR-SPR-2".equals(refused.code())) {
+                    throw refused;
+                }
+                continue;
+            }
             final SaveOutcome outcome = this.bank.outcome(booking);
             if (outcome.equals(SaveOutcome.APPLIED)) {
                 applied.add(booking.transferId());

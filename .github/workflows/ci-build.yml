@@ -98,6 +98,14 @@ jobs:
       - name: Run Money Trail's demo through the gateway
         # Every test of the demo, and the story of its steps in the run's summary.
         run: semantic-graph-demo/demo.sh --no-install | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Run Money Trail on PostgreSQL's own driver
+        # The example once more straight to the database behind the gateway, without the cases of the gateway's own
+        # behaviour (ADR-53, run-the-driving-example-on-the-databases-own-driver); only in this daily build.
+        run: |
+          source scripts/testcontainers-env.sh
+          ./mvnw -B -ntp -f semantic-graph-demo/pom.xml verify -Psql-gateway-composer \
+            -Dsemantic-graph.it.connection=database -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false \
+            "-Dit.test=FollowTheMoneyOnTheDatabaseCucumberIT,MoneyTrail*IT" -Dfailsafe.failIfNoSpecifiedTests=false
       - name: Keep the gateway's log and the test reports of a failed run
         if: failure()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5

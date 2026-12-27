@@ -13,7 +13,7 @@ Feature: transfer-money
     When 300 are transferred from "MT-01" to "MT-02"
     Then "MT-01" holds 700 and "MT-02" holds 300
 
-  @demo-step-1
+  @demo-step-1 @gateway-only
   @id:scn~transfer-money.takes-a-resent-transfer-once~1
   # Covers: req~transfer-money~1
   # Criterion: transfer-money/2
@@ -25,7 +25,7 @@ Feature: transfer-money
     When the client sends it again
     Then "MT-01" holds 700 and "MT-02" holds 300
 
-  @demo-step-6
+  @demo-step-6 @gateway-only
   @id:scn~transfer-money.books-again-a-transfer-refused-as-stale~1
   # Covers: req~transfer-money~1
   # Criterion: transfer-money/3
@@ -49,3 +49,17 @@ Feature: transfer-money
     When two clerks book 50 transfers of 10 each from "MT-01" to "MT-02" at once
     Then every one of the 100 transfers is booked exactly once
     And "MT-01" holds 99000 and "MT-02" holds 1000
+
+  @database-only
+  @id:scn~transfer-money.refuses-a-stale-booking-at-its-save-on-the-database~1
+  # Covers: req~transfer-money~1
+  # Criterion: transfer-money/3
+  # Uses: Transfer, Account.balance
+  # Needs: at
+  Scenario: Refuse a stale booking at its save on the database's own driver
+    Given the account "MT-01" holds 1000 and "MT-02" holds 0
+    And two clerks read "MT-01" and each books 300 from "MT-01" to "MT-02"
+    When the second booking is refused at its save with "E-SGR-SPR-2" because "MT-01" changed
+    And its clerk reads the accounts again and books again
+    Then "MT-01" holds 400 and "MT-02" holds 600
+    And the start warned with "W-SGR-SPR-1" naming "Account" and "Transfer"

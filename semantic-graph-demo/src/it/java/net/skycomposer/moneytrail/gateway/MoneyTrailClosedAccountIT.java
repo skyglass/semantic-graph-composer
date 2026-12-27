@@ -1,5 +1,7 @@
 package net.skycomposer.moneytrail.gateway;
 
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
@@ -15,6 +17,9 @@ import net.skycomposer.semanticgraph.test.gateway.SemanticGraphTest;
  * A clerk books money to an account that another clerk closed meanwhile: the closed account is kept as a tombstone,
  * the gateway refuses the booking when it applies it, and no money moves (keep-a-deleted-aggregate-as-a-tombstone).
  */
+@Tag("gateway-only")
+@DisabledIfSystemProperty(named = MoneyTrailConnection.PROPERTY, matches = "database",
+        disabledReason = "a case of the gateway's own behaviour (ADR-53)")
 @SemanticGraphTest(schema = "money_trail_closed")
 class MoneyTrailClosedAccountIT {
     @Test

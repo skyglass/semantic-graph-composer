@@ -275,6 +275,11 @@
                             </execution>
                         </executions>
                         <configuration>
+                            <!-- The scenarios on the database's own driver run only in the daily build, which names
+                                 them with -Dit.test (run-the-driving-example-on-the-databases-own-driver). -->
+                            <excludes>
+                                <exclude>**/*OnTheDatabase*IT.java</exclude>
+                            </excludes>
                             <systemPropertyVariables>
                                 <sgc.gateway.jar>${project.build.directory}/sgc-gateway/sgc-gateway.jar</sgc.gateway.jar>
                             </systemPropertyVariables>

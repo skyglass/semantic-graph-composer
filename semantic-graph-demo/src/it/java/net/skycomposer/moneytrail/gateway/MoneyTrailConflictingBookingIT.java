@@ -1,5 +1,7 @@
 package net.skycomposer.moneytrail.gateway;
 
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
@@ -16,6 +18,9 @@ import net.skycomposer.semanticgraph.test.gateway.SemanticGraphTest;
  * applied, the other is refused whole when the gateway applies it, and succeeds after reading the accounts again
  * ({@code answer-a-conflicting-asynchronous-save}, ADR-36).
  */
+@Tag("gateway-only")
+@DisabledIfSystemProperty(named = MoneyTrailConnection.PROPERTY, matches = "database",
+        disabledReason = "a case of the gateway's own behaviour (ADR-53)")
 @SemanticGraphTest(schema = "money_trail_conflict")
 class MoneyTrailConflictingBookingIT {
     @Test

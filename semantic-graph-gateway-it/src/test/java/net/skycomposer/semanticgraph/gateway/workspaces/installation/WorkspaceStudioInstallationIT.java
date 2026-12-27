@@ -405,7 +405,8 @@ class WorkspaceStudioInstallationIT {
         assertThat(installed.getExitCode()).isZero();
         final HttpClient browser = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
         try (LocalPortForward studio = cluster.services().inNamespace(StudioChart.RELEASE).withName(
-                StudioChart.RELEASE).portForward(80)) {
+                StudioChart.RELEASE).portForward(8080)) {
+            // A service's port forward reaches the pod's own port, not the service's port 80: the studio's 8080.
             final String base = "http://localhost:" + studio.getLocalPort();
             final HttpResponse<Void> first = browser.send(HttpRequest.newBuilder(URI.create(base + "/")).header(
                     "Accept", "text/html").build(), HttpResponse.BodyHandlers.discarding());

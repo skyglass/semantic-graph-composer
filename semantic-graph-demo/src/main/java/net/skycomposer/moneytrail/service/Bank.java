@@ -21,6 +21,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import net.skycomposer.moneytrail.Account;
 import net.skycomposer.moneytrail.Booking;
 import net.skycomposer.moneytrail.Transfer;
+import net.skycomposer.semanticgraph.spring.ConnectionKind;
 import net.skycomposer.semanticgraph.spring.SaveOutcome;
 import net.skycomposer.semanticgraph.spring.SemanticGraphRepositories;
 import net.skycomposer.semanticgraph.spring.SemanticGraphRepository;
@@ -153,6 +154,9 @@ public class Bank {
                 }
             }
         });
+        if (!asynchronous("Transfer")) {
+            return Optional.of(SaveOutcome.APPLIED);
+        }
         // The transfer is the booking's first save, so its key is the transaction's (ADR-35).
         return Optional.of(this.repositories.awaitOutcome(WriteMarker.idempotencyKey("Transfer", transferId, 1),
                 APPLY_WAIT));
@@ -286,7 +290,9 @@ public class Bank {
     }
 
     private boolean asynchronous(final String concept) {
-        return this.release.model().concept(concept).map(found -> found.asynchronousWrites()).orElse(false);
+        // On the database's own driver every aggregate is written synchronously: its commit applied it (ADR-53).
+        return this.repositories.connectionKind() == ConnectionKind.GATEWAY && this.release.model().concept(concept)
+                .map(found -> found.asynchronousWrites()).orElse(false);
     }
 
     private SemanticGraphRepository<Account, String> accounts() {

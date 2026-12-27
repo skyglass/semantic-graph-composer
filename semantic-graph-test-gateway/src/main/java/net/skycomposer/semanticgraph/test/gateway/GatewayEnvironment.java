@@ -266,6 +266,11 @@ public final class GatewayEnvironment {
                     this.password);
         }
 
+        /** @return the URL of the database behind the gateway, for PostgreSQL's own driver: the direct connection */
+        public String databaseUrl() {
+            return this.environment.dbaUrl;
+        }
+
         /** @return the name of the schema's property graph */
         public String graph() {
             return this.schema + "_graph";

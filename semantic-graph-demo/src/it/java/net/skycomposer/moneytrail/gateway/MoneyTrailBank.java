@@ -20,6 +20,7 @@ import org.springframework.jdbc.core.SqlParameterValue;
 
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.SemanticModels;
+import net.skycomposer.semanticgraph.spring.ConnectionKind;
 import net.skycomposer.semanticgraph.spring.SaveOutcome;
 import net.skycomposer.semanticgraph.spring.SemanticGraphMigrations;
 import net.skycomposer.moneytrail.Account;
@@ -75,16 +76,16 @@ public final class MoneyTrailBank {
     private MoneyTrailBank(final TestSchema schema, final SemanticModel model, final int schemaGeneration) {
         this.schema = schema;
         this.model = model;
-        this.rows = new JdbcTemplate(schema.dataSource());
+        this.rows = new JdbcTemplate(MoneyTrailConnection.rows(schema));
         // One data source for the transaction and the repositories, so their saves join the one Spring transaction.
-        final DataSource gateway = schema.postgresqlDataSource();
+        final DataSource gateway = MoneyTrailConnection.repositories(schema);
         this.graph = new JdbcTemplate(gateway);
         this.overSql = new SemanticGraphTemplate(this.rows, translator());
         this.overGraph = new SemanticGraphTemplate(this.graph, translator());
         // Accounts and transfers are written asynchronously: through the gateway's PostgreSQL protocol (RI-10).
         this.repositories = new SemanticGraphRepositories(gateway, model, new PostgresqlDatabase(),
                 Optional.of(schema.schema()), Account.class, Customer.class, Transfer.class)
-                .schemaGeneration(schemaGeneration);
+                .schemaGeneration(schemaGeneration).connection("");
         this.transaction = new TransactionTemplate(new SemanticGraphTransactionManager(gateway));
     }
 
@@ -327,6 +328,10 @@ public final class MoneyTrailBank {
      * @return what became of it once the gateway applied it, or pending after 30 seconds
      */
     public SaveOutcome outcome(final Booking booking) {
+        // On the database's own driver the save was synchronous: it threw, or its commit applied it (ADR-53).
+        if (this.repositories.connectionKind() == ConnectionKind.DATABASE) {
+            return SaveOutcome.APPLIED;
+        }
         // The transfer is the booking's first save, so its key is the transaction's (ADR-35).
         return this.repositories.awaitOutcome(WriteMarker.idempotencyKey("Transfer", booking.transferId(), 1),
                 Duration.ofSeconds(30));
@@ -479,5 +484,10 @@ public final class MoneyTrailBank {
 
     private static List<String> accounts(final List<Map<String, Object>> rows) {
         return rows.stream().map(row -> String.valueOf(row.get("accountNumber"))).sorted().toList();
+    }
+
+    /** @return the warnings the bank's repositories gave at start, such as W-SGR-SPR-1 on the database's own driver */
+    public List<String> warnings() {
+        return this.repositories.warnings();
     }
 }
