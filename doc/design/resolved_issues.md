@@ -37,6 +37,11 @@
   the reached set instead of a refusal of unbounded paths, checks without AGE, the length of a step and the limits
   moved there from `answer-graph-queries-in-a-subset-of-opencypher-with-the-sql-of-each-database`, symmetric
   relationships and tombstones, and its two scenarios to rewrite.
+* **Chapter 9, implementation (maintainer, 2026-12-27):** the embedding notes deferred with chapters 1–15 become
+  `write-the-graphs-facts-as-sentences-for-retrieval` (023.1.1), on Spring AI, with its demo Backstage Pass
+  (011.2.2.1, after the Employment demo). Parameterized query templates are covered by `write-analytical-queries-in-semantic-sql` (named,
+  bound parameters); landing zones are a deployment concern outside this library; libraries versus database
+  clients: the product is a library by `constr~java-library-for-client-applications~1`.
 * **GraphQL and language as design (maintainer, 2026-12-27):** `treat-language-as-a-design-constraint` (005.1.1) with
   its demo Polyglot Registry (005.1.1.1); `answer-graphql-queries-over-the-semantic-model` (010.3) with its demo
   Heirloom (010.3.1).
