@@ -74,7 +74,7 @@ the reference project. The driving examples (maintainer, 2026-12-16), numbered: 
 client is generated from its backlog ("follow the money, ask the graph, rewind the past"), **demo 2, People Ontology**,
 OS-2, people, their families, employers, and places ("who is related to whom, and why"), **demo 2.2, Employment**,
 OS-2, employments, their periods, job titles, and pay, delivered story by story ("who worked where, as what, since when,
-and who may see the pay?"), **demo 2.2.1, Backstage Pass**, a music festival's operations graph asked in plain words
+and who may see the pay?"), **demo 2.2.2, Backstage Pass**, a music festival's operations graph asked in plain words
 through Spring AI ("which performances stop if this generator fails, and which facts say so?"), **demo 2.3, Gene Course**, OS-2, a learning course on real genes, their Gene Ontology terms,
 and their annotations ("what does this gene do, where in the cell, and what must I learn first?"), **demo 2.4, Biology Ontology**, OS-2, the tree of
 life composed with the People and Gene Course ontologies ("which genes did each group gain, and what do they let it
