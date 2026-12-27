@@ -1,4 +1,4 @@
-# Create the Property Graph through the Gateway
+# GH-101 Create the Property Graph through the Gateway
 
 **Milestone:** OS-2
 
@@ -38,8 +38,23 @@ without AGE, it stops with the error that says how to load it.
 
 ## Tasks
 
-- [ ] Write the readiness check, its error, and the tests; a scenario on a database without AGE.
-- [ ] Record ADR-18's evidence; run `./mvnw verify`; record the acceptance evidence.
+- [x] Write the readiness check, its error, and the tests; a scenario on a database without AGE.
+- [x] Record ADR-18's evidence; run `./mvnw verify`; record the acceptance evidence.
+
+## Implementation Notes
+
+* `SemanticGraphTemplate.createGraphSchema` turns the SQL states of a database without AGE (`3F000`, no schema
+  `ag_catalog`; `42883`, no function of it; `58P01`, no library file) into `E-SGR-SPR-32` (`FIX_DEPLOYMENT`), whose
+  mitigation says how to install, create, and load AGE; the first statement fails, so nothing of the graph is applied.
+* `GatewayEnvironment.administrator(String)` reaches another database of the same server, which the scenario creates
+  without AGE and drops afterwards.
+
+## Acceptance Evidence
+
+| Criterion | Evidence | Status |
+|---|---|---|
+| The scenarios of `graph-schema-translator` pass against the gateway. | `GraphSchemaCreatorCucumberIT` "Create the property graph through the gateway twice and change nothing the second time"; `GeneratedStatementsThroughTheGatewayIT` (6). | Verified |
+| A database without AGE refuses `createGraphSchema` with an `E-SGR-SPR` error saying how to load it, nothing half applied. | Scenario "Refuse to create the property graph on a database without Apache AGE" on a real database without AGE. | Verified |
 
 ## Trace Targets
 

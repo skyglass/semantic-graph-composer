@@ -301,6 +301,15 @@ public final class GatewayEnvironment {
                 this.database.getPassword());
     }
 
+    /**
+     * @param database another database of the same PostgreSQL server, which the administrator created
+     * @return it as its administrator, PostgreSQL directly: for a test of a database the gateway does not serve
+     */
+    public DataSource administrator(final String database) {
+        return new DriverDataSource(new org.postgresql.Driver(), this.dbaUrl.replaceFirst("/" + DATABASE + "(?=\\?|$)",
+                "/" + database), this.database.getUsername(), this.database.getPassword());
+    }
+
     /** @return the gateway's login that applies asynchronous writes */
     public String applyLogin() {
         return this.applyLogin;

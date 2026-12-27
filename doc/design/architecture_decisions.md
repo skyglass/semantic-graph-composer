@@ -265,6 +265,9 @@ catalog (open issue OI-2). Settled (maintainer, 2026-12-27, `create-the-property
 graph; for an exclusive schema the gateway's log is the only record, and every database, its graph included, is a view
 rebuilt from it.
 
+Evidence (GH-101): the scenarios of `graph-schema-creator` create the graph through the gateway twice, changing
+nothing the second time, and refuse a database without Apache AGE before any statement of the graph (`E-SGR-SPR-32`).
+
 Status: proposed
 
 Covers:
@@ -1158,6 +1161,28 @@ nearly every module needs, in plain words. It imports no philosophical upper mod
 as a ban on multiple inheritance, and holds no axiom without a use in a scenario, so it costs a reasoner nothing before
 a domain's first concept. A philosophical upper model's guidelines (definitions by genus and difference, kinds of
 parthood) are applied as modeling guidance, not imported (maintainer, 2026-12-23).
+
+Status: proposed
+
+Covers:
+- `constr~one-semantic-model-for-every-store~1`
+
+#### ADR-56: Load first, transform after, with only lossless conversions at intake
+`dsn~load-first-transform-after-with-only-lossless-conversions-at-intake~1`
+
+An ingestion pipeline keeps every input row first as it arrived, as text, with its run, its input batch, and its line
+(the raw record), and derives the typed facts from the raw records afterwards (ELT), so the raw data is the audit trail
+of what a transformation made of it and several readings of the same raw data need no second load (maintainer,
+2026-12-27). Before loading, only conversions that are deterministic, local to one row or file, and lose nothing run
+(ETL at intake): checking the header, decoding the file's encoding, trimming surrounding spaces. Anything that may lose
+information (a placeholder such as `N/A` against an empty field, strings becoming things, merging duplicates) runs
+after the load, and a row its shapes refuse stays raw with the shape's message. The transformations are set-based
+statements the library generates from the model and sends through the gateway, never triggers or functions in the
+database (`no business logic in the database`, maintainer, 2026-12-25).
+
+Considered: transforming everything before loading (rejected: a transformation's errors become the load's errors, a
+dropped value cannot be traced, and each reading needs its own load); loading raw data without semantics (rejected: the
+data swamp; every raw row here belongs to a run, a batch, and the model's raw record).
 
 Status: proposed
 

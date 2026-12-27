@@ -1,5 +1,6 @@
 package net.skycomposer.semanticgraph.spring;
 
+import org.springframework.dao.DataAccessException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -99,9 +100,34 @@ public class SemanticGraphTemplate {
     /**
      * Creates the property graph of the semantic model in Apache AGE, which the database must have loaded; statements
      * that already took effect change nothing.
+     *
+     * @throws SemanticGraphException {@code E-SGR-SPR-32} when the database has no Apache AGE
      */
+    // [impl -> dsn~property-graph-on-postgresql-with-apache-age~1]
     public void createGraphSchema() {
-        this.translator.graphSchema().forEach(this.jdbc::execute);
+        try {
+            this.translator.graphSchema().forEach(this.jdbc::execute);
+        } catch (final DataAccessException failure) {
+            if (withoutApacheAge(failure)) {
+                throw new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-32", "The database has no Apache AGE, so the"
+                        + " property graph cannot be created: " + failure.getMostSpecificCause().getMessage(), "Install "
+                        + "Apache AGE on the database server, run CREATE EXTENSION age in the database, and load it with "
+                        + "shared_preload_libraries or session_preload_libraries = 'age'."), failure);
+            }
+            throw failure;
+        }
+    }
+
+    /** SQL states of a database without AGE: no schema ag_catalog, no function of it, no library file. */
+    private static final java.util.Set<String> WITHOUT_AGE = java.util.Set.of("3F000", "42883", "58P01");
+
+    private static boolean withoutApacheAge(final DataAccessException failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof final java.sql.SQLException sql && WITHOUT_AGE.contains(sql.getSQLState())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** @return the translator of the semantic model */

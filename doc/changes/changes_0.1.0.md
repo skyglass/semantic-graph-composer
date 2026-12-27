@@ -55,6 +55,7 @@ translated into SQL and into Apache AGE's property graph, with Hibernate and Spr
 * GH-95: Switch Between the Gateway and the Database's Own Driver by the JDBC URL
 * GH-97: Find and Choose the SQL Generation of the Database as a Plugin
 * GH-99: Run the Driving Example on the Database's Own Driver
+* GH-101: Create the Property Graph through the Gateway
 * GH-71: Run Only the Scenarios a Change Can Affect (with the test gateway started once per test JVM)
 
 ## Refactoring
