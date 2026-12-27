@@ -49,7 +49,9 @@ The studio is its own driving example: it is specified in the canonical format a
   (otherwise the chart refuses to render) (N3, maintainer, 2026-12-24).
 - [ ] The maintainer installs the chart on the k3s host and runs the scenarios; record the acceptance evidence.
 - [ ] While the maintainer runs this issue, the agent starts the next issue that does not need it
-  (`connect-a-github-repository-to-a-workspace` when its dependencies allow) (N4, maintainer, 2026-12-24).
+  (N4, maintainer, 2026-12-24): `research-sparql-and-cypher-as-query-languages-of-the-semantic-graph`, then
+  `declare-semantic-graph-queries-on-the-librarys-own-repositories`, since every issue of 020.1 to 020.3.3 depends on
+  this one (pre-merge check of PR #102, maintainer, 2026-12-27).
 
 ## Trace Targets
 
@@ -71,7 +73,7 @@ changeset 060 (Keycloak admits, PostgreSQL grants), the rule of one gateway inst
 |---|---|---|---|---|
 | acceptance-criteria-traced | REQUIRED | PASS | Each criterion names its scenarios or a check. | |
 | trace-targets-exist | REQUIRED | PASS | The two requirements and two decisions exist. | |
-| dependencies-done | REQUIRED | FAIL | The three issues are done (the umbrella closed with PR #90, N2); the first green daily run of the installation tests is still to come (N1). | the next daily run |
+| dependencies-done | REQUIRED | FAIL | The three issues are done (the umbrella closed with PR #90, N2); the first green daily run of the installation tests is still to come (N1): the run of 2026-12-26 failed in `WorkspaceStudioInstallationIT` on a commit before the port fix of PR #100, so the run of 2026-12-27 is the first with it (pre-merge check of PR #102). | the daily run of 2026-12-27 |
 | open-questions-resolved | REQUIRED | PASS | W1: OI-10 answered: the provisioner grants as the database administrator; no gateway change. | |
 | scope-stays-in-bounds | FLAG | PASS | W2: split into 020.0.1 to 020.0.3; this issue only runs the studio on the host. | |
 | failure-paths-tested | FLAG | PASS | W3: an interrupted or repeated provisioning is a criterion of 020.0.1. | |

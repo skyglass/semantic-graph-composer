@@ -43,6 +43,9 @@ Invalid demo instance data is refused by a shape derived from its ontology. The 
   message; it never becomes a typed default such as 0, and the validated graph has no value for it, answered as
   unknown (GC2, maintainer, 2026-12-24).
 
+* A shape can require that the target of a relationship exists; a reference without a target is reported with the
+  instance and the shape, and no edge is written for it (GC4, maintainer, 2026-12-27).
+
 ## Tasks
 
 - [ ] Promote ADR-50 to draft with its evidence (policy shapes with their owners).
