@@ -14,6 +14,8 @@ The terms are defined in the [glossary](../glossary.md); the requirements are li
 | Path length | `query.PathLength` | semantic-graph-model | IMPLEMENTED |
 | Reached set | `SqlQueryTranslator` | semantic-graph-sql-postgresql | IMPLEMENTED |
 | Query limits | `QueryLimits` | semantic-graph-spring | IMPLEMENTED |
+| Query language | `query.QueryLanguage` (the service interface of a language plugin) | semantic-graph-model | PLANNED |
+| Semantic graph query language | `OpenCypherLanguage` | semantic-graph-opencypher | PLANNED |
 | SQL query | `SqlQueryTranslator` (`SqlQuery` of the SPI) | semantic-graph-sql-postgresql, semantic-graph-sql-spi | IMPLEMENTED |
 | Property graph creation | `SemanticGraphTemplate.createGraphSchema` (E-SGR-SPR-32 for a database without Apache AGE) | semantic-graph-spring | IMPLEMENTED |
 | Graph query | `query.CypherQueryTranslator` (semantic-graph-translator), `AgeQueryTranslator` (`GraphSqlQuery` of the SPI) | semantic-graph-sql-postgresql, semantic-graph-translator, semantic-graph-sql-spi | IMPLEMENTED |
