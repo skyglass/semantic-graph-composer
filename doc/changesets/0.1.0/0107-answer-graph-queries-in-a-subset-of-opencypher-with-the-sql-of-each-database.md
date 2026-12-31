@@ -69,7 +69,7 @@ remove Apache AGE in the same change and move the tests and the deployment to Po
 * Only the openCypher language module depends on the parser, and Grype passes (R7).
 * No code, image, or document of the library names Apache AGE except the changes file, resolved changesets, and ADRs.
 * Every test runs on `postgres:19`, and `scripts/local-ci.sh` and the daily build pass.
-* (Moved to `move-the-deployment-to-postgresql-19-without-a-pause` by the split R6, maintainer, 2026-12-31: a
+* (Moved to `move-the-deployment-to-postgresql-19-with-a-short-measured-pause` by the split R6, maintainer, 2026-12-31: a
   deployment on PostgreSQL 18 moves to 19 without a pause, its data unchanged.)
 
 ## Tasks
@@ -97,7 +97,7 @@ remove Apache AGE in the same change and move the tests and the deployment to Po
 | Only the openCypher module depends on the parser; Grype passes (R7) | `semantic-graph-opencypher/pom.xml`; the parser, `neo4j-cypher-dsl`, and `apiguardian-api` are Apache-2.0; Grype over the module's 8 runtime jars: no vulnerabilities (2026-12-31) | met |
 | No code, image, or document names Apache AGE but the changes file, changesets, and ADRs | none in code, images, the deployment, the guides, or the design; the research of GH-103 and its PostgreSQL 19 beta probe keep it as research | met, research kept |
 | Every test on `postgres:19`; `local-ci.sh` and the daily build pass | `GatewayEnvironment.IMAGE`, `TokenValidatorImage` built for 19; `scripts/local-ci.sh --affected`: library 549 tests green, demo green on the targeted recheck (31 Money Trail tests); the daily build runs after the merge | met but the daily build |
-| A deployment on PostgreSQL 18 moves to 19 without a pause, its data unchanged | moved to `move-the-deployment-to-postgresql-19-without-a-pause` (R6); the deployment's database is plain `postgres:18` until then | moved |
+| A deployment on PostgreSQL 18 moves to 19 without a pause, its data unchanged | moved to `move-the-deployment-to-postgresql-19-with-a-short-measured-pause` (R6); the deployment's database is plain `postgres:18` until then | moved |
 
 ## Trace Targets
 

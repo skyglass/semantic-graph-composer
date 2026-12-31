@@ -33,6 +33,12 @@
 * Asynchronous writes through `sgc-jdbc` (OI-12): route the statements of a WebSocket session as the PostgreSQL
   protocol's are (`StatementForwarderUseCase`), so the `sgc:` markers, the write log, and `W-SGC-96` work with the
   gateway's own driver.
+* PostgreSQL 19 in the gateway's own tests (pre-merge review of GH-107, G2, maintainer, 2026-12-31): the library's test
+  kit runs the gateway on `postgres:19` with every test green; the gateway's developer guide pins PostgreSQL 18. Add 19
+  to the gateway's own tests, so a release proves it there too.
+* A switch of the reference database through replication (G1, maintainer, 2026-12-31): replication of a replicable
+  schema to a subscriber database and the promotion of a subscriber, so a deployment moves to a new major version of
+  its database without a pause (`move-to-a-new-major-version-of-the-database-without-a-pause`).
 * Untyped parameters through `sgc-jdbc` (OI-13 a; no longer needed by the library since ADR-57 answers graph
   questions in plain SQL; kept for clients that bind an untyped value): carry a parameter the client binds with
   `Types.OTHER` as `{"type": "OTHER", "value": ...}` and bind it with `setObject(index, value, Types.OTHER)`, which
