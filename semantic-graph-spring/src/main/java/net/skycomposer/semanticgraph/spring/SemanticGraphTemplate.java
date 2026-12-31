@@ -18,6 +18,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 import net.skycomposer.semanticgraph.model.ErrorMessage;
 import net.skycomposer.semanticgraph.model.query.PathLength;
+import net.skycomposer.semanticgraph.model.query.QueryLanguages;
 import net.skycomposer.semanticgraph.model.SemanticGraphException;
 
 import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
@@ -100,6 +101,22 @@ public class SemanticGraphTemplate {
                             + " semantic-graph.query.max-rows."));
         }
         return rows;
+    }
+
+    /**
+     * Asks a question in a query language on the class path, such as the subset of openCypher of
+     * {@code semantic-graph-opencypher}: the language parses it into a semantic query, which runs as {@link #query}
+     * does, under the same limits (ADR-42, ADR-57).
+     *
+     * @param language   the language's name, such as {@code openCypher}
+     * @param text       the question
+     * @param parameters the values of its named parameters
+     * @return its rows, each keyed by attribute name
+     */
+    // [impl -> dsn~graph-queries-in-a-subset-of-opencypher-translated-into-the-sql-of-each-database~1]
+    public List<Map<String, Object>> query(final String language, final String text, final Map<String, ?> parameters) {
+        return query(QueryLanguages.named(language, Thread.currentThread().getContextClassLoader())
+                .parse(this.translator.model(), text, parameters));
     }
 
     /**

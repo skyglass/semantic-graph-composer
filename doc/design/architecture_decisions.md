@@ -1193,7 +1193,14 @@ catalog, a server preload that managed services often refuse, a second copy of t
 PostgreSQL's, so no released AGE runs on PostgreSQL 19); SQL/PGQ (the ISO standard, a view over the tables, but in no
 released PostgreSQL); a language of the project's own (rejected: no tools, no standard; the subset stays openCypher).
 
-Status: proposed
+Evidence (GH-107): `OpenCypherLanguage` and `QueryLanguages` parse the subset into `SemanticQuery`; the scenarios of
+`opencypher-query-parser` and `OpenCypherLanguageTest` prove each answer and refusal; a plugin declares paths of any
+length (`SqlDatabase.followsPathsOfAnyLength`, `E-SGR-SQL-13`); `RecursiveQueriesThroughTheGatewayIT` answers
+openCypher as the same semantic query through the gateway.
+
+Status: draft
+
+Needs: impl, utest, itest
 
 Covers:
 - `constr~one-semantic-model-for-every-store~1`

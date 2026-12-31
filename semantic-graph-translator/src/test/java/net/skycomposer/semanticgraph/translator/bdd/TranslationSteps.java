@@ -3,7 +3,10 @@ package net.skycomposer.semanticgraph.translator.bdd;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import io.cucumber.java.en.Given;
@@ -17,7 +20,9 @@ import net.skycomposer.semanticgraph.translator.graph.GraphSchemaTranslator;
 import net.skycomposer.semanticgraph.model.query.GraphQuery;
 import net.skycomposer.semanticgraph.model.query.PathLength;
 import net.skycomposer.semanticgraph.model.query.SemanticQuery;
+import net.skycomposer.semanticgraph.sql.spi.SqlDatabase;
 import net.skycomposer.semanticgraph.sql.spi.SqlQuery;
+import net.skycomposer.semanticgraph.model.query.QueryLanguages;
 import net.skycomposer.semanticgraph.sql.postgresql.PostgresqlDatabase;
 
 /**
@@ -32,6 +37,8 @@ public class TranslationSteps {
     private SqlQuery sql;
     private SemanticGraphException sqlRefusal;
     private GraphQuery cypher;
+    private SemanticGraphException queryRefusal;
+    private SqlDatabase database = new PostgresqlDatabase();
 
     @Given("the aggregate {string} with identity {string} and attribute {string} of type {string}")
     public void anAggregate(final String name, final String identity, final String attribute, final String type) {
@@ -62,6 +69,11 @@ public class TranslationSteps {
     @Given("the transitive relationship {string} from {string} to one {string}")
     public void aTransitiveRelationship(final String name, final String source, final String target) {
         this.model.relation(name, source, target, Cardinality.OPTIONAL, true);
+    }
+
+    @Given("the transitive relationship {string} from {string} to many {string}")
+    public void aTransitiveRelationshipToMany(final String name, final String source, final String target) {
+        this.model.relation(name, source, target, Cardinality.MANY, true);
     }
 
     @Given("the symmetric relationship {string} from {string} to many {string}")
@@ -126,6 +138,7 @@ public class TranslationSteps {
     // [at -> scn~translation.transitive-query-translator-follows-a-symmetric-relationship-both-ways~1]
     @When("the query is translated into SQL")
     public void translateIntoSql() {
+        assertThat(this.queryRefusal).as("the parse").isNull();
         this.sqlRefusal = catchThrowableOfType(SemanticGraphException.class,
                 () -> this.sql = translator().toSql(this.query));
     }
@@ -257,8 +270,103 @@ public class TranslationSteps {
                 "SELECT \"" + reverseSource + "\" AS source_id, \"" + reverseTarget + "\" AS target_id FROM \"" + table + "\"");
     }
 
+    // [at -> scn~translation.opencypher-query-parser-answers-a-path-as-the-semantic-query-does~1]
+    // [at -> scn~translation.opencypher-query-parser-binds-a-literal-as-a-parameter~1]
+    // [at -> scn~translation.opencypher-query-parser-bounds-a-path-by-its-maximum~1]
+    // [at -> scn~translation.opencypher-query-parser-answers-an-undirected-pattern-of-a-symmetric-relationship~1]
+    // [at -> scn~translation.opencypher-query-parser-refuses-an-undirected-pattern-of-a-directed-relationship~1]
+    // [at -> scn~translation.opencypher-query-parser-refuses-a-construct-outside-the-subset~1]
+    // [at -> scn~translation.opencypher-query-parser-refuses-a-path-of-any-length-a-plugin-does-not-declare~1]
+    @When("the openCypher query {string} is parsed with {string} as {string}")
+    public void parseOpenCypher(final String text, final String parameter, final String value) {
+        parse(text, Map.of(parameter, value));
+    }
+
+    @When("the openCypher query {string} is parsed")
+    public void parseOpenCypher(final String text) {
+        parse(text, Map.of());
+    }
+
+    @Then("it is the semantic query that starts at {string} where {string} is {string}, follows {string} any number of steps, and selects {string}")
+    public void itIsTheSemanticQuery(final String concept, final String attribute, final String value,
+            final String relation, final String selected) {
+        assertThat(this.queryRefusal).isNull();
+        final SemanticQuery expected = SemanticQuery.from(concept).where(attribute, value)
+                .follow(relation, PathLength.anyNumber()).select(selected);
+        assertThat(this.query.steps()).isEqualTo(expected.steps());
+        assertThat(this.query.selected()).isEqualTo(expected.selected());
+    }
+
+    @Then("the SQL has no text of the query and binds the parameter {string}")
+    public void theSqlBinds(final String value) {
+        assertThat(this.queryRefusal).isNull();
+        assertThat(this.sqlRefusal).isNull();
+        assertThat(this.sql.statement()).doesNotContain("OR '1'");
+        assertThat(this.sql.parameters()).containsExactly(value);
+    }
+
+    @Then("it follows {string} from {int} to {int} steps")
+    public void itFollowsBetween(final String relation, final int minimum, final int maximum) {
+        assertThat(this.queryRefusal).isNull();
+        assertThat(this.query.steps().getLast().relation()).isEqualTo(relation);
+        assertThat(this.query.steps().getLast().length()).isEqualTo(PathLength.between(minimum, maximum));
+    }
+
+    @Then("it follows {string} one step")
+    public void itFollowsOneStep(final String relation) {
+        assertThat(this.queryRefusal).isNull();
+        assertThat(this.query.steps().getLast().relation()).isEqualTo(relation);
+        assertThat(this.query.steps().getLast().length()).isEqualTo(PathLength.one());
+    }
+
+    @Then("the query is refused with {string}")
+    public void theQueryIsRefused(final String code) {
+        assertThat(this.queryRefusal).as("refusal").isNotNull();
+        assertThat(this.queryRefusal.code()).isEqualTo(code);
+    }
+
+    @Then("the query is refused with {string} naming {string}")
+    public void theQueryIsRefusedNaming(final String code, final String construct) {
+        theQueryIsRefused(code);
+        assertThat(this.queryRefusal.getMessage()).contains(construct);
+    }
+
+    @Given("a database plugin {string} that does not declare paths of any length")
+    public void aPluginWithoutPaths(final String product) {
+        final SqlDatabase postgresql = new PostgresqlDatabase();
+        this.database = (SqlDatabase) Proxy.newProxyInstance(SqlDatabase.class.getClassLoader(),
+                new Class<?>[] {SqlDatabase.class}, (proxy, method, arguments) -> switch (method.getName()) {
+                    case "product" -> product;
+                    case "followsPathsOfAnyLength" -> false;
+                    default -> {
+                        try {
+                            yield method.invoke(postgresql, arguments);
+                        } catch (final InvocationTargetException failure) {
+                            throw failure.getCause();
+                        }
+                    }
+                });
+    }
+
+    @When("the query is translated into SQL by {string}")
+    public void translateIntoSqlBy(final String product) {
+        assertThat(this.database.product()).isEqualTo(product);
+        translateIntoSql();
+    }
+
+    @Then("the translation is refused with {string} naming {string}")
+    public void theTranslationIsRefusedNaming(final String code, final String product) {
+        theTranslationIsRefused(code);
+        assertThat(this.sqlRefusal.getMessage()).contains(product);
+    }
+
+    private void parse(final String text, final Map<String, ?> parameters) {
+        this.queryRefusal = catchThrowableOfType(SemanticGraphException.class, () -> this.query = QueryLanguages
+                .named("openCypher", getClass().getClassLoader()).parse(this.model.build(), text, parameters));
+    }
+
     private SemanticGraphTranslator translator() {
-        return new SemanticGraphTranslator(this.model.build(), new PostgresqlDatabase(), Optional.empty(), "shop_graph");
+        return new SemanticGraphTranslator(this.model.build(), this.database, Optional.empty(), "shop_graph");
     }
 
     private String createTable(final String table) {

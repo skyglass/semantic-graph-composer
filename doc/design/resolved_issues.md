@@ -37,6 +37,12 @@
   the reached set instead of a refusal of unbounded paths, checks without AGE, the length of a step and the limits
   moved there from `answer-graph-queries-in-a-subset-of-opencypher-with-the-sql-of-each-database`, symmetric
   relationships and tombstones, and its two scenarios to rewrite.
+* **Publish on request with a version tag (maintainer, 2026-12-27, from a handoff):** new issue 007.5
+  `publish-the-client-modules-on-request-with-a-version-tag` after 010.0.1; the repository (Maven Central or GitHub
+  Packages) is its open question; 019 builds on it.
+* **Data through the gateway in every demo (maintainer, 2026-12-27):** a dated design note in each of the 29 demo
+  issues: data created through the gateway with the library's annotations for writes and reads, native SQL only for
+  analytical questions.
 * **Review of the next issue before merging GH-105 ((maintainer, 2026-12-27, "confirm all")):** R1 the named graphs of 013.1 and 013.1.1 as layers
   of the relational tables, ADR-21 to be replaced; R2 to R7 in 010.0.1 (openCypher only shown, one node's attributes,
   literals bound, the same limits, PostgreSQL 19 proved first, the parser only in its language module).

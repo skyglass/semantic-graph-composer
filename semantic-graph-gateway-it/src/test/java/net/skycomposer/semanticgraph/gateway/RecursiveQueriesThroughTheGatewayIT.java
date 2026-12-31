@@ -165,6 +165,27 @@ class RecursiveQueriesThroughTheGatewayIT {
         assertThat(accounts(trailOf("Generated").follow("paidTo"))).isEqualTo(expected);
     }
 
+    // [itest -> dsn~graph-queries-in-a-subset-of-opencypher-translated-into-the-sql-of-each-database~1]
+    @Test
+    void answersOpenCypherAsTheSameSemanticQueryThroughTheGateway() {
+        final String cycle = "MATCH (c:Customer {fullName: $name})-[:owns]->(a:Account)-[:paidTo*]->(b:Account)"
+                + " RETURN DISTINCT b.accountNumber";
+        assertThat(openCypher(cycle, "Ada")).isEqualTo(accounts(trailOf("Ada").follow("paidTo")))
+                .isEqualTo(ids("a1", "a3", "a4", "a5", "a6"));
+        assertThat(openCypher("MATCH (c:Customer)-[:owns]->(a:Account)-[:paidTo*1..2]->(b:Account) WHERE c.fullName ="
+                + " 'Ada " + run + "' RETURN DISTINCT b.accountNumber", null))
+                .isEqualTo(accounts(trailOf("Ada").follow("paidTo", PathLength.between(1, 2))));
+        assertThat(openCypher("MATCH (c:Customer {fullName: $name})-[:coOwnerOf*]-(o:Customer) RETURN DISTINCT"
+                + " o.fullName", "Ada")).hasSize(3);
+        assertThat(openCypher("MATCH (c:Customer) WHERE c.fullName = 'x\\' OR \\'1\\'=\\'1' RETURN DISTINCT c.fullName",
+                null)).isEmpty();
+    }
+
+    private static List<String> openCypher(final String text, final String name) {
+        return template.query("openCypher", text, name == null ? Map.of() : Map.of("name", name + " " + run)).stream()
+                .map(row -> String.valueOf(row.values().iterator().next())).sorted().toList();
+    }
+
     private static SemanticQuery trailOf(final String name) {
         return SemanticQuery.from("Customer").where("fullName", name + " " + run).follow("owns");
     }

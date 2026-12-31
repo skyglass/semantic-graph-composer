@@ -99,6 +99,11 @@
             </dependency>
             <dependency>
                 <groupId>net.skycomposer.semanticgraph</groupId>
+                <artifactId>semantic-graph-opencypher</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>net.skycomposer.semanticgraph</groupId>
                 <artifactId>semantic-graph-sql-postgresql</artifactId>
                 <version>${revision}</version>
             </dependency>
