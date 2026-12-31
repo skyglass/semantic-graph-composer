@@ -15,8 +15,10 @@ In practice:
   aggregate registers for its next save or delete, which records them in the same transaction.
 * **Get a semantic model and an ontology from the build.** The annotation processor validates the model, fails the
   build with errors that say what to change, and puts the model (JSON) and its OWL ontology (Turtle) into your jar.
-* **One question, two stores.** The model becomes a relational schema and a property graph (Apache AGE) on the
-  PostgreSQL behind SQL Gateway Composer. A `SemanticQuery` becomes SQL joins or an openCypher pattern.
+* **One question, asked as a graph.** The model becomes a relational schema on the database behind SQL Gateway
+  Composer, and the graph is a view of its tables: a `SemanticQuery`, or the same question in a subset of openCypher,
+  becomes the SQL of the database's plugin, with recursive SQL for paths of any length. No graph extension, no second
+  copy of the data.
 * **Query standards that evolve with the field.** Semantic knowledge graphs (RDF, OWL, SPARQL) and property graphs
   (openCypher, ISO GQL) are converging: RDF-star and SPARQL-star bring facts on relationships to RDF, GQL standardises
   property-graph queries, and SQL/PGQ puts graph patterns into SQL. The library combines the best of both: one semantic
@@ -67,7 +69,8 @@ build it from the reference project ([user guide](doc/user-guide/README.md#use-t
 | `semantic-graph-processor` | the annotation processor of its build |
 | `semantic-graph-model` | the semantic model, its validation, JSON, and OWL ontology |
 | `semantic-graph-sql-spi` | what the library generates for a database, implemented once per database |
-| `semantic-graph-sql-postgresql` | the SQL of PostgreSQL and Apache AGE, generated without an ORM |
+| `semantic-graph-sql-postgresql` | the SQL of PostgreSQL, generated without an ORM |
+| `semantic-graph-opencypher` | graph questions in a read-only subset of openCypher, parsed into a semantic query |
 | `semantic-graph-translator` | SQL and openCypher from the model and from semantic queries |
 | `semantic-graph-maven-plugin` | the annotated model from `model.md`, the specification check, and the Flyway migration |
 | `semantic-graph-hibernate` | an experiment, not part of the product in this phase: Hibernate through the gateway |

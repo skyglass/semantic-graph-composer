@@ -62,7 +62,6 @@ public enum NextStep {
             Map.entry("E-SGR-SPR-29", FIX_DEPLOYMENT),
             Map.entry("E-SGR-SPR-30", FIX_DEPLOYMENT),
             Map.entry("E-SGR-SPR-31", FIX_DEPLOYMENT),
-            Map.entry("E-SGR-SPR-32", FIX_DEPLOYMENT),
             Map.entry("E-SGR-SPR-33", FIX_INPUT),
             Map.entry("E-SGR-SPR-34", FIX_INPUT),
             Map.entry("E-SGR-SPR-35", FIX_INPUT),

@@ -31,6 +31,17 @@ public class Account extends AccountBase {
     }
 
     /**
+     * @param target the account this one paid money to
+     * @return the account after it paid the target, at the version it was loaded at; this account stays as it is
+     */
+    public Account paid(final Account target) {
+        final Account after = afterBooking(BigDecimal.ZERO);
+        after.balance = this.balance;
+        after.paidTo.add(target);
+        return after;
+    }
+
+    /**
      * @param amount the money a booking moves into the account, negative when it leaves
      * @return the account after the booking, at the version it was loaded at, so the same booking sent again is the
      *         same change; this account stays as it is

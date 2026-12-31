@@ -73,8 +73,7 @@ public class SemanticGraphAutoConfiguration {
     public SemanticGraphTranslator semanticGraphTranslator(final SemanticModel model, final SqlDatabase database,
             final SemanticGraphProperties properties) {
         return new SemanticGraphTranslator(model, database,
-                properties.schema().isBlank() ? Optional.empty() : Optional.of(properties.schema()),
-                properties.graph());
+                properties.schema().isBlank() ? Optional.empty() : Optional.of(properties.schema()));
     }
 
     /**

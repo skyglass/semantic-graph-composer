@@ -60,7 +60,6 @@ public class MoneyTrailConfiguration {
             final SemanticGraphProperties properties, final SemanticGraphTemplate template) {
         final int applied = SemanticGraphMigrations.apply(dataSource, schema(properties),
                 MoneyTrailConfiguration.class.getClassLoader(), Optional.of(release.lastMigration())).migrationsExecuted;
-        template.createGraphSchema();
         return new MigratedRelease(release.release(), applied);
     }
 

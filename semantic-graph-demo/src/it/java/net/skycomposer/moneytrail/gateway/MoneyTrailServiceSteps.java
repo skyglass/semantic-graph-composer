@@ -415,8 +415,7 @@ public class MoneyTrailServiceSteps {
                 "spring.datasource.url", MoneyTrailConnection.url(this.schema),
                 "spring.datasource.username", this.schema.schema(),
                 "spring.datasource.password", this.schema.password(),
-                "semantic-graph.schema", this.schema.schema(),
-                "semantic-graph.graph", this.schema.graph()).forEach((name, value) -> arguments.add("--" + name + "="
+                "semantic-graph.schema", this.schema.schema()).forEach((name, value) -> arguments.add("--" + name + "="
                         + value));
         final ConfigurableApplicationContext instance = new SpringApplicationBuilder(MoneyTrailService.class)
                 .run(arguments.toArray(String[]::new));

@@ -46,7 +46,7 @@ class AggregateRepositoryThroughTheGatewayIT {
         payments = schema;
         session = new RecordingDataSource(schema.postgresqlDataSource());
         new SemanticGraphTemplate(new JdbcTemplate(session.dataSource()), new SemanticGraphTranslator(MODEL,
-                new PostgresqlDatabase(), Optional.of(schema.schema()), schema.graph())).createRelationalSchema();
+                new PostgresqlDatabase(), Optional.of(schema.schema()))).createRelationalSchema();
         repository = new SemanticGraphRepositories(session.dataSource(), MODEL, new PostgresqlDatabase(),
                 Optional.of(schema.schema())).repository(Payment.class);
     }

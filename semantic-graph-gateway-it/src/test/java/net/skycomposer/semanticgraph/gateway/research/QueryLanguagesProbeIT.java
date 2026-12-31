@@ -74,7 +74,7 @@ class QueryLanguagesProbeIT {
         probe = schema;
         gateway = new JdbcTemplate(probe.dataSource());
         new SemanticGraphTemplate(gateway, new SemanticGraphTranslator(MODEL, new PostgresqlDatabase(),
-                Optional.of(probe.schema()), probe.graph())).createRelationalSchema();
+                Optional.of(probe.schema()))).createRelationalSchema();
         final PatternResolver resolver = new PatternResolver(MODEL);
         sql = new RecursiveSql(probe.schema());
         cypher = new CypherSubset(resolver);

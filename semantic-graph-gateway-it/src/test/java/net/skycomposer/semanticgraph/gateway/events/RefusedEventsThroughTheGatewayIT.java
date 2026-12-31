@@ -30,7 +30,7 @@ class RefusedEventsThroughTheGatewayIT {
     @BeforeAll
     static void createMoneyTrail(final TestSchema schema) {
         new SemanticGraphTemplate(new JdbcTemplate(schema.postgresqlDataSource()), new SemanticGraphTranslator(
-                EventModels.moneyTrail(), new PostgresqlDatabase(), Optional.of(schema.schema()), schema.graph()))
+                EventModels.moneyTrail(), new PostgresqlDatabase(), Optional.of(schema.schema())))
                 .createRelationalSchema();
         transfers = new SemanticGraphRepositories(schema.postgresqlDataSource(), EventModels.moneyTrail(),
                 new PostgresqlDatabase(), Optional.of(schema.schema()), Account.class, Transfer.class)

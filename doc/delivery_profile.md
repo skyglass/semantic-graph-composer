@@ -64,7 +64,7 @@ Read by the delivery pipeline skills (`deliver-a-request` and the steps it runs)
 * Gateway instance: `gw-1`, one instance alone (SQL Gateway Composer supports several instances only later), with
   its configuration database `pg-config` and the transaction log in SeaweedFS; readiness `/actuator/health/readiness`
   on `localhost:8081`
-* Databases behind the gateway: `pg-reference` (PostgreSQL 18 with Apache AGE, TLS only)
+* Databases behind the gateway: `pg-reference` (PostgreSQL 18, TLS only)
 * Schema version query, through the gateway: `deployment/schema-version.sh local <gateway>`, which runs
   `SELECT max(version::int) FROM money_trail.semantic_graph_schema_history WHERE success` as Money Trail's login
 * Smoke checks after the rollout: `deployment/smoke.sh local <release>`; the write load: `deployment/load.sh local

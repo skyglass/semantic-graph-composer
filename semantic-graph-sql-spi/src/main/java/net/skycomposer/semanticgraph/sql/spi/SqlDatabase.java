@@ -7,7 +7,6 @@ import java.util.Set;
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.change.ModelChange;
 import net.skycomposer.semanticgraph.model.change.ModelVersion;
-import net.skycomposer.semanticgraph.model.query.GraphQuery;
 import net.skycomposer.semanticgraph.model.query.SemanticQuery;
 
 /**
@@ -132,13 +131,6 @@ public interface SqlDatabase {
     default boolean followsPathsOfAnyLength() {
         return false;
     }
-
-    /**
-     * @param query an openCypher query
-     * @param graph the name of the property graph
-     * @return the SQL that runs it on the database's graph, its values bound as one parameter
-     */
-    GraphSqlQuery graphQuery(GraphQuery query, String graph);
 
     /**
      * Checks a native analytical query of the application against the semantic model.

@@ -1,19 +1,16 @@
 package net.skycomposer.semanticgraph.spring;
 
-import org.springframework.dao.DataAccessException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.sql.PreparedStatement;
-import java.sql.Types;
 import java.util.List;
 import java.util.Map;
 
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.jdbc.core.ColumnMapRowMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.SqlParameterValue;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 import net.skycomposer.semanticgraph.model.ErrorMessage;
@@ -22,7 +19,6 @@ import net.skycomposer.semanticgraph.model.query.QueryLanguages;
 import net.skycomposer.semanticgraph.model.SemanticGraphException;
 
 import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
-import net.skycomposer.semanticgraph.sql.spi.GraphSqlQuery;
 import net.skycomposer.semanticgraph.model.query.SemanticQuery;
 import net.skycomposer.semanticgraph.sql.spi.SqlQuery;
 
@@ -119,18 +115,6 @@ public class SemanticGraphTemplate {
                 .parse(this.translator.model(), text, parameters));
     }
 
-    /**
-     * @param query a semantic query
-     * @return its rows from the property graph, each keyed by attribute name, with Apache AGE's {@code agtype} values;
-     *         the query's values are bound as one parameter map without a type, so PostgreSQL gives it AGE's type
-     *         {@code agtype} (RI-6)
-     */
-    // [impl -> dsn~property-graph-on-postgresql-with-apache-age~1]
-    public List<Map<String, Object>> queryGraph(final SemanticQuery query) {
-        final GraphSqlQuery age = this.translator.toGraphSql(query);
-        return age.parameters().isEmpty() ? this.jdbc.queryForList(age.sql())
-                : this.jdbc.queryForList(age.sql(), new SqlParameterValue(Types.OTHER, age.parameters().get()));
-    }
 
     /**
      * Runs a native analytical query of the application, {@code semanticgraph/queries/<name>.sql} on the class path,
@@ -168,38 +152,6 @@ public class SemanticGraphTemplate {
         this.translator.relationalSchema().forEach(this.jdbc::execute);
     }
 
-    /**
-     * Creates the property graph of the semantic model in Apache AGE, which the database must have loaded; statements
-     * that already took effect change nothing.
-     *
-     * @throws SemanticGraphException {@code E-SGR-SPR-32} when the database has no Apache AGE
-     */
-    // [impl -> dsn~property-graph-on-postgresql-with-apache-age~1]
-    public void createGraphSchema() {
-        try {
-            this.translator.graphSchema().forEach(this.jdbc::execute);
-        } catch (final DataAccessException failure) {
-            if (withoutApacheAge(failure)) {
-                throw new SemanticGraphException(ErrorMessage.of("E-SGR-SPR-32", "The database has no Apache AGE, so the"
-                        + " property graph cannot be created: " + failure.getMostSpecificCause().getMessage(), "Install "
-                        + "Apache AGE on the database server, run CREATE EXTENSION age in the database, and load it with "
-                        + "shared_preload_libraries or session_preload_libraries = 'age'."), failure);
-            }
-            throw failure;
-        }
-    }
-
-    /** SQL states of a database without AGE: no schema ag_catalog, no function of it, no library file. */
-    private static final java.util.Set<String> WITHOUT_AGE = java.util.Set.of("3F000", "42883", "58P01");
-
-    private static boolean withoutApacheAge(final DataAccessException failure) {
-        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
-            if (cause instanceof final java.sql.SQLException sql && WITHOUT_AGE.contains(sql.getSQLState())) {
-                return true;
-            }
-        }
-        return false;
-    }
 
     /** @return the translator of the semantic model */
     public SemanticGraphTranslator translator() {

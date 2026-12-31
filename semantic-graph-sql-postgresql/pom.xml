@@ -11,7 +11,7 @@
     </parent>
     <artifactId>semantic-graph-sql-postgresql</artifactId>
     <name>Semantic graph SQL for PostgreSQL</name>
-    <description>The SQL of PostgreSQL and Apache AGE that the library generates itself, without an ORM (ADR-33)</description>
+    <description>The SQL of PostgreSQL that the library generates itself, without an ORM (ADR-33)</description>
     <properties>
         <!-- Mutation testing of the SQL of PostgreSQL (profile mutation, ADR-32). -->
         <mutation.skip>false</mutation.skip>

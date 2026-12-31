@@ -3,7 +3,6 @@ package net.skycomposer.moneytrail.gateway;
 import static org.awaitility.Awaitility.await;
 
 
-import java.sql.Types;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -16,7 +15,6 @@ import javax.sql.DataSource;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.jdbc.core.SqlParameterValue;
 
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.SemanticModels;
@@ -39,9 +37,8 @@ import net.skycomposer.semanticgraph.sql.spi.WriteMarker;
 import net.skycomposer.semanticgraph.model.Names;
 
 /**
- * Money Trail on a test schema of the gateway: its tables and graph from the demo's compiled semantic model, the seed
- * data, and the questions. Rows go through `sgc-jdbc`; the graph through the gateway's PostgreSQL protocol until
- * `sgc-jdbc` binds Apache AGE's parameter map (OI-13).
+ * Money Trail on a test schema of the gateway: its tables from the demo's compiled semantic model, the seed data written
+ * by the aggregate repository, and the questions, asked as semantic queries and in openCypher.
  */
 public final class MoneyTrailBank {
     /** The semantic model the annotation processor compiled from the demo's annotated classes. */
@@ -53,9 +50,7 @@ public final class MoneyTrailBank {
     private final TestSchema schema;
     private final SemanticModel model;
     private final JdbcTemplate rows;
-    private final JdbcTemplate graph;
     private final SemanticGraphTemplate overSql;
-    private final SemanticGraphTemplate overGraph;
     private final SemanticGraphRepositories repositories;
     private final TransactionTemplate transaction;
 
@@ -79,9 +74,7 @@ public final class MoneyTrailBank {
         this.rows = new JdbcTemplate(MoneyTrailConnection.rows(schema));
         // One data source for the transaction and the repositories, so their saves join the one Spring transaction.
         final DataSource gateway = MoneyTrailConnection.repositories(schema);
-        this.graph = new JdbcTemplate(gateway);
         this.overSql = new SemanticGraphTemplate(this.rows, translator());
-        this.overGraph = new SemanticGraphTemplate(this.graph, translator());
         // Accounts and transfers are written asynchronously: through the gateway's PostgreSQL protocol (RI-10).
         this.repositories = new SemanticGraphRepositories(gateway, model, new PostgresqlDatabase(),
                 Optional.of(schema.schema()), Account.class, Customer.class, Transfer.class)
@@ -356,20 +349,18 @@ public final class MoneyTrailBank {
     }
 
     private SemanticGraphTranslator translator() {
-        return new SemanticGraphTranslator(this.model, new PostgresqlDatabase(), Optional.of(this.schema.schema()),
-                this.schema.graph());
+        return new SemanticGraphTranslator(this.model, new PostgresqlDatabase(), Optional.of(this.schema.schema()));
     }
 
     /**
-     * Applies the migrations of the bank's released semantic models with Flyway, through the gateway, and
-     * creates the property graph; opening it again changes nothing.
+     * Applies the migrations of the bank's released semantic models with Flyway, through the gateway; opening it again
+     * changes nothing.
      *
      * @return the number of migrations applied
      */
     public int open() {
         final int applied = SemanticGraphMigrations.apply(this.schema.dataSource(), Optional.of(this.schema.schema()),
                 MoneyTrailBank.class.getClassLoader()).migrationsExecuted;
-        this.overGraph.createGraphSchema();
         // A stale booking is refused when the gateway applies it (ADR-35).
         this.repositories.guardVersions();
         return applied;
@@ -411,13 +402,10 @@ public final class MoneyTrailBank {
      * @param account  the account number
      */
     public void owns(final String customer, final String account) {
-        account(account);
-        this.rows.update("INSERT INTO " + table("customer") + " (customer_id, full_name) VALUES (?, ?)"
-                + " ON CONFLICT DO NOTHING", customer, customer);
-        this.rows.update("INSERT INTO " + table("customer_owns") + " (source_id, target_id) VALUES (?, ?)", customer,
-                account);
-        cypher("MERGE (c:Customer {customerId: $customer, fullName: $customer}) WITH c"
-                + " MATCH (a:Account {accountNumber: $account}) CREATE (c)-[:OWNS]->(a)", customer, account);
+        final SemanticGraphRepository<Customer, String> customers = this.repositories.repository(Customer.class);
+        final Customer owner = customers.findById(customer).orElseGet(() -> Customer.named(customer));
+        applied(owner.opens(account, "personal"));
+        customers.save(owner);
     }
 
     /**
@@ -427,12 +415,8 @@ public final class MoneyTrailBank {
      * @param target the receiving account
      */
     public void paid(final String source, final String target) {
-        account(source);
-        account(target);
-        this.rows.update("INSERT INTO " + table("account_paid_to") + " (source_id, target_id) VALUES (?, ?)", source,
-                target);
-        cypher("MATCH (s:Account {accountNumber: $customer}), (t:Account {accountNumber: $account})"
-                + " CREATE (s)-[:PAID_TO]->(t)", source, target);
+        final Account receiving = storedOrOpened(target);
+        applied(storedOrOpened(source).paid(receiving));
     }
 
     /**
@@ -441,6 +425,16 @@ public final class MoneyTrailBank {
      */
     public static SemanticQuery receivedMoneyFrom(final String customer) {
         return SemanticQuery.from("Customer").where("fullName", customer).follow("owns").follow("paidTo")
+                .select("accountNumber");
+    }
+
+    /**
+     * @param customer the customer's full name
+     * @return the question "which accounts received money from the customer, directly or through others?"
+     */
+    public static SemanticQuery receivedMoneyFromThroughOthers(final String customer) {
+        return SemanticQuery.from("Customer").where("fullName", customer).follow("owns")
+                .follow("paidTo", net.skycomposer.semanticgraph.model.query.PathLength.anyNumber())
                 .select("accountNumber");
     }
 
@@ -454,28 +448,32 @@ public final class MoneyTrailBank {
 
     /**
      * @param query the question
-     * @return its account numbers answered from the graph, without Apache AGE's quotes
+     * @return its account numbers answered by the same question in openCypher, as the translator shows it
      */
-    public List<String> fromGraph(final SemanticQuery query) {
-        return accounts(this.overGraph.queryGraph(query)).stream()
-                .map(value -> value.startsWith("\"") && value.endsWith("\"") ? value.substring(1, value.length() - 1)
-                        : value)
-                .toList();
+    public List<String> fromOpenCypher(final SemanticQuery query) {
+        final net.skycomposer.semanticgraph.model.query.GraphQuery cypher = translator().toCypher(query);
+        return accounts(this.overSql.query("openCypher", cypher.cypher(), cypher.parameters()));
     }
 
-    private void account(final String account) {
-        final int created = this.rows.update("INSERT INTO " + table("account") + " (account_number, kind)"
-                + " VALUES (?, 'personal') ON CONFLICT DO NOTHING", account);
-        if (created == 1) {
-            cypher("CREATE (:Account {accountNumber: $account, kind: 'personal'})", "", account);
+    private Account storedOrOpened(final String account) {
+        return accounts().findById(account).orElseGet(() -> {
+            applied(Account.open(account, "personal", BigDecimal.ZERO));
+            return stored(account);
+        });
+    }
+
+    /** Saves an account and waits until the gateway applied it, so the next fixture reads its new version. */
+    private void applied(final Account account) {
+        final SemanticGraphRepository<Account, String> accounts = accounts();
+        accounts.save(account);
+        if (this.repositories.connectionKind() == ConnectionKind.DATABASE) {
+            return;
         }
-    }
-
-    private void cypher(final String statement, final String customer, final String account) {
-        // Names and numbers go in Apache AGE's parameter map, never into the statement.
-        this.graph.queryForList("SELECT * FROM ag_catalog.cypher('" + this.schema.graph() + "', $$ " + statement
-                + " $$, ?) AS (v ag_catalog.agtype)", new SqlParameterValue(Types.OTHER, "{\"customer\": \""
-                        + customer + "\", \"account\": \"" + account + "\"}"));
+        final SaveOutcome outcome = this.repositories.awaitOutcome(accounts.idempotencyKey(account),
+                Duration.ofSeconds(30));
+        if (outcome.state() != SaveOutcome.State.APPLIED) {
+            throw new IllegalStateException("The save of " + account.accountNumber() + " was not applied: " + outcome);
+        }
     }
 
     private String table(final String name) {

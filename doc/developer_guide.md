@@ -101,7 +101,7 @@ a commit whose version differs from `sql-gateway-composer.version`. Move the pin
 `scripts/local-ci.sh` proves it before the merge. A rule the library learns from the gateway goes into `GatewayContract`, and so to
 the stand-in and the real gateway alike.
 
-`GatewayEnvironment` of `semantic-graph-test-gateway` starts PostgreSQL 18 with Apache AGE and the gateway's own jar
+`GatewayEnvironment` of `semantic-graph-test-gateway` starts PostgreSQL 19 and the gateway's own jar
 once per test JVM, while a test class or scenario holds a lease (`acquire`, `release`), and gives each test class a
 schema and a role of its own (`isolated("shop")`); `@SemanticGraphTest` does both for a JUnit test class. Every password a test or the gateway logs in with is
 generated for the run and handed over as an owner-only file; only the container's superuser keeps Testcontainers'

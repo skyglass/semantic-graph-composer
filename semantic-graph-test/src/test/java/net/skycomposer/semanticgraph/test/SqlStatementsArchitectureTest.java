@@ -38,8 +38,7 @@ class SqlStatementsArchitectureTest {
     private static final String POSTGRESQL = "semantic-graph-sql-postgresql/src/main/java/net/skycomposer/semanticgraph/sql/postgresql/";
     private static final Set<String> BUILDERS = Set.of(POSTGRESQL + "AggregateStatementTranslator.java",
             POSTGRESQL + "RelationalSchemaTranslator.java", POSTGRESQL + "SqlQueryTranslator.java",
-            POSTGRESQL + "AgeQueryTranslator.java", POSTGRESQL + "PostgresqlDialect.java",
-            "semantic-graph-translator/src/main/java/net/skycomposer/semanticgraph/translator/graph/GraphSchemaTranslator.java");
+            POSTGRESQL + "PostgresqlDialect.java");
     private static final Set<String> TEST_KITS = Set.of("semantic-graph-test", "semantic-graph-test-gateway");
 
     // [utest -> dsn~every-name-in-generated-sql-quoted-by-the-dialect~1]

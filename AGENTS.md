@@ -12,8 +12,9 @@ graph theory, based on ontology models, with the domain-driven composer's ideas:
 * **A formal, logical blueprint.** The annotated domain-driven design classes of an application compile into one
   semantic model (concepts, relationships, rules) and its OWL ontology. The model is the one source of every schema
   and statement (`constr~one-semantic-model-for-every-store~1`, ADR-3, ADR-4).
-* **SQL and graph.** The model translates into a relational schema and a property graph (Apache AGE on PostgreSQL),
-  and one semantic query translates into SQL and openCypher (ADR-5 to ADR-8).
+* **SQL and graph.** The model translates into a relational schema; the graph is a view of its tables, asked as a
+  semantic query or in a read-only subset of openCypher and answered by each database plugin's SQL (ADR-5, ADR-8,
+  ADR-57).
 * **Query standards that evolve.** One semantic model, queried in the standard a client configures (SPARQL,
   openCypher, ISO GQL, SQL/PGQ) or a combination of them, each a pluggable translation through the one semantic query,
   added or retired as the converging standards of semantic and property graphs change (maintainer, 2026-12-20;

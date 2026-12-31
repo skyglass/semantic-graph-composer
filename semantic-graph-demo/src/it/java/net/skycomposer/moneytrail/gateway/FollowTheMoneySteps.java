@@ -112,15 +112,27 @@ public class FollowTheMoneySteps {
         this.question = MoneyTrailBank.receivedMoneyFrom(customer);
     }
 
+    // [at -> scn~follow-the-money.follows-the-trail-through-others~1]
+    @When("the bank asks which accounts received money from {string} directly or through others")
+    public void asksThroughOthers(final String customer) {
+        this.question = MoneyTrailBank.receivedMoneyFromThroughOthers(customer);
+    }
+
+    @Then("SQL and openCypher both answer {string}, {string}, and {string}")
+    public void bothAnswer(final String first, final String second, final String third) {
+        assertThat(this.bank.fromSql(this.question)).containsExactly(first, second, third);
+        assertThat(this.bank.fromOpenCypher(this.question)).containsExactly(first, second, third);
+    }
+
     @Then("SQL answers {string} and {string}")
     public void sqlAnswers(final String first, final String second) {
         assertThat(this.bank.fromSql(this.question)).containsExactly(first, second);
     }
 
-    @Then("Cypher answers the same accounts")
+    @Then("openCypher answers the same accounts")
     public void cypherAnswersTheSame() {
         final List<String> fromSql = this.bank.fromSql(this.question);
-        assertThat(this.bank.fromGraph(this.question)).isNotEmpty().isEqualTo(fromSql);
+        assertThat(this.bank.fromOpenCypher(this.question)).isNotEmpty().isEqualTo(fromSql);
     }
 
     @Given("the account {string} holds {int} and {string} holds {int}")

@@ -109,7 +109,6 @@ spring.datasource.url=jdbc:sgc://gateway.example:8765/shop
 spring.datasource.username=shop-app
 spring.datasource.password=${SHOP_APP_SECRET}
 spring.datasource.driver-class-name=net.skycomposer.sgc.jdbc.SgcDriver
-semantic-graph.graph=shop_graph
 ```
 
 **Experimental, not part of the product in this phase:** the Hibernate settings below are kept for tests and
@@ -120,8 +119,7 @@ port for now (RI-10), and warns with `W-SGR-HIB-1` at startup otherwise: an appl
 gateway's answer to an asynchronous write, which has no row count, and refuses at startup an `@AsynchronousWrites`
 aggregate with a `@Version` attribute (`E-SGR-HIB-1`); a transaction that writes an `@AsynchronousWrites` aggregate
 and another aggregate is refused before the second write is sent (`E-SGR-HIB-2`): write them in separate transactions.
-With Apache AGE, the DBA puts `ag_catalog` on the application role's search path, which AGE needs to create the graph
-(`ALTER ROLE shop_app SET search_path = shop, ag_catalog, public`). A dialect or statement inspector that you set
+A dialect or statement inspector that you set
 yourself wins. Without Spring Boot, set
 `hibernate.session_factory.statement_inspector=net.skycomposer.semanticgraph.hibernate.SemanticGraphStatementInspector`.
 
@@ -132,13 +130,42 @@ yourself wins. Without Spring Boot, set
 
 SemanticQuery query = SemanticQuery.from("Customer").where("fullName", "Ada")
         .follow("placed").follow("contains").select("title");
-List<Map<String, Object>> fromTables = semanticGraph.query(query);       // SQL joins
-List<Map<String, Object>> fromGraph = semanticGraph.queryGraph(query);   // openCypher on Apache AGE
+List<Map<String, Object>> rows = semanticGraph.query(query);   // SQL joins
 ```
 
-The values of a semantic query stay parameters in both translations: `?` in SQL, and in openCypher `$p0`, `$p1`, ...
-bound as one parameter map, which PostgreSQL types as AGE's `agtype`. Until SQL Gateway Composer's own driver can
-bind that map (OI-13), give `queryGraph` a template on PostgreSQL's driver through the gateway's PostgreSQL port.
+The values of a semantic query stay bound parameters (`?`), never written into the SQL.
+
+## Ask graph questions in openCypher
+
+Add `semantic-graph-opencypher` and ask the same question in a read-only subset of openCypher. It is parsed into the
+same semantic query and answered by your database plugin's SQL over the generated tables, under the same limits; no
+graph extension is needed in the database:
+
+```java
+List<Map<String, Object>> sameRows = semanticGraph.query("openCypher",
+        "MATCH (c:Customer {fullName: $name})-[:placed]->(o:Order)-[:contains]->(p:Product)"
+                + " RETURN DISTINCT p.title", Map.of("name", "Ada"));
+```
+
+The subset is one `MATCH` of a path: a label per node, one relationship type per step (its name, `placed`, or its
+edge label, `PLACED`), to the right, or without a direction for a symmetric relationship, a length such as `*` or
+`*1..3`, equality filters on the start node (`{...}` or `WHERE ... AND ...`), and `RETURN DISTINCT` of the last
+node's attributes. Every literal becomes a bound parameter. Anything else is refused before the database is asked:
+
+| Code | Refused |
+|---|---|
+| `E-SGR-TRN-8` | a construct outside the subset, named: `OPTIONAL MATCH`, `ORDER BY`, `CREATE`, a function such as `count`, `OR`, ... |
+| `E-SGR-TRN-9` | `RETURN` without `DISTINCT` |
+| `E-SGR-TRN-10` | attributes of a node other than the last |
+| `E-SGR-TRN-11` | a step to the left, or without a direction on a relationship that is not symmetric |
+| `E-SGR-TRN-12` | a language of that name that is not on the class path |
+| `E-SGR-TRN-13` | a parameter without a value |
+| `E-SGR-TRN-14` | a node whose label is not the target of its relationship |
+| `E-SGR-TRN-15` | text that is not openCypher |
+| `E-SGR-SQL-13` | a path of more than one step on a database plugin that does not declare paths of any length |
+
+`semanticGraph.translator().toCypher(query)` shows a semantic query in openCypher; parsing it gives back the same
+question.
 
 A transitive relationship (`@Relation(transitive = true)`) is followed any number of steps, in SQL too: a recursive
 query that keeps the set of accounts, categories, or other identities it reached, so a cycle ends it. Any relationship
@@ -167,8 +194,7 @@ A path without a maximum is bound by the statement timeout; outside Spring Boot,
 
 ## Create the schemas
 
-`semanticGraph.createRelationalSchema()` and `semanticGraph.createGraphSchema()` apply the generated statements; each
-can run again without effect. The graph needs Apache AGE loaded in the database (`shared_preload_libraries = 'age'`).
+`semanticGraph.createRelationalSchema()` applies the generated statements; it can run again without effect.
 
 ## Save aggregates
 

@@ -27,7 +27,9 @@ class NextStepArchitectureTest {
     /** The codes of the database's triggers, raised while the application runs. */
     private static final Set<String> TRIGGERS = Set.of("E-SGR-SQL-6", "E-SGR-SQL-7", "E-SGR-SQL-9");
     /** The codes of the choice of the database's plugin, raised at the build and at the application's start too. */
-    private static final Set<String> PLUGIN_CHOICE = Set.of("E-SGR-SQL-10", "E-SGR-SQL-11", "E-SGR-SQL-12");
+    private static final Set<String> PLUGIN_CHOICE = Set.of("E-SGR-SQL-10", "E-SGR-SQL-11", "E-SGR-SQL-12",
+            // A path the plugin does not follow, refused when the application asks it (ADR-57).
+            "E-SGR-SQL-13");
 
     // [utest -> dsn~errors-with-codes-and-mitigations~1]
     @Test

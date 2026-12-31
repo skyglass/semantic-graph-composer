@@ -284,7 +284,7 @@ A report the semantic queries cannot ask is a native query of the client: one `S
 
 ```java
 SemanticGraphTemplate reports = new SemanticGraphTemplate(new JdbcTemplate(dataSource),
-        new SemanticGraphTranslator(model, new PostgresqlDatabase(), Optional.of("money_trail"), "money_trail_graph"));
+        new SemanticGraphTranslator(model, new PostgresqlDatabase(), Optional.of("money_trail")));
 List<Map<String, Object>> cashFlow = reports.nativeQuery("monthly-cash-flow",
         Map.of("zone", "UTC", "noOwner", "no owner"));
 ```
@@ -368,7 +368,6 @@ class SaveWithItsNextStep {
 | `E-SGR-SPR-29` | The setting semantic-graph.connection is neither gateway nor database. | Set it to gateway or database, or leave it out to let the library tell the connection at start. | `FIX_DEPLOYMENT` |
 | `E-SGR-SPR-30` | The repositories cannot tell their connection: the data source gives no connection at start. | Check the data source's JDBC URL, login, and network, and start the application again once it connects. | `FIX_DEPLOYMENT` |
 | `E-SGR-SPR-31` | The migrations were generated for one database, and the application starts on another. | Generate the migrations for the database the application uses (the migration goal's parameter database), or set semantic-graph.database to the database they were generated for. | `FIX_DEPLOYMENT` |
-| `E-SGR-SPR-32` | The database has no Apache AGE, so the property graph cannot be created. | Install Apache AGE on the database server, run CREATE EXTENSION age in the database, and load it with shared_preload_libraries or session_preload_libraries = 'age'. | `FIX_DEPLOYMENT` |
 | `E-SGR-SPR-33` | A semantic query follows a relationship up to more steps than the limit. | Give a maximum of at most <limit>, none to follow it any number of steps within the statement timeout, or raise semantic-graph.query.max-path-length. | `FIX_INPUT` |
 | `E-SGR-SPR-34` | A semantic query answers more rows than the limit. | Narrow it with a filter or a maximum number of steps, or raise semantic-graph.query.max-rows. | `FIX_INPUT` |
 | `E-SGR-SPR-35` | A semantic query with a path ran past the statement timeout. | Narrow it with a filter or a maximum number of steps, or raise semantic-graph.query.statement-timeout. | `FIX_INPUT` |

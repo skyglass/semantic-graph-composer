@@ -95,7 +95,7 @@ class MoneyTrailReleaseSwitchIT {
 
         final MoneyTrailBank releaseOne = new MoneyTrailBank(schema, releaseOne());
         assertThat(releaseOne.fromSql(MoneyTrailBank.receivedMoneyFrom("Anna"))).containsExactly("B-2", "C-3");
-        assertThat(releaseOne.fromGraph(MoneyTrailBank.receivedMoneyFrom("Anna"))).containsExactly("B-2", "C-3");
+        assertThat(releaseOne.fromOpenCypher(MoneyTrailBank.receivedMoneyFrom("Anna"))).containsExactly("B-2", "C-3");
     }
 
     /** Writes the aggregates as a client of the release does, with the statements its model generates. */

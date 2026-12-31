@@ -284,7 +284,7 @@ public class SchemaThroughTheGatewaySteps {
         thread.setContextClassLoader(this.classPath);
         try {
             this.answer = new SemanticGraphTemplate(rows(), new SemanticGraphTranslator(model(),
-                    new PostgresqlDatabase(), Optional.of(this.schema.schema()), this.schema.graph()))
+                    new PostgresqlDatabase(), Optional.of(this.schema.schema())))
                     .nativeQuery(name, Map.of(parameter, value));
         } finally {
             thread.setContextClassLoader(previous);

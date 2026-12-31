@@ -16,7 +16,6 @@ import net.skycomposer.semanticgraph.annotation.Cardinality;
 import net.skycomposer.semanticgraph.model.SemanticGraphException;
 import net.skycomposer.semanticgraph.translator.ModelBuilder;
 import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
-import net.skycomposer.semanticgraph.translator.graph.GraphSchemaTranslator;
 import net.skycomposer.semanticgraph.model.query.GraphQuery;
 import net.skycomposer.semanticgraph.model.query.PathLength;
 import net.skycomposer.semanticgraph.model.query.SemanticQuery;
@@ -33,7 +32,6 @@ public class TranslationSteps {
     private ModelBuilder model = new ModelBuilder();
     private SemanticQuery query;
     private List<String> statements;
-    private String graph;
     private SqlQuery sql;
     private SemanticGraphException sqlRefusal;
     private GraphQuery cypher;
@@ -124,12 +122,6 @@ public class TranslationSteps {
         this.statements = new PostgresqlDatabase().relationalSchema(this.model.build(), Optional.empty());
     }
 
-    // [at -> scn~translation.graph-schema-translator-translates-concepts-into-vertex-and-edge-labels~1]
-    @When("the semantic model is translated into the property graph {string}")
-    public void translateIntoTheGraph(final String graphName) {
-        this.graph = graphName;
-        this.statements = new GraphSchemaTranslator(new PostgresqlDatabase().dialect(), graphName).translate(this.model.build());
-    }
 
     // [at -> scn~translation.semantic-query-translator-translates-a-path-query-into-sql-joins~1]
     // [at -> scn~translation.transitive-query-translator-translates-a-path-of-any-length-into-the-reached-set~1]
@@ -192,18 +184,7 @@ public class TranslationSteps {
         assertThat(this.statements).noneMatch(statement -> statement.contains("TABLE IF NOT EXISTS \"" + table + "\""));
     }
 
-    @Then("the graph {string} is created only when it does not exist")
-    public void theGraphIsCreatedOnce(final String graphName) {
-        assertThat(this.statements.getFirst()).startsWith("SELECT ag_catalog.create_graph('" + graphName + "')")
-                .contains("WHERE NOT EXISTS");
-    }
 
-    @Then("it has the vertex labels {string} and {string} and the edge label {string}")
-    public void theLabels(final String first, final String second, final String edge) {
-        assertThat(this.statements).anySatisfy(s -> assertThat(s).contains("create_vlabel('" + this.graph + "', '" + first + "')"))
-                .anySatisfy(s -> assertThat(s).contains("create_vlabel('" + this.graph + "', '" + second + "')"))
-                .anySatisfy(s -> assertThat(s).contains("create_elabel('" + this.graph + "', '" + edge + "')"));
-    }
 
     @Then("the SQL joins {string} through {string} to {string} and through {string} to {string}")
     public void theSqlJoins(final String start, final String firstLink, final String middle, final String secondLink,
@@ -366,7 +347,7 @@ public class TranslationSteps {
     }
 
     private SemanticGraphTranslator translator() {
-        return new SemanticGraphTranslator(this.model.build(), this.database, Optional.empty(), "shop_graph");
+        return new SemanticGraphTranslator(this.model.build(), this.database, Optional.empty());
     }
 
     private String createTable(final String table) {

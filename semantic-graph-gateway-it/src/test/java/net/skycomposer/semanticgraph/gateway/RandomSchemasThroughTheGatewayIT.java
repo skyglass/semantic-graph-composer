@@ -48,11 +48,9 @@ class RandomSchemasThroughTheGatewayIT {
             final SemanticModel model = models.get(i);
             dropTheTablesOfThePreviousModel(jdbc, random.schema());
             final SemanticGraphTemplate template = new SemanticGraphTemplate(jdbc, new SemanticGraphTranslator(model,
-                    new PostgresqlDatabase(), Optional.of(random.schema()), random.graph() + "_" + i));
+                    new PostgresqlDatabase(), Optional.of(random.schema())));
             template.createRelationalSchema();
-            template.createGraphSchema();
             template.createRelationalSchema();
-            template.createGraphSchema();
             for (final Concept concept : model.concepts()) {
                 assertThat(jdbc.queryForObject("SELECT count(*) FROM information_schema.tables WHERE table_schema = ?"
                         + " AND table_name = ?", Integer.class, random.schema(), Names.table(concept)))

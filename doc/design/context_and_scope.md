@@ -6,12 +6,12 @@
                                                                  │  + semantic-graph-processor
                                                                  ▼
  Client application (Hibernate / Spring Data JPA + semantic-graph-* jars)
-        │  SQL, and openCypher wrapped in SQL (Apache AGE)
+        │  SQL, for semantic queries and openCypher questions alike
         ▼  sgc-jdbc (jdbc:sgc:) or PostgreSQL's driver
  SQL Gateway Composer instances (Raft, buffered asynchronous writes, transaction log in S3-compatible storage)
         │                                   │ replication and replay
         ▼                                   ▼
- Reference PostgreSQL (+ Apache AGE)     Analytical PostgreSQL and other subscriber databases
+ Reference PostgreSQL                    Analytical PostgreSQL and other subscriber databases
 ```
 
 | Neighbour | What crosses the boundary |

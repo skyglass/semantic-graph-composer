@@ -92,7 +92,7 @@ public class DomainEventRecorderSteps {
         this.first = new SingleConnectionDataSource(this.schema.postgresqlDataSource().getConnection(), true);
         this.second = new SingleConnectionDataSource(this.schema.postgresqlDataSource().getConnection(), true);
         new SemanticGraphTemplate(new JdbcTemplate(this.first), new SemanticGraphTranslator(this.model,
-                new PostgresqlDatabase(), Optional.of(this.schema.schema()), this.schema.graph()))
+                new PostgresqlDatabase(), Optional.of(this.schema.schema())))
                 .createRelationalSchema();
         this.firstInstance = instance(this.first);
         this.secondInstance = instance(this.second);

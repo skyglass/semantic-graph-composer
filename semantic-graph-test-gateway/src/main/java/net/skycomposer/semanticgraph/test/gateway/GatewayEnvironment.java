@@ -41,8 +41,8 @@ import net.skycomposer.sgc.testsupport.BuildLock;
 import net.skycomposer.sgc.testsupport.TestCertificateAuthority;
 
 /**
- * A real SQL Gateway Composer in front of PostgreSQL with Apache AGE, started once per test JVM (ADR-16, ADR-32): PostgreSQL
- * from Apache AGE's image of the PostgreSQL version the gateway supports, accepting TLS only with a certificate of the
+ * A real SQL Gateway Composer in front of PostgreSQL, started once per test JVM (ADR-16, ADR-32): PostgreSQL 19 from its
+ * official image, accepting TLS only with a certificate of the
  * reference project's test certificate authority; the gateway from its own Spring Boot jar, in a JVM of its own, with
  * one instance's directories for its instance group and object storage, so it takes asynchronous writes. The database
  * container is reused between runs when Testcontainers reuse is enabled ({@code testcontainers.reuse.enable=true} in
@@ -61,7 +61,7 @@ public final class GatewayEnvironment {
     /** The reference database the tests log in to. */
     static final String DATABASE = "semantic_graph";
 
-    private static final String IMAGE = "apache/age:release_PG18_1.8.0";
+    private static final String IMAGE = "postgres:19";
     private static final String APPLY_LOGIN = "sgc_apply";
     private static final String CATALOG_LOGIN = "sgc_catalog";
     private static final String CONFIGURATION_LOGIN = "sgc_config";
@@ -200,7 +200,7 @@ public final class GatewayEnvironment {
 
     /**
      * Creates a schema and a role of their own for a test class, by the DBA, as an application's DBA does: the role owns
-     * the schema, may create Apache AGE graphs, and lets the gateway's apply login write its tables.
+     * the schema and lets the gateway's apply login write its tables.
      *
      * @param name the prefix of the schema's and the role's name, such as {@code shop}
      * @return the schema and the role, with a password generated for this run
@@ -213,11 +213,8 @@ public final class GatewayEnvironment {
             for (final String sql : List.of(
                     "CREATE ROLE " + schema + " LOGIN PASSWORD '" + password + "'",
                     "CREATE SCHEMA " + schema + " AUTHORIZATION " + schema,
-                    // Apache AGE creates a graph's tables with operator classes of ag_catalog, found on the search path.
-                    "ALTER ROLE " + schema + " SET search_path = " + schema + ", ag_catalog, public",
+                    "ALTER ROLE " + schema + " SET search_path = " + schema + ", public",
                     "GRANT CREATE ON DATABASE " + DATABASE + " TO " + schema,
-                    "GRANT USAGE ON SCHEMA ag_catalog TO " + schema,
-                    "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ag_catalog TO " + schema,
                     "GRANT USAGE ON SCHEMA " + schema + " TO " + this.applyLogin,
                     "ALTER DEFAULT PRIVILEGES FOR ROLE " + schema + " IN SCHEMA " + schema
                             + " GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO " + this.applyLogin,
@@ -271,10 +268,6 @@ public final class GatewayEnvironment {
             return this.environment.dbaUrl;
         }
 
-        /** @return the name of the schema's property graph */
-        public String graph() {
-            return this.schema + "_graph";
-        }
 
         /** @return the role's `sgc-jdbc` URL */
         public String jdbcUrl() {
@@ -357,7 +350,7 @@ public final class GatewayEnvironment {
             final String configurationPassword = secret();
             final String catalogPassword = secret();
             final PostgreSQLContainer database = new PostgreSQLContainer(
-                    DockerImageName.parse(tokens == null ? IMAGE : AgeWithTokenValidatorImage.name())
+                    DockerImageName.parse(tokens == null ? IMAGE : TokenValidatorImage.name())
                             .asCompatibleSubstituteFor("postgres"))
                     .withDatabaseName(DATABASE)
                     .withCopyToContainer(Transferable.of(Files.readAllBytes(authority.serverCertificate()), 0644),
@@ -371,8 +364,7 @@ public final class GatewayEnvironment {
                     .withCreateContainerCmdModifier(command -> command.withEntrypoint("sh", "-c", ENTRYPOINT))
                     .withCommand("postgres", "-c", "fsync=off", "-c", "ssl=on", "-c",
                             "ssl_cert_file=/certs/server.pem", "-c", "ssl_key_file=/var/lib/postgresql/server.key",
-                            "-c", "hba_file=/certs/pg_hba.conf", "-c", "ident_file=/certs/pg_ident.conf", "-c",
-                            "shared_preload_libraries=age")
+                            "-c", "hba_file=/certs/pg_hba.conf", "-c", "ident_file=/certs/pg_ident.conf")
                     .withLabel("net.skycomposer.semanticgraph.test-gateway", "true")
                     // Asked only where reuse is enabled, so a run without it is not warned; a database of token logins
                     // shares a network with its identity provider and is never reused.
@@ -416,18 +408,13 @@ public final class GatewayEnvironment {
     }
 
     /**
-     * Drops what an earlier run left in a reused container: every graph, every schema but PostgreSQL's, Apache AGE's,
-     * and {@code public}, the gateway's configuration database, and every role but the superuser and PostgreSQL's.
+     * Drops what an earlier run left in a reused container: every schema but PostgreSQL's and {@code public}, the gateway's configuration database, and every role but the superuser and PostgreSQL's.
      */
     private static void purge(final String url, final String user, final String password) {
         try (Connection connection = DriverManager.getConnection(url, user, password);
                 Statement statement = connection.createStatement()) {
-            statement.execute("CREATE EXTENSION IF NOT EXISTS age");
-            for (final String graph : names(statement, "SELECT name FROM ag_catalog.ag_graph")) {
-                statement.execute("SELECT ag_catalog.drop_graph('" + graph + "', true)");
-            }
             for (final String schema : names(statement, "SELECT nspname FROM pg_namespace WHERE nspname NOT LIKE "
-                    + "'pg\\_%' AND nspname NOT IN ('public', 'information_schema', 'ag_catalog')")) {
+                    + "'pg\\_%' AND nspname NOT IN ('public', 'information_schema')")) {
                 statement.execute("DROP SCHEMA \"" + schema + "\" CASCADE");
             }
             statement.execute("DROP DATABASE IF EXISTS " + CONFIGURATION_DATABASE + " WITH (FORCE)");

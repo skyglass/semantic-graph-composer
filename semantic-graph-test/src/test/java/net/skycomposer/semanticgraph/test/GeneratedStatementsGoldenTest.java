@@ -15,7 +15,6 @@ import net.skycomposer.semanticgraph.model.Relationship;
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.owl.TurtleWriter;
 import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
-import net.skycomposer.semanticgraph.sql.spi.GraphSqlQuery;
 import net.skycomposer.semanticgraph.model.query.GraphQuery;
 import net.skycomposer.semanticgraph.model.query.SemanticQuery;
 import net.skycomposer.semanticgraph.sql.spi.SqlQuery;
@@ -41,7 +40,7 @@ class GeneratedStatementsGoldenTest {
                     List.of(new Relationship("partOf", "Category", Cardinality.OPTIONAL, "", true, false)), false)),
             List.of());
     private static final SemanticGraphTranslator TRANSLATOR = new SemanticGraphTranslator(SHOP,
-            new PostgresqlDatabase(), Optional.of("shop"), "shop_graph");
+            new PostgresqlDatabase(), Optional.of("shop"));
     private static final SemanticQuery PATH = SemanticQuery.from("Customer").where("fullName", "Ada")
             .follow("placed").follow("contains").select("title");
 
@@ -49,11 +48,6 @@ class GeneratedStatementsGoldenTest {
     @Test
     void theRelationalSchemaMatchesItsGoldenFile() {
         GoldenFile.assertMatches(GOLDEN.resolve("relational-schema.sql"), statements(TRANSLATOR.relationalSchema()));
-    }
-
-    @Test
-    void theGraphSchemaMatchesItsGoldenFile() {
-        GoldenFile.assertMatches(GOLDEN.resolve("graph-schema.sql"), statements(TRANSLATOR.graphSchema()));
     }
 
     @Test
@@ -66,10 +60,8 @@ class GeneratedStatementsGoldenTest {
     @Test
     void theCypherOfAPathQueryMatchesItsGoldenFile() {
         final GraphQuery cypher = TRANSLATOR.toCypher(PATH);
-        final GraphSqlQuery age = TRANSLATOR.toGraphSql(PATH);
         GoldenFile.assertMatches(GOLDEN.resolve("path-query.cypher"), cypher.cypher() + "\n// parameters: "
-                + cypher.parameters() + "\n// columns: " + cypher.columns() + "\n// through Apache AGE:\n"
-                + age.sql() + "\n// parameter map: " + age.parameters().orElse(""));
+                + cypher.parameters() + "\n// columns: " + cypher.columns());
     }
 
     @Test

@@ -143,7 +143,7 @@ secret into the chat; if it happens, rotate it (section 7).
 
 The `local` target runs the whole deployment on Docker Compose (`deployment/compose.yml`): Traefik on
 `localhost:8088` in front of two instances of Money Trail's service, one gateway instance (SQL Gateway Composer
-supports several instances only later), its configuration database, the reference database with Apache AGE, and the
+supports several instances only later), its configuration database, the reference database (PostgreSQL 18), and the
 transaction log in SeaweedFS. It needs about 2.3 GiB of memory, so run it through `guarded-run`. Its secrets are generated on the first start into
 `~/.local/state/semantic-graph/local/secrets`, readable by you only, and no script prints one; nothing here needs a
 cloud account, so the agent runs it too.

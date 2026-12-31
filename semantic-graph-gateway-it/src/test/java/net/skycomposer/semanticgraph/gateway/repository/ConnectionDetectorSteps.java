@@ -79,7 +79,7 @@ public class ConnectionDetectorSteps {
         if (!this.concepts.isEmpty()) {
             this.session = new RecordingDataSource(dataSource);
             new SemanticGraphTemplate(new JdbcTemplate(this.session.dataSource()), new SemanticGraphTranslator(model,
-                    new PostgresqlDatabase(), Optional.of(this.schema.schema()), this.schema.graph()))
+                    new PostgresqlDatabase(), Optional.of(this.schema.schema())))
                     .createRelationalSchema();
         }
         final DataSource used = this.session != null ? this.session.dataSource() : dataSource;

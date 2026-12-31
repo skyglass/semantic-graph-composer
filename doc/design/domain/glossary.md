@@ -34,7 +34,7 @@
 | Semantic graph query language | the read-only subset of openCypher over the ontology's own names: one `MATCH` of a path, filters on its start, `RETURN DISTINCT` of the last node's attributes; parsed into a semantic query and answered by the database plugin's SQL (ADR-42, ADR-57) |
 | Query language | a language a client application may ask in, a plugin that only parses its text into a semantic query (ADR-42) |
 | Declared query | a read written in the semantic graph query language on a method of the library's repository (`@SemanticGraphQuery`, planned) |
-| Property graph | vertices and edges with properties; here Apache AGE on PostgreSQL |
+| Property graph | vertices and edges with properties; here a view of the generated tables, its concepts the nodes and its relationships the edges, asked in openCypher and answered by each database plugin's SQL (ADR-57) |
 | Asynchronous write | a write that SQL Gateway Composer answers once it is durable in its write log and applies later in a batch |
 | Aggregate version | the number of saves of an aggregate, 1 after its first; every save writes the version it loaded plus one (`@AggregateVersion`) |
 | Idempotency key | the key a transaction of asynchronous writes is sent with, `<Aggregate>:<identity>:<version>`; the gateway applies a resend with the same key once |
@@ -51,7 +51,7 @@
 | Qualified relationship | a relationship with attributes of its own, such as the start date of an employment; an n-ary relation in the ontology |
 | Shape | a closed-world check derived from the ontology (SHACL): datatype, cardinality, required attribute |
 | Quality level | raw, validated, or published: how far an instance has passed its shapes; each level is a named graph |
-| Named graph | a graph of its own in Apache AGE that holds one layer: the schema, a quality level, or provenance |
+| Named graph | one layer of the graph kept apart from the others: the schema, a quality level, or provenance (`separate-schema-instances-and-provenance-into-named-graphs`) |
 | Provenance | who changed what, when, and by which activity (PROV-O); derived from the domain events |
 | Model version | the version of the semantic model a client was built with and a database has |
 | Deprecated element | a concept, attribute, or relationship marked `@Deprecated(forRemoval = true)`: still stored, `owl:deprecated` in the ontology, a compile-time warning for every client that uses it |

@@ -42,7 +42,7 @@ class QueryLimitsTest {
                 List.of(new Relationship("paidTo", "Account", Cardinality.MANY, "", true, false)), List.of(), false)),
                 List.of());
         final SemanticGraphTemplate template = new SemanticGraphTemplate(jdbc, new SemanticGraphTranslator(model,
-                new PostgresqlDatabase(), Optional.empty(), "g"), QueryLimits.DEFAULTS);
+                new PostgresqlDatabase(), Optional.empty()), QueryLimits.DEFAULTS);
         assertThatThrownBy(() -> template.query(SemanticQuery.from("Account").follow("paidTo", PathLength.anyNumber())))
                 .isInstanceOf(SemanticGraphException.class).hasMessageStartingWith("E-SGR-SPR-35: ")
                 .hasMessageContaining("semantic-graph.query.statement-timeout");
@@ -50,7 +50,7 @@ class QueryLimitsTest {
 
     @Test
     void takesTheDefaultsWhereNoLimitIsSet() {
-        assertThat(new SemanticGraphProperties(null, null, null, null, null, null).query().limits())
+        assertThat(new SemanticGraphProperties(null, null, null, null, null).query().limits())
                 .isEqualTo(new QueryLimits(10_000, 50, Duration.ofSeconds(30)));
         assertThat(new SemanticGraphProperties.Query(5, null, Duration.ofSeconds(2)).limits())
                 .isEqualTo(new QueryLimits(5, 50, Duration.ofSeconds(2)));

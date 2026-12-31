@@ -209,12 +209,13 @@ database through the gateway, its logins, and its routing like any table, withou
 label is a concept's name, an edge label a relationship's name in upper snake case, and a value object a property map
 of its owner. Graph statements are guarded by `WHERE NOT EXISTS` over `ag_catalog`, so they can be applied again.
 A native graph database (Neo4j, or an ISO GQL store) would need a database provider of SQL Gateway Composer first. It
-is a later option, with `GraphQuery`, the openCypher form, as the bridge. To be replaced by ADR-57 (maintainer,
-2026-12-27): AGE is removed with the subset's translation.
+is a later option, with `GraphQuery`, the openCypher form, as the bridge.
 
-Status: draft
+Rejected, superseded by ADR-57 (maintainer, 2026-12-27; GH-107): graph questions are asked in a subset of openCypher
+and answered by each plugin's SQL over the tables the model generates; Apache AGE is removed from the library, the test
+kit (PostgreSQL 19), and the deployment, with no graph extension in the database and no second copy of the data.
 
-Needs: impl, utest, itest
+Status: rejected
 
 Covers:
 - `constr~one-semantic-model-for-every-store~1`
@@ -1209,7 +1210,7 @@ Covers:
 #### ADR-56: Load first, transform after, with only lossless conversions at intake
 `dsn~load-first-transform-after-with-only-lossless-conversions-at-intake~1`
 
-An ingestion pipeline keeps every input row first as it arrived, as text, with its run, its input batch, and its line
+A data pipeline that ingests (`@DataPipeline` with a loading step) keeps every input row first as it arrived, as text, with its run, its input batch, and its line
 (the raw record), and derives the typed facts from the raw records afterwards (ELT), so the raw data is the audit trail
 of what a transformation made of it and several readings of the same raw data need no second load (maintainer,
 2026-12-27). Before loading, only conversions that are deterministic, local to one row or file, and lose nothing run

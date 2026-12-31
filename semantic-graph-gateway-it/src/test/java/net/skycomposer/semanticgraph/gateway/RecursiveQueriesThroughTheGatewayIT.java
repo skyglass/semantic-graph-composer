@@ -67,7 +67,7 @@ class RecursiveQueriesThroughTheGatewayIT {
     static void createTheSchema(final TestSchema schema) {
         trail = schema;
         template = new SemanticGraphTemplate(new JdbcTemplate(trail.dataSource()), new SemanticGraphTranslator(MODEL,
-                new PostgresqlDatabase(), Optional.of(trail.schema()), trail.graph()));
+                new PostgresqlDatabase(), Optional.of(trail.schema())));
         template.createRelationalSchema();
         database = new JdbcTemplate(trail.databaseDataSource());
         run = UUID.randomUUID().toString().substring(0, 8);
@@ -126,7 +126,7 @@ class RecursiveQueriesThroughTheGatewayIT {
     @Test
     void refusesAnAnswerOverTheRowLimitAndAPathOverItsLengthLimit() {
         final SemanticGraphTemplate limited = new SemanticGraphTemplate(new JdbcTemplate(trail.dataSource()),
-                new SemanticGraphTranslator(MODEL, new PostgresqlDatabase(), Optional.of(trail.schema()), trail.graph()),
+                new SemanticGraphTranslator(MODEL, new PostgresqlDatabase(), Optional.of(trail.schema())),
                 new QueryLimits(2, 3, Duration.ofSeconds(30)));
         assertThatThrownBy(() -> limited.query(trailOf("Ada").follow("paidTo").select("accountNumber")))
                 .isInstanceOf(SemanticGraphException.class).hasMessageStartingWith("E-SGR-SPR-34: ");

@@ -11,7 +11,7 @@
     </parent>
     <artifactId>semantic-graph-test-gateway</artifactId>
     <name>Semantic graph test kit with a real gateway</name>
-    <description>@SemanticGraphTest for client applications: a real SQL Gateway Composer in front of PostgreSQL with Apache AGE, shared per test JVM, and a schema and role per test class (ADR-32)</description>
+    <description>@SemanticGraphTest for client applications: a real SQL Gateway Composer in front of PostgreSQL 19, shared per test JVM, and a schema and role per test class (ADR-32)</description>
     <properties>
         <!-- It needs the gateway's driver and test support, which exist only after scripts/build-pinned-gateway.sh: its
              code compiles only with -Psql-gateway-composer. The module stays in every build, so the trace sees its tags. -->

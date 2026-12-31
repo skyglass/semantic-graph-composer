@@ -97,7 +97,7 @@ services:
       test: ["CMD-SHELL", "pg_isready -U sgc_config -d sgc_configuration"]
 
   pg-reference:
-    image: apache/age:release_PG18_1.8.0
+    image: postgres:18
     mem_limit: 384m
     entrypoint:
       - sh
@@ -113,8 +113,6 @@ services:
       - ssl_key_file=/var/lib/postgresql/server.key
       - -c
       - hba_file=/etc/postgresql/pg_hba.conf
-      - -c
-      - shared_preload_libraries=age
     environment:
       POSTGRES_DB: semantic_graph
       POSTGRES_USER: postgres

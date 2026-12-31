@@ -13,7 +13,6 @@ import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.SemanticModelValidator;
 import net.skycomposer.semanticgraph.model.owl.TurtleWriter;
 import net.skycomposer.semanticgraph.translator.SemanticGraphTranslator;
-import net.skycomposer.semanticgraph.sql.spi.GraphSqlQuery;
 import net.skycomposer.semanticgraph.model.query.GraphQuery;
 import net.skycomposer.semanticgraph.model.query.SemanticQuery;
 import net.skycomposer.semanticgraph.sql.spi.SqlQuery;
@@ -36,7 +35,6 @@ class GeneratedStatementsPropertyTest {
                 model.concepts(), model.events()));
 
         assertThat(second.relationalSchema()).isEqualTo(first.relationalSchema());
-        assertThat(second.graphSchema()).isEqualTo(first.graphSchema());
         assertThat(TurtleWriter.write(model)).isEqualTo(TurtleWriter.write(model));
     }
 
@@ -50,14 +48,11 @@ class GeneratedStatementsPropertyTest {
 
         final SqlQuery sql = translator.toSql(query);
         final GraphQuery cypher = translator.toCypher(query);
-        final GraphSqlQuery age = translator.toGraphSql(query);
 
         assertThat(sql.statement()).doesNotContain(MARK);
         assertThat(sql.parameters()).containsExactly(value);
         assertThat(cypher.cypher()).doesNotContain(MARK);
         assertThat(cypher.parameters()).containsValue(value);
-        assertThat(age.sql()).doesNotContain(MARK);
-        assertThat(age.parameters()).isPresent();
     }
 
     @Provide
@@ -66,6 +61,6 @@ class GeneratedStatementsPropertyTest {
     }
 
     private static SemanticGraphTranslator translator(final SemanticModel model) {
-        return new SemanticGraphTranslator(model, new PostgresqlDatabase(), Optional.of("random"), "random_graph");
+        return new SemanticGraphTranslator(model, new PostgresqlDatabase(), Optional.of("random"));
     }
 }

@@ -787,7 +787,7 @@ public class RepositoryThroughTheGatewaySteps {
         this.model = new SemanticModel("urn:x#", "x", new ArrayList<>(this.concepts.values()), List.of());
         final SemanticModel model = this.model;
         new SemanticGraphTemplate(new JdbcTemplate(this.session.dataSource()), new SemanticGraphTranslator(model,
-                new PostgresqlDatabase(), Optional.of(this.schema.schema()), this.schema.graph()))
+                new PostgresqlDatabase(), Optional.of(this.schema.schema())))
                 .createRelationalSchema();
         this.repositories = new SemanticGraphRepositories(this.session.dataSource(), model, new PostgresqlDatabase(),
                 Optional.of(this.schema.schema()), Customer.class, Payment.class, Wallet.class, Receipt.class)

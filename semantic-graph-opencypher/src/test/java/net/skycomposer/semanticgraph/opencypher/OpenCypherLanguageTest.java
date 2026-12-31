@@ -72,7 +72,8 @@ class OpenCypherLanguageTest {
         "MATCH (a:Account) WITH a RETURN DISTINCT a.accountNumber; E-SGR-TRN-8; WITH",
         "MATCH (a:Account) RETURN DISTINCT a.accountNumber SKIP 1; E-SGR-TRN-8; SKIP",
         "MATCH (c:Client) RETURN DISTINCT c.fullName; E-SGR-TRN-1; Client",
-        "MATCH (a:Account RETURN DISTINCT a.accountNumber; E-SGR-TRN-15; openCypher"})
+        "MATCH (a:Account RETURN DISTINCT a.accountNumber; E-SGR-TRN-15; openCypher",
+        "MATCH (a:Account) RETURN DISTINCT a.accountNumber AS number; E-SGR-TRN-8; the alias number"})
     void refusesWithItsErrorAndNamesWhatItRefuses(final String text, final String code, final String named) {
         assertThatThrownBy(() -> this.language.parse(MODEL, text, Map.of())).isInstanceOf(SemanticGraphException.class)
                 .hasMessageStartingWith(code + ": ").hasMessageContaining(named).hasMessageContaining("Mitigation");

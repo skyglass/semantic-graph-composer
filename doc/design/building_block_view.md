@@ -7,10 +7,11 @@ semantic-graph-model         SemanticModel, Concept, Attribute, Relationship, Bu
           ▲   ▲              SemanticModelValidator, SemanticModelJson, SemanticModels, owl.TurtleWriter
           │   └── semantic-graph-processor   SemanticModelProcessor (annotation processor)
           ▲                  Names, query.{SemanticQuery, QueryPath, GraphQuery}: neutral to every database
-semantic-graph-sql-spi       SqlDatabase, SqlDialect, SqlQuery, GraphSqlQuery, AggregateStatements, WriteMarker (ADR-33)
+semantic-graph-sql-spi       SqlDatabase, SqlDialect, SqlQuery, AggregateStatements, WriteMarker (ADR-33)
           ▲   └── semantic-graph-sql-postgresql   PostgresqlDatabase, PostgresqlDialect, RelationalSchemaTranslator,
-          │                                       SqlQueryTranslator, AgeQueryTranslator, NativeQueryCheck
-semantic-graph-translator    SemanticGraphTranslator, graph.GraphSchemaTranslator, query.CypherQueryTranslator
+          │                                       SqlQueryTranslator, NativeQueryCheck
+semantic-graph-translator    SemanticGraphTranslator, query.CypherQueryTranslator
+semantic-graph-opencypher    OpenCypherLanguage (a QueryLanguage plugin of the model's query package, ADR-57)
 semantic-graph-hibernate     SemanticGraphStatementInspector, SemanticGraphHibernateProperties
           ▲
 semantic-graph-spring        SemanticGraphAutoConfiguration, SemanticGraphTemplate, SemanticGraphProperties,

@@ -6,15 +6,13 @@ import java.util.Set;
 
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.change.ModelChange;
-import net.skycomposer.semanticgraph.model.query.GraphQuery;
 import net.skycomposer.semanticgraph.model.query.SemanticQuery;
 import net.skycomposer.semanticgraph.sql.spi.AggregateStatements;
-import net.skycomposer.semanticgraph.sql.spi.GraphSqlQuery;
 import net.skycomposer.semanticgraph.sql.spi.SqlDatabase;
 import net.skycomposer.semanticgraph.sql.spi.SqlDialect;
 import net.skycomposer.semanticgraph.sql.spi.SqlQuery;
 
-/** PostgreSQL with Apache AGE: the first database whose SQL the library generates itself (ADR-33). */
+/** PostgreSQL: the first database whose SQL the library generates itself (ADR-33). */
 public final class PostgresqlDatabase implements SqlDatabase {
     private final PostgresqlDialect dialect = new PostgresqlDialect();
 
@@ -75,11 +73,6 @@ public final class PostgresqlDatabase implements SqlDatabase {
     @Override
     public SqlQuery query(final SemanticModel model, final SemanticQuery query, final int generation) {
         return new SqlQueryTranslator(model, this.dialect, generation).translate(query);
-    }
-
-    @Override
-    public GraphSqlQuery graphQuery(final GraphQuery query, final String graph) {
-        return new AgeQueryTranslator(this.dialect, graph).translate(query);
     }
 
     @Override

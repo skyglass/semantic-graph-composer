@@ -10,7 +10,9 @@ import org.junit.jupiter.api.Test;
 
 import net.skycomposer.semanticgraph.annotation.Cardinality;
 import net.skycomposer.semanticgraph.model.SemanticGraphException;
-import net.skycomposer.semanticgraph.sql.spi.GraphSqlQuery;
+import net.skycomposer.semanticgraph.model.query.GraphQuery;
+import net.skycomposer.semanticgraph.model.query.QueryLanguages;
+import net.skycomposer.semanticgraph.model.query.QueryPath;
 import net.skycomposer.semanticgraph.model.query.SemanticQuery;
 import net.skycomposer.semanticgraph.sql.spi.SqlQuery;
 import net.skycomposer.semanticgraph.sql.postgresql.PostgresqlDatabase;
@@ -20,7 +22,7 @@ class SemanticGraphTranslatorTest {
     private final SemanticGraphTranslator shop = new SemanticGraphTranslator(ModelBuilder.shop()
             .valueObject("Address", "city", "TEXT").relation("shipTo", "Order", "Address", Cardinality.ONE, false)
             .relation("referredBy", "Customer", "Customer", Cardinality.OPTIONAL, false).build(),
-            new PostgresqlDatabase(), Optional.of("sales"), "shop_graph");
+            new PostgresqlDatabase(), Optional.of("sales"));
 
     @Test
     // [utest -> dsn~concepts-mapped-to-tables-and-link-tables~1]
@@ -43,46 +45,20 @@ class SemanticGraphTranslatorTest {
         assertThat(ddl).noneMatch(statement -> statement.contains("REFERENCES") || statement.contains("\"address\""));
     }
 
+    // [utest -> dsn~graph-queries-in-a-subset-of-opencypher-translated-into-the-sql-of-each-database~1]
     @Test
-    // [utest -> dsn~property-graph-on-postgresql-with-apache-age~1]
-    void createsEachGraphLabelOnceAndWrapsCypherForApacheAge() {
-        assertThat(this.shop.graphSchema()).hasSize(1 + 3 + 3).allMatch(s -> s.contains("WHERE NOT EXISTS"));
+    void parsingTheCypherItShowsGivesBackTheSameQuery() {
+        final SemanticQuery query = SemanticQuery.from("Customer").where("fullName", "O'Hara").follow("placed")
+                .select("orderId", "total");
+        final GraphQuery shown = this.shop.toCypher(query);
 
-        final GraphSqlQuery age = this.shop.toGraphSql(SemanticQuery.from("Customer").where("fullName", "O'Hara")
-                .follow("placed").select("orderId", "total"));
+        final SemanticQuery parsed = QueryLanguages.named("openCypher", getClass().getClassLoader())
+                .parse(this.shop.model(), shown.cypher(), shown.parameters());
 
-        assertThat(age.sql()).isEqualTo("""
-                SELECT * FROM ag_catalog.cypher('shop_graph', $$
-                MATCH (n0:Customer)-[:PLACED]->(n1:Order)
-                WHERE n0.fullName = $p0
-                RETURN DISTINCT n1.orderId AS orderId, n1.total AS total
-                $$, ?) AS ("orderId" ag_catalog.agtype, "total" ag_catalog.agtype)""");
-        assertThat(age.parameters()).contains("{\"p0\": \"O'Hara\"}");
-    }
-
-    @Test
-    // [utest -> dsn~property-graph-on-postgresql-with-apache-age~1]
-    void keepsAValueThatWouldEndTheQuotedQueryOutOfTheSql() {
-        final String value = "a\\b\"$$) AS (x int); --";
-        final GraphSqlQuery age = this.shop.toGraphSql(SemanticQuery.from("Customer").where("fullName", value)
-                .select("customerId"));
-
-        assertThat(age.sql()).doesNotContain("x int").isEqualTo("""
-                SELECT * FROM ag_catalog.cypher('shop_graph', $$
-                MATCH (n0:Customer)
-                WHERE n0.fullName = $p0
-                RETURN DISTINCT n0.customerId AS customerId
-                $$, ?) AS ("customerId" ag_catalog.agtype)""");
-        assertThat(age.parameters()).contains("{\"p0\": \"a\\\\b\\\"$$) AS (x int); --\"}");
-    }
-
-    @Test
-    // [utest -> dsn~property-graph-on-postgresql-with-apache-age~1]
-    void hasNoParameterMapForAQueryWithoutValues() {
-        final GraphSqlQuery age = this.shop.toGraphSql(SemanticQuery.from("Customer").select("customerId"));
-
-        assertThat(age.sql()).endsWith("$$) AS (\"customerId\" ag_catalog.agtype)");
-        assertThat(age.parameters()).isEmpty();
+        // The same path once resolved: a step without a length is one step of a relationship that is not transitive.
+        assertThat(QueryPath.resolve(this.shop.model(), parsed)).usingRecursiveComparison()
+                .isEqualTo(QueryPath.resolve(this.shop.model(), query));
+        assertThat(this.shop.toSql(parsed)).isEqualTo(this.shop.toSql(query));
     }
 
     @Test

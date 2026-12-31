@@ -39,12 +39,10 @@ class SemanticGraphAutoConfigurationTest {
     }
 
     @Test
-    void offersTheTemplateOnTheDataSourceAndTheGraphNameFromTheSettings() {
-        this.runner.withBean(DataSource.class, SimpleDriverDataSource::new)
-                .withPropertyValues("semantic-graph.graph=shop_graph").run(context -> {
+    void offersTheTemplateOnTheDataSource() {
+        this.runner.withBean(DataSource.class, SimpleDriverDataSource::new).run(context -> {
                     assertThat(context).hasSingleBean(SemanticGraphTemplate.class);
-                    assertThat(context.getBean(SemanticGraphTranslator.class).graphSchema().getFirst())
-                            .contains("'shop_graph'");
+                    assertThat(context).hasSingleBean(SemanticGraphTranslator.class);
                 });
     }
 

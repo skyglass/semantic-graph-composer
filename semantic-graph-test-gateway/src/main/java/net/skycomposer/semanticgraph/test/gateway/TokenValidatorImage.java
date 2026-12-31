@@ -16,20 +16,20 @@ import com.github.dockerjava.api.exception.NotFoundException;
 import net.skycomposer.sgc.testsupport.BuildLock;
 
 /**
- * The test database of token logins: the Apache AGE image with PostgreSQL 18's token validator, built once per machine
- * and tagged by the hash of its Dockerfile, so a changed Dockerfile builds a new image.
+ * The test database of token logins: PostgreSQL 19's official image with its token validator, built once per machine and
+ * tagged by the hash of its Dockerfile, so a changed Dockerfile builds a new image.
  */
-final class AgeWithTokenValidatorImage {
-    private static final String DOCKERFILE = "net/skycomposer/semanticgraph/test/gateway/age-with-token-validator/"
+final class TokenValidatorImage {
+    private static final String DOCKERFILE = "net/skycomposer/semanticgraph/test/gateway/token-validator/"
             + "Dockerfile";
 
-    private AgeWithTokenValidatorImage() {
+    private TokenValidatorImage() {
     }
 
     /** @return the image's name, built first when this machine does not have it */
     static synchronized String name() {
-        final String name = "localhost/semantic-graph-age-with-token-validator:" + hash();
-        BuildLock.whileHolding(Path.of(System.getProperty("java.io.tmpdir"), "semantic-graph-age-image.lock"), () -> {
+        final String name = "localhost/semantic-graph-token-validator:" + hash();
+        BuildLock.whileHolding(Path.of(System.getProperty("java.io.tmpdir"), "semantic-graph-token-validator-image.lock"), () -> {
             try {
                 DockerClientFactory.instance().client().inspectImageCmd(name).exec();
             } catch (final NotFoundException missing) {
@@ -40,7 +40,7 @@ final class AgeWithTokenValidatorImage {
     }
 
     private static String hash() {
-        try (InputStream dockerfile = AgeWithTokenValidatorImage.class.getClassLoader().getResourceAsStream(
+        try (InputStream dockerfile = TokenValidatorImage.class.getClassLoader().getResourceAsStream(
                 DOCKERFILE)) {
             if (dockerfile == null) {
                 throw new IllegalStateException(DOCKERFILE + " is missing from the test kit.");

@@ -25,6 +25,7 @@ import org.neo4j.cypherdsl.parser.CypherParser;
 import net.skycomposer.semanticgraph.model.Concept;
 import net.skycomposer.semanticgraph.model.ErrorMessage;
 import net.skycomposer.semanticgraph.model.SemanticGraphException;
+import net.skycomposer.semanticgraph.model.Names;
 import net.skycomposer.semanticgraph.model.SemanticModel;
 import net.skycomposer.semanticgraph.model.query.PathLength;
 import net.skycomposer.semanticgraph.model.query.QueryLanguage;
@@ -42,7 +43,7 @@ public final class OpenCypherLanguage implements QueryLanguage {
     private static final Set<String> ALLOWED = Set.of("ClausesBasedStatement", "Match", "Pattern", "RelationshipChain",
             "InternalRelationshipImpl", "InternalNodeImpl", "SymbolicName", "NodeLabel", "Properties", "MapExpression",
             "KeyValueMapEntry", "Parameter", "Details", "RelationshipTypes", "RelationshipLength", "Return", "Distinct",
-            "ReturnBody", "ExpressionList", "InternalPropertyImpl", "PropertyLookup", "Where", "Comparison",
+            "ReturnBody", "ExpressionList", "AliasedExpression", "InternalPropertyImpl", "PropertyLookup", "Where", "Comparison",
             "CompoundCondition", "Operator", "StringLiteral", "NumberLiteral", "BooleanLiteral");
     private static final Map<String, String> CONSTRUCTS = Map.ofEntries(Map.entry("Order", "ORDER BY"),
             Map.entry("SortItem", "ORDER BY"), Map.entry("Skip", "SKIP"), Map.entry("Limit", "LIMIT"),
@@ -90,8 +91,12 @@ public final class OpenCypherLanguage implements QueryLanguage {
         for (int i = 0; i < collector.hops.size(); i++) {
             final Hop hop = collector.hops.get(i);
             final String node = order.get(i + 1);
+            String type = hop.type();
             if (current != null) {
-                final var relation = current.relation(hop.type()).orElse(null);
+                // A relationship by its name (paidTo) or by its edge label (PAID_TO), as toCypher shows it.
+                final Concept from = current;
+                final var relation = from.relation(type).or(() -> from.relations().stream()
+                        .filter(candidate -> Names.edgeLabel(candidate).equals(hop.type())).findFirst()).orElse(null);
                 if (relation != null) {
                     if (hop.undirected() && !relation.symmetric()) {
                         throw refusal("E-SGR-TRN-11", "The openCypher query follows " + current.name() + "."
@@ -106,10 +111,11 @@ public final class OpenCypherLanguage implements QueryLanguage {
                                 + relation.target() + ".", "Give " + node + " the label " + relation.target()
                                         + ", or leave the label out.");
                     }
+                    type = relation.name();
                     current = model.concept(relation.target()).orElse(null);
                 }
             }
-            query = query.follow(hop.type(), hop.length());
+            query = query.follow(type, hop.length());
         }
         final String last = order.getLast();
         final List<String> selected = new ArrayList<>();
@@ -150,6 +156,8 @@ public final class OpenCypherLanguage implements QueryLanguage {
         private boolean distinct;
         private boolean inWhere;
         private boolean inReturn;
+        private final Set<String> aliases = new java.util.HashSet<>();
+        private String alias;
         private String node;
         private String[] property;
         private String[] compared;
@@ -220,6 +228,14 @@ public final class OpenCypherLanguage implements QueryLanguage {
                     this.inReturn = true;
                 }
                 case org.neo4j.cypherdsl.core.internal.Distinct ignored -> this.distinct = true;
+                case org.neo4j.cypherdsl.core.AliasedExpression aliased when this.inReturn -> {
+                    // RETURN n.title AS title, as toCypher shows a query: the alias must be the attribute's name.
+                    this.alias = aliased.getAlias();
+                    this.aliases.add(this.alias);
+                }
+                case SymbolicName name when this.inReturn && this.property == null
+                        && this.aliases.contains(name.getValue()) -> {
+                }
                 case org.neo4j.cypherdsl.core.Property ignored when this.inWhere || this.inReturn ->
                     this.property = new String[2];
                 case SymbolicName name when (this.inWhere || this.inReturn) && this.property != null -> {
@@ -228,6 +244,10 @@ public final class OpenCypherLanguage implements QueryLanguage {
                     } else {
                         this.property[1] = name.getValue();
                         if (this.inReturn) {
+                            if (this.alias != null && !this.alias.equals(this.property[1])) {
+                                throw outside("the alias " + this.alias + " of " + this.property[1]);
+                            }
+                            this.alias = null;
                             this.returned.add(this.property);
                         } else if (this.compared != null) {
                             this.compared = this.property;

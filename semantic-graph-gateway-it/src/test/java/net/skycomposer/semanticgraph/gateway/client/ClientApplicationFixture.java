@@ -41,7 +41,7 @@ public abstract class ClientApplicationFixture {
     void savesAndReadsACustomer(final TestSchema schema) {
         final JdbcTemplate jdbc = new JdbcTemplate(schema.dataSource());
         final SemanticGraphTemplate template = new SemanticGraphTemplate(jdbc, new SemanticGraphTranslator(
-                ShopModel.MODEL, new PostgresqlDatabase(), Optional.of(schema.schema()), schema.graph()));
+                ShopModel.MODEL, new PostgresqlDatabase(), Optional.of(schema.schema())));
         template.createRelationalSchema();
         final SemanticQuery customer = SemanticQuery.from("Customer").where("customerId", customerId);
         final int before = template.query(customer).size();
