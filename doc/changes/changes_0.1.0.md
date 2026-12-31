@@ -60,6 +60,10 @@ translated into SQL and into Apache AGE's property graph, with Hibernate and Spr
   ADR-57)
 * GH-105: Follow Transitive Relationships with Recursive SQL (the reached set in WITH RECURSIVE, path lengths,
   E-SGR-TRN-6 and -7, the query limits E-SGR-SPR-33 to -35)
+* GH-107: Answer Graph Queries in a Subset of openCypher with the SQL of Each Database (a `QueryLanguage` plugin,
+  `semantic-graph-opencypher`, `SemanticGraphTemplate.query(language, text, parameters)` under the same limits, the
+  refusals `E-SGR-TRN-8` to `-15` and `E-SGR-SQL-13`; Apache AGE removed, ADR-7 rejected; the test kit on PostgreSQL 19;
+  Money Trail's fixtures through the aggregate repository).
 * GH-71: Run Only the Scenarios a Change Can Affect (with the test gateway started once per test JVM)
 
 ## Refactoring
