@@ -13,6 +13,8 @@ Publish the modules to Maven Central once `sgc-jdbc` is published by the referen
 
 ## Dependencies
 
+* `publish-the-client-modules-on-request-with-a-version-tag` (the release on request and the client modules; this issue adds
+  `sgc-jdbc` and the modules that need it)
 * `define-an-orm-neutral-persistence-port-and-a-second-orm-adapter`
 
 ## Demo Slice (the driving example)
