@@ -33,17 +33,10 @@
 * Asynchronous writes through `sgc-jdbc` (OI-12): route the statements of a WebSocket session as the PostgreSQL
   protocol's are (`StatementForwarderUseCase`), so the `sgc:` markers, the write log, and `W-SGC-96` work with the
   gateway's own driver.
-* Untyped parameters through `sgc-jdbc` (OI-13 a; no longer needed for the graph once
-  `answer-graph-queries-in-a-subset-of-opencypher-with-the-sql-of-each-database` removes Apache AGE, ADR-57): carry a parameter the client binds with `Types.OTHER` as
-  `{"type": "OTHER", "value": ...}` and bind it with `setObject(index, value, Types.OTHER)`, which PostgreSQL's driver
-  sends without a type, so PostgreSQL infers it from the statement (Apache AGE's `cypher()` needs its parameter map as
-  `agtype`).
-* Graph writes in the write log (OI-13 b): accept, with the asynchronous marker, one `SELECT * FROM
-  ag_catalog.cypher(<graph>, <query>, $1) AS (...)` whose query only creates, merges, sets, or deletes, answered like
-  an `INSERT` without a row count; the log applier already replays its parameter untyped. Since its grant snapshots
-  (ADR-146 there), such a write also needs a way to decide its grants: `cypher()` is a function of `ag_catalog`, which
-  the snapshot refuses with `E-SGC-126`.
-
+* Untyped parameters through `sgc-jdbc` (OI-13 a; no longer needed by the library since ADR-57 answers graph
+  questions in plain SQL; kept for clients that bind an untyped value): carry a parameter the client binds with
+  `Types.OTHER` as `{"type": "OTHER", "value": ...}` and bind it with `setObject(index, value, Types.OTHER)`, which
+  PostgreSQL's driver sends without a type, so PostgreSQL infers it from the statement.
 * The role of an asynchronous transaction (`record-the-domain-events-of-every-aggregate`, G3): the gateway applies an
   asynchronous transaction later under its own role, so `current_user` in it names the gateway, not the client.
   Which role does the gateway record at intake (its GH-84 records the session role), and can a client read it with the
@@ -73,4 +66,4 @@
   plain `INSERT` works without it.
 
 * A database provider for a native graph database (openCypher or ISO GQL) would let the graph leave PostgreSQL; until
-  then the graph is Apache AGE behind the PostgreSQL provider (ADR-7).
+  then the graph is a view of the tables, answered by each database plugin's SQL (ADR-57).

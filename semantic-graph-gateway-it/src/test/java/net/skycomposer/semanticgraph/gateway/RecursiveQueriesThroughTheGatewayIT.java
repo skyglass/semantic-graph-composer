@@ -135,6 +135,14 @@ class RecursiveQueriesThroughTheGatewayIT {
                 .hasMessageStartingWith("E-SGR-SPR-33: ");
         assertThat(limited.query(trailOf("Ada").follow("paidTo", PathLength.between(1, 1)).select("accountNumber")))
                 .hasSize(2);
+        // The same limits for a question in openCypher (R5).
+        final Map<String, Object> ada = Map.of("name", "Ada " + run);
+        assertThatThrownBy(() -> limited.query("openCypher", "MATCH (c:Customer {fullName: $name})-[:owns]->(a:Account)"
+                + "-[:paidTo*]->(b:Account) RETURN DISTINCT b.accountNumber", ada))
+                .isInstanceOf(SemanticGraphException.class).hasMessageStartingWith("E-SGR-SPR-34: ");
+        assertThatThrownBy(() -> limited.query("openCypher", "MATCH (c:Customer {fullName: $name})-[:owns]->(a:Account)"
+                + "-[:paidTo*1..5]->(b:Account) RETURN DISTINCT b.accountNumber", ada))
+                .isInstanceOf(SemanticGraphException.class).hasMessageStartingWith("E-SGR-SPR-33: ");
     }
 
     @Test
@@ -163,6 +171,8 @@ class RecursiveQueriesThroughTheGatewayIT {
         link("customer_owns", id("generated"), prefix + 0);
         final List<String> expected = breadthFirst(paidTo, 0).stream().map(i -> prefix + i).sorted().toList();
         assertThat(accounts(trailOf("Generated").follow("paidTo"))).isEqualTo(expected);
+        assertThat(openCypher("MATCH (c:Customer {fullName: $name})-[:owns]->(a:Account)-[:paidTo*]->(b:Account)"
+                + " RETURN DISTINCT b.accountNumber", "Generated")).isEqualTo(expected);
     }
 
     // [itest -> dsn~graph-queries-in-a-subset-of-opencypher-translated-into-the-sql-of-each-database~1]
